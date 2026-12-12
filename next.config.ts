@@ -45,6 +45,7 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
 
   experimental: {
+    agentUpgrade: 'security',
     // Next.js 16 Auth Interrupts for forbidden() & unauthorized() boundaries
     authInterrupts: true,
     // Next.js 16 Turbopack Filesystem Caching for faster dev server restarts
