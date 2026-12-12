@@ -52,7 +52,8 @@ export default function ModeratorProfilePage() {
 
       try {
         setLoading(true);
-        const data = await getUserProfile(currentUser.uid, 'moderator');
+        const token = await currentUser.getIdToken();
+        const data = await getUserProfile(currentUser.uid, 'moderator', token);
 
         if (!data) {
           setNotFound(true);

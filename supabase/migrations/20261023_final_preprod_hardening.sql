@@ -54,7 +54,8 @@ USING (
     sender_user_id = auth.uid()::text 
     OR recipient_ids @> ARRAY[auth.uid()::text] 
     OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
-    OR (target->>'type' IN ('all_users', 'all_role', 'route_based'))
+    OR (target->>'type' IN ('all_users', 'all_role', 'route_based', 'shift_based'))
     OR user_has_role(auth.uid()::text, 'admin') 
     OR user_has_role(auth.uid()::text, 'moderator')
+    OR public.is_faculty()
 );

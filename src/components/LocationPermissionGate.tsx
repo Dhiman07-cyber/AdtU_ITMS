@@ -121,12 +121,12 @@ export default function LocationPermissionGate({
   return (
     <div
       id="location-permission-blocking-gate"
-      className="fixed inset-0 z-[10005] bg-[#05060e]/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[10005] bg-[#FFF6F3]/95 dark:bg-[#05060e]/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
       suppressHydrationWarning
     >
-      <Card className="max-w-lg w-full bg-zinc-900/95 border-2 border-blue-500/30 shadow-2xl shadow-blue-950/60 rounded-3xl overflow-hidden text-white my-auto">
+      <Card className="max-w-lg w-full bg-white dark:bg-zinc-900/95 border-2 border-rose-200/80 dark:border-blue-500/30 shadow-2xl shadow-rose-950/10 dark:shadow-blue-950/60 rounded-3xl overflow-hidden text-slate-900 dark:text-white my-auto">
         {/* Header Ribbon */}
-        <CardHeader className="bg-gradient-to-r from-blue-950/60 via-indigo-950/40 to-zinc-900 border-b border-blue-500/20 p-6 text-center">
+        <CardHeader className="bg-gradient-to-r from-rose-50 via-amber-50/50 to-white dark:from-blue-950/60 dark:via-indigo-950/40 dark:to-zinc-900 border-b border-rose-100 dark:border-blue-500/20 p-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/20 border border-blue-500/40 shadow-lg shadow-blue-500/20">
             {permissionStatus === 'denied' ? (
               <ShieldAlert className="h-7 w-7 text-amber-400" />

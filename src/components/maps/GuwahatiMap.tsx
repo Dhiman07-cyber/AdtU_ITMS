@@ -21,6 +21,7 @@ export interface GuwahatiMapHandles {
   zoomIn: () => void;
   zoomOut: () => void;
   recenter: () => void;
+  resize?: () => void;
 }
 
 const GUWAHATI_BOUNDS: [[number, number], [number, number]] = [
@@ -40,14 +41,14 @@ function clampLatLngToBounds(lat: number, lng: number): { lat: number; lng: numb
 
 function buildVectorStyle(pmtilesUrl: string, theme: MapTheme) {
   const isDark = theme === "dark";
-  const bg = isDark ? "#0f172a" : "#f7f5f0"; // Warm creamy base
-  const water = isDark ? "#1e293b" : "#cbd5e2"; // Muted blue-grey water
+  const bg = isDark ? "#0f172a" : "#fbf6f0"; // Warm creamy peach base
+  const water = isDark ? "#1e293b" : "#bde0fe"; // Pleasant soft sky blue
   const road = isDark ? "#334155" : "#ffffff";
-  const roadCasing = isDark ? "#020617" : "#e2ddd3"; // Warm creamy casing
-  const building = isDark ? "#1e293b" : "#e4e9f0";
-  const park = isDark ? "#064e3b" : "#e8eee4"; // Muted creamy green
-  const placeText = isDark ? "#f8fafc" : "#4a5568"; // Silvery slate-700
-  const roadText = isDark ? "#94a3b8" : "#64748b"; // Silvery slate-500
+  const roadCasing = isDark ? "#020617" : "#ede2d6"; // Warm creamy casing
+  const building = isDark ? "#1e293b" : "#f1eae2";
+  const park = isDark ? "#064e3b" : "#e6f2e4"; // Soft creamy sage green
+  const placeText = isDark ? "#f8fafc" : "#334155"; // Charcoal text
+  const roadText = isDark ? "#94a3b8" : "#64748b";
   const haloColor = isDark ? "#020617" : "#ffffff";
 
 
@@ -370,6 +371,9 @@ const GuwahatiMap = forwardRef<GuwahatiMapHandles, Props>(({
         target = [ADTU_COORDS.lng, ADTU_COORDS.lat];
       }
       mapRef.current?.flyTo({ center: target as any, zoom: 15.5 });
+    },
+    resize: () => {
+      mapRef.current?.resize();
     }
   }));
 
@@ -395,6 +399,7 @@ const GuwahatiMap = forwardRef<GuwahatiMapHandles, Props>(({
     if (!containerRef.current || mapRef.current) return;
     
     let isMounted = true;
+    let resizeObserver: ResizeObserver | null = null;
 
     (async () => {
       try {
@@ -421,8 +426,21 @@ const GuwahatiMap = forwardRef<GuwahatiMapHandles, Props>(({
 
         mapRef.current = map;
         map.once('load', () => {
-          if (isMounted) setMapLoaded(true);
+          if (isMounted) {
+            setMapLoaded(true);
+            map.resize();
+          }
         });
+
+        // Attach ResizeObserver to keep canvas sized to container dynamically
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            if (mapRef.current) {
+              mapRef.current.resize();
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
 
         // Register drag-start listener to interrupt auto-follow when the driver
         // manually pans the map. The flag is cleared on recenter().
@@ -446,6 +464,10 @@ const GuwahatiMap = forwardRef<GuwahatiMapHandles, Props>(({
     
     return () => {
       isMounted = false;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       if (busAnimationRef.current != null) {
         cancelAnimationFrame(busAnimationRef.current);
         busAnimationRef.current = null;

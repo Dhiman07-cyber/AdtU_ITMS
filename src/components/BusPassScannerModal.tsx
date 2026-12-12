@@ -34,6 +34,75 @@ interface BusPassScannerModalProps {
     onScanSuccess?: (result: BusPassVerificationResult) => void;
 }
 
+function checkOfflineRoster(scannedData: string, busId?: string): BusPassVerificationResult | null {
+    if (typeof window === 'undefined') return null;
+    try {
+        let roster: any[] = [];
+        if (busId) {
+            const raw = localStorage.getItem(`itms_offline_roster_${busId}`) || localStorage.getItem(`itms_offline_roster_${busId.replace('bus_', '')}`);
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) roster = parsed;
+                } catch {}
+            }
+        }
+        if (roster.length === 0) {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('itms_offline_roster_')) {
+                    const raw = localStorage.getItem(key);
+                    if (raw) {
+                        try {
+                            const parsed = JSON.parse(raw);
+                            if (Array.isArray(parsed)) roster.push(...parsed);
+                        } catch {}
+                    }
+                }
+            }
+        }
+
+        const student = roster.find(s => 
+            s.uid === scannedData || 
+            s.enrollmentId === scannedData ||
+            (typeof scannedData === 'string' && scannedData.includes(s.uid))
+        );
+
+        if (!student) return null;
+
+        const isStatusActive = student.status === 'active';
+        const isNotExpired = !student.validUntil || new Date(student.validUntil).getTime() > Date.now();
+
+        if (isStatusActive && isNotExpired) {
+            return {
+                status: 'success',
+                offlineVerified: true,
+                message: 'Offline Roster Verified',
+                studentData: {
+                    fullName: student.fullName || 'Student',
+                    enrollmentId: student.enrollmentId || 'N/A',
+                    profilePhotoUrl: student.profilePhotoUrl || null,
+                    assignedBus: busId || 'driver_bus',
+                    assignedRoute: '',
+                    assignedShift: student.shift || 'Morning',
+                    validUntil: student.validUntil || null,
+                    status: 'active',
+                    gender: student.gender || 'N/A',
+                } as any
+            };
+        } else {
+            return {
+                status: !isNotExpired ? 'expired' : 'invalid',
+                offlineVerified: true,
+                message: !isNotExpired ? 'Bus Pass Expired (Offline Check)' : 'Student Status Inactive',
+            };
+        }
+    } catch (e) {
+        console.warn('[OfflineRoster] Error checking roster:', e);
+        return null;
+    }
+}
+
 export default function BusPassScannerModal({ isOpen, onClose, onScanSuccess }: BusPassScannerModalProps) {
     const { currentUser, userData } = useAuth();
     const appName = APP_NAME;
@@ -237,6 +306,23 @@ export default function BusPassScannerModal({ isOpen, onClose, onScanSuccess }: 
 
     const verifyStudent = async (scannedData: string) => {
         setIsVerifying(true);
+        const scannerBusId = (userData as any)?.busIds?.[0] || (userData as any)?.busId || 'driver_bus';
+
+        // Dead-zone boarding: If navigator is offline, verify immediately against offline roster
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            console.log('📶 Device offline, checking local offline roster fallback...');
+            const offlineResult = checkOfflineRoster(scannedData, scannerBusId);
+            if (offlineResult) {
+                setScanResult(offlineResult);
+                if (onScanSuccess) onScanSuccess(offlineResult);
+                setIsVerifying(false);
+                return;
+            }
+            setError('Device is offline and student is not in the offline bus roster.');
+            setIsVerifying(false);
+            return;
+        }
+
         try {
             if (!currentUser?.uid) throw new Error('Not authenticated');
 
@@ -244,9 +330,6 @@ export default function BusPassScannerModal({ isOpen, onClose, onScanSuccess }: 
             const { auth } = await import('@/lib/firebase');
             const token = await auth.currentUser?.getIdToken();
             if (!token) throw new Error('Unable to get authentication token');
-
-            // Get driver info for bus ID assignment
-            const scannerBusId = (userData as any)?.busIds?.[0] || (userData as any)?.busId || 'driver_bus';
 
             // Detect if the scanned data is an encrypted token or a plain UID
             // Encrypted tokens are base64url encoded and typically > 100 chars
@@ -290,7 +373,15 @@ export default function BusPassScannerModal({ isOpen, onClose, onScanSuccess }: 
             if (onScanSuccess) onScanSuccess(result);
 
         } catch (err: any) {
-            setError(err.message || 'Verification failed');
+            // Dead-zone fallback: if network request timed out or failed, check local roster
+            console.warn('Network verification failed, checking offline bus roster...', err);
+            const offlineResult = checkOfflineRoster(scannedData, scannerBusId);
+            if (offlineResult) {
+                setScanResult(offlineResult);
+                if (onScanSuccess) onScanSuccess(offlineResult);
+            } else {
+                setError(err.message || 'Verification failed');
+            }
         } finally {
             setIsVerifying(false);
         }
@@ -485,7 +576,15 @@ export default function BusPassScannerModal({ isOpen, onClose, onScanSuccess }: 
                                     </div>
 
                                     {/* Name */}
-                                    <h3 className="text-xl font-black text-white tracking-tight text-center mb-2 max-w-[280px] truncate">{scanResult.studentData.fullName}</h3>
+                                    <h3 className="text-xl font-black text-white tracking-tight text-center mb-1 max-w-[280px] truncate">{scanResult.studentData.fullName}</h3>
+
+                                    {/* Offline Roster Verified Badge (Dead-Zone Boarding) */}
+                                    {Boolean((scanResult as any)?.offlineVerified) && (
+                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold tracking-wide mb-2 animate-pulse">
+                                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                            <span>Offline Roster Verified</span>
+                                        </div>
+                                    )}
 
                                     {/* Enrollment ID */}
                                     <div className="bg-[#1a1b2e] px-4 py-1.5 rounded-xl border border-white/5 text-xs font-bold text-white/50 tracking-widest font-mono mb-5 flex items-center gap-1.5">

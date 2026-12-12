@@ -1,4 +1,4 @@
-import { clearHistory, flushStopDwellOnTripEnd, invalidateActiveTripCache, clearStopDwellState } from '@/domains/gps';
+import { clearHistory, invalidateActiveTripCache } from '@/domains/gps';
 import { clearRedisActiveFlags, clearRedisTripLock, clearGpsState } from '@/domains/gps/services/gps-redis-guard';
 import { clearInMemoryLastLocation } from '@/domains/gps/services/gps-pipeline.service';
 import { emitEvent } from '@/domains/realtime/event-emitter';
@@ -30,10 +30,6 @@ export async function evictAllBusRuntimeState(
   if (driverId) {
     clearHistory(driverId);
   }
-
-  // 3. Flush & clear stop-dwell state (memory & Redis)
-  await flushStopDwellOnTripEnd(busId).catch(() => {});
-  clearStopDwellState(busId);
 
   // 4. Clear Redis waiting flags & active trip locks
   await Promise.allSettled([

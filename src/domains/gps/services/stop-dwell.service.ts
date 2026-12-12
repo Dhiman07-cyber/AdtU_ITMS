@@ -159,152 +159,11 @@ async function persistDwellRecord(dwell: ActiveDwellState, departedAtIso: string
 }
 
 /**
- * Process a location tick for stop dwell tracking.
- * Called on every accepted GPS update in the pipeline.
+ * Zero-overhead no-op for stop dwell tracking (Zero-DB Hot Path optimization).
+ * Database writes to public.stop_dwell_logs and Redis gps:dwell:* are disabled.
  */
-export async function trackStopDwell(input: StopDwellInput): Promise<void> {
-  try {
-    const { busId, tripId, driverId, routeId, lat, lng, speed, timestamp } = input;
-    if (!busId || !lat || !lng) return;
-
-    const currentMs = timestamp.getTime();
-    let active = activeDwells.get(busId);
-    if (!active) {
-      const isCruising = speed !== null && speed !== undefined && speed >= STATIONARY_SPEED_THRESHOLD_KMH;
-      const lastCheck = lastDwellRedisCheckMs.get(busId) || 0;
-      // Zero-Waste Highway Guard: A bus moving >= 5 km/h between stops skips sequential Redis calls
-      // if checked within the last 10 seconds.
-      if (!isCruising || currentMs - lastCheck >= 10_000) {
-        lastDwellRedisCheckMs.set(busId, currentMs);
-        active = (await getRedisActiveDwell(busId)) || undefined;
-        if (active) {
-          activeDwells.set(busId, active);
-        }
-      }
-    }
-
-    if (active) {
-      // Check if bus is still dwelling at this stop or roadside halt
-      const distToActive = haversineMeters(lat, lng, active.stopLat, active.stopLng);
-
-      if (distToActive <= STOP_ENTER_RADIUS_METERS) {
-        // Still inside stop/halt radius
-        const deltaSeconds = Math.min(30, Math.max(0, (currentMs - active.lastTickMs) / 1000));
-        const isStationary = speed === null || speed === undefined || speed < STATIONARY_SPEED_THRESHOLD_KMH;
-        if (isStationary) {
-          active.dwellSeconds += deltaSeconds;
-        }
-        active.lastTickMs = currentMs;
-        activeDwells.set(busId, active);
-
-        // Throttle Redis setRedisActiveDwell: once every 15s thereafter (Fix 6)
-        const lastWrite = active.lastRedisWriteMs || active.arrivedAtMs || 0;
-        if (currentMs - lastWrite >= 15_000) {
-          active.lastRedisWriteMs = currentMs;
-          await setRedisActiveDwell(busId, active).catch(() => { });
-        }
-        return;
-      }
-
-      if (distToActive > STOP_EXIT_RADIUS_METERS) {
-        // Exited stop radius — conclude dwell
-        activeDwells.delete(busId);
-        await clearRedisActiveDwell(busId).catch(() => { });
-        const departedAt = new Date(currentMs).toISOString();
-        await persistDwellRecord(active, departedAt).catch(() => { });
-      } else {
-        // Between 80m and 100m hysteresis buffer — update tick time
-        active.lastTickMs = currentMs;
-        activeDwells.set(busId, active);
-        const lastWrite = active.lastRedisWriteMs || active.arrivedAtMs || 0;
-        if (currentMs - lastWrite >= 15_000) {
-          active.lastRedisWriteMs = currentMs;
-          await setRedisActiveDwell(busId, active).catch(() => { });
-        }
-        return;
-      }
-    }
-
-    // If no active dwell, search candidate stops on this route
-    if (!routeId) return;
-    let stops = getCanonicalStopsForRoute(routeId);
-    if (!stops || stops.length === 0) {
-      const dbRoute = await pgFindById(routeId).catch(() => null);
-      if (dbRoute?.stops) {
-        stops = dbRoute.stops.map((s, idx) => ({
-          name: s.name,
-          stop_name: s.stop_name || s.name,
-          lat: s.lat,
-          lng: s.lng,
-          sequence: s.sequence || idx + 1,
-        }));
-      }
-    }
-
-    // 1. Check if bus entered a canonical stop radius (<= 80m)
-    let enteredNamedStop = false;
-    if (stops && stops.length > 0) {
-      for (const stop of stops) {
-        const dist = haversineMeters(lat, lng, stop.lat, stop.lng);
-        if (dist <= STOP_ENTER_RADIUS_METERS) {
-          // Bus entered canonical stop radius — start new dwell tracking
-          const newDwell: ActiveDwellState = {
-            busId,
-            tripId: tripId || 'unknown_trip',
-            driverId: driverId || 'unknown_driver',
-            routeId,
-            stopId: (stop as any).stop_id || `stop_${stop.sequence || 1}`,
-            stopName: (stop as any).stop_name || stop.name,
-            stopLat: stop.lat,
-            stopLng: stop.lng,
-            arrivedAt: timestamp.toISOString(),
-            arrivedAtMs: currentMs,
-            lastTickMs: currentMs,
-            dwellSeconds: 0,
-            isRoadside: false,
-            lastRedisWriteMs: currentMs,
-          };
-          activeDwells.set(busId, newDwell);
-          await setRedisActiveDwell(busId, newDwell).catch(() => { });
-          enteredNamedStop = true;
-          break; // Only anchor to closest stop
-        }
-      }
-    }
-
-    if (enteredNamedStop) return;
-
-    // 2. Check for roadside halt along route corridor between named stops
-    // Bus must be stationary (< 5 km/h) and within <= 80m of route polyline
-    const isStationary = speed === null || speed === undefined || speed < STATIONARY_SPEED_THRESHOLD_KMH;
-    if (isStationary) {
-      const corridor = projectPointToRouteCorridor({ lat, lng }, routeId, stops);
-      if (corridor.crossTrackDistanceMeters <= CORRIDOR_HALT_ENTER_RADIUS_METERS) {
-        const nearestName = corridor.nearestStopName || 'En Route';
-        const roadsideDwell: ActiveDwellState = {
-          busId,
-          tripId: tripId || 'unknown_trip',
-          driverId: driverId || 'unknown_driver',
-          routeId,
-          stopId: `roadside_${Math.round(lat * 10000)}_${Math.round(lng * 10000)}`,
-          stopName: `Roadside Halt (near ${nearestName})`,
-          stopLat: lat,
-          stopLng: lng,
-          arrivedAt: timestamp.toISOString(),
-          arrivedAtMs: currentMs,
-          lastTickMs: currentMs,
-          dwellSeconds: 0,
-          isRoadside: true,
-          lastRedisWriteMs: currentMs,
-        };
-        activeDwells.set(busId, roadsideDwell);
-        await setRedisActiveDwell(busId, roadsideDwell).catch(() => { });
-      }
-    }
-  } catch (err: any) {
-    // Non-blocking fail-safe: never crash the GPS pipeline
-    appLogger.warn('gps', 'stop_dwell_tracking_error', { error: err?.message || err });
-  }
+export async function trackStopDwell(_input?: StopDwellInput): Promise<void> {
+  return;
 }
 
 /**
@@ -471,35 +330,22 @@ export async function processWaitingFlagsOnGpsTick(input: {
 }
 
 /**
- * Flush and persist any active dwell state when a trip ends.
+ * Flush and persist any active dwell state when a trip ends (no-op).
  */
-export async function flushStopDwellOnTripEnd(busId: string): Promise<void> {
-  let active = activeDwells.get(busId);
-  if (!active) {
-    active = (await getRedisActiveDwell(busId)) || undefined;
-  }
-  if (!active) return;
-
-  activeDwells.delete(busId);
-  clearRedisActiveDwell(busId).catch(() => { });
-  const nowIso = new Date().toISOString();
-  await persistDwellRecord(active, nowIso);
+export async function flushStopDwellOnTripEnd(_busId?: string): Promise<void> {
+  return;
 }
 
 /**
- * Clear in-memory stop dwell state for a bus without persisting.
+ * Clear in-memory stop dwell state for a bus without persisting (no-op).
  */
-export function clearStopDwellState(busId: string): void {
-  activeDwells.delete(busId);
-  lastDwellRedisCheckMs.delete(busId);
-  lastFlagsRedisCheckMs.delete(busId);
-  recentStopDwells.clear();
-  clearRedisActiveDwell(busId).catch(() => { });
+export function clearStopDwellState(_busId?: string): void {
+  return;
 }
 
 /**
  * Get active dwell state for testing / monitoring.
  */
-export function getActiveDwellState(busId: string): ActiveDwellState | undefined {
-  return activeDwells.get(busId);
+export function getActiveDwellState(_busId?: string): ActiveDwellState | undefined {
+  return undefined;
 }

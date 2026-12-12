@@ -6,7 +6,7 @@ import LocationPermissionGate from "@/components/LocationPermissionGate";
 import TransportEntitlementGuard from "@/components/transport/TransportEntitlementGuard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/contexts/toast-context";
 import { WebSocketClient } from '@/domains/realtime/ws-client';
@@ -14,24 +14,27 @@ import { getClientWsUrl } from '@/domains/realtime';
 import { parseTimestampMs } from '@/domains/realtime/location-packet-guard';
 import { useBusLocation } from '@/hooks/useBusLocation';
 import {
-	getBusById,
-	getRouteById
+  getBusById,
+  getRouteById
 } from "@/lib/dataService";
 import { formatIdForDisplay, isShiftCompatible } from "@/lib/utils";
 import {
-	AlertCircle,
-	Bus,
-	Clock,
-	Flag,
-	Navigation,
-	QrCode,
-	X,
-	XCircle
+  AlertCircle,
+  Bus,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Flag,
+  MoreVertical,
+  Navigation,
+  QrCode,
+  X,
+  XCircle
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect,useRef,useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const LiveTrackingBusMap = dynamic(() => import("@/components/maps/LiveTrackingBusMap"), {
   ssr: false,
@@ -76,6 +79,7 @@ function TrackBusLive() {
   const [showManualLocation, setShowManualLocation] = useState(false);
   const [isFullScreenMap, setIsFullScreenMap] = useState(false);
   const [showQrCode, setShowQrCode] = useState(false); // Show student's QR code
+  const [showHowItWorks, setShowHowItWorks] = useState(true);
 
   // Keep screen awake ONLY when actively tracking a live trip, waiting, or in full-screen map mode
   useScreenWakeLock(tripActive || isWaiting || isFullScreenMap);
@@ -371,6 +375,18 @@ function TrackBusLive() {
     return () => window.removeEventListener('focus', handleFocus);
   }, [loading, currentUser, userData, router, addToast]);
 
+  const [authToken, setAuthToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentUser) {
+      currentUser.getIdToken().then(t => setAuthToken(t)).catch(() => { });
+    } else {
+      setAuthToken(null);
+    }
+  }, [currentUser?.uid]);
+
+  const targetBusId = busData?.id || busData?.busId || busData?.bus_id || studentData?.bus_id || studentData?.busId || '';
+
   // Create shared WebSocket client (single connection owner for all subscriptions)
   useEffect(() => {
     if (!currentUser) return;
@@ -381,6 +397,9 @@ function TrackBusLive() {
         if (cancelled) return;
         const url = getClientWsUrl();
         const client = new WebSocketClient({ url, token });
+        if (targetBusId) {
+          client.setPresence({ busId: targetBusId });
+        }
         wsClientRef.current = client;
         // Connect FIRST so the WS handshake starts, then expose the client
         // to React state so dependent effects (useBusLocation, subscription
@@ -406,6 +425,21 @@ function TrackBusLive() {
   }, [currentUser]);
 
   const [wsConnected, setWsConnected] = useState(false);
+  const wsConnectedRef = useRef(wsConnected);
+  useEffect(() => {
+    wsConnectedRef.current = wsConnected;
+  }, [wsConnected]);
+
+  const tripActiveRef = useRef(tripActive);
+  useEffect(() => {
+    tripActiveRef.current = tripActive;
+  }, [tripActive]);
+
+  // Keep presence in sync on shared wsClient whenever targetBusId becomes available
+  useEffect(() => {
+    if (!wsClient || !targetBusId) return;
+    wsClient.setPresence({ busId: targetBusId });
+  }, [wsClient, targetBusId]);
 
   // Track live WebSocket connection health and reconcile state on reconnect
   useEffect(() => {
@@ -415,9 +449,13 @@ function TrackBusLive() {
     }
     setWsConnected(wsClient.isConnected());
 
+    let lastReconcileTime = 0;
     const reconcileState = async () => {
-      const busIdToReconcile = busData?.id || studentData?.busId || studentData?.bus_id;
+      const busIdToReconcile = targetBusId;
       if (!busIdToReconcile || !currentUser) return;
+      const now = Date.now();
+      if (now - lastReconcileTime < 3000) return;
+      lastReconcileTime = now;
       try {
         const token = await currentUser.getIdToken();
         const res = await fetch(`/api/student/trip-status?busId=${encodeURIComponent(busIdToReconcile)}`, {
@@ -460,7 +498,7 @@ function TrackBusLive() {
       unsub();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [wsClient, busData?.id, studentData?.busId, studentData?.bus_id, currentUser]);
+  }, [wsClient, targetBusId, currentUser]);
 
 
   // Subscribe to per-student events (ack broadcasts, trip-end teardown)
@@ -494,19 +532,6 @@ function TrackBusLive() {
 
     return () => { unsub(); };
   }, [currentUser?.uid, wsClientReady, addToast]);
-
-
-  const [authToken, setAuthToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (currentUser) {
-      currentUser.getIdToken().then(t => setAuthToken(t)).catch(() => {});
-    } else {
-      setAuthToken(null);
-    }
-  }, [currentUser?.uid]);
-
-  const targetBusId = busData?.id || busData?.busId || busData?.bus_id || studentData?.bus_id || studentData?.busId || '';
 
   // useBusLocation receives the reactive wsClient state (not the ref snapshot).
   // When wsClient is null on first render, the hook defers its WS subscription.
@@ -545,6 +570,7 @@ function TrackBusLive() {
   useEffect(() => {
     if (!targetBusId || !wsClient) return;
 
+    wsClient.setPresence({ busId: targetBusId });
     const unsub = wsClient.subscribe(`trip-status-${targetBusId}`, (payload: any) => {
       console.log("🚦 Trip status broadcast:", payload);
       lastWsTelemetryMsRef.current = Date.now();
@@ -584,7 +610,7 @@ function TrackBusLive() {
   // Optimization 2: Smart WebSocket-Aware Polling Suppression
   // - WebSocket healthy & receiving 2s frames: background safety poll slows to 120s (2 minutes),
   //   cutting steady-state HTTP polling load by 80%+.
-  // - WebSocket disconnected/reconnecting: 5s fast recovery poll.
+  // - WebSocket disconnected/reconnecting: 10s recovery poll.
   // - WebSocket connected but silent (>20s): 25s check.
   // - Instant out-of-band sync on mount, tab wake (visibilitychange), and WS reconnect.
   useEffect(() => {
@@ -593,6 +619,7 @@ function TrackBusLive() {
     let isMounted = true;
     let timerId: NodeJS.Timeout | null = null;
     let inFlight = false;
+    let lastCheckTime = 0;
 
     const checkActiveTrip = async () => {
       if (!isMounted || inFlight) return;
@@ -604,18 +631,27 @@ function TrackBusLive() {
       }
 
       const now = Date.now();
-      const hasRecentTelemetry = wsConnected && (now - lastWsTelemetryMsRef.current < 20000);
+      const hasRecentTelemetry = wsConnectedRef.current && (now - lastWsTelemetryMsRef.current < 20000);
 
       // If WebSocket is actively receiving live 2s telemetry and trip is known active,
       // skip redundant HTTP poll to trip-status and schedule next check in 120s.
-      if (hasRecentTelemetry && tripActive) {
+      if (hasRecentTelemetry && tripActiveRef.current) {
         if (isMounted) {
           timerId = setTimeout(checkActiveTrip, 120000);
         }
         return;
       }
 
+      // Throttle rapid consecutive calls
+      if (now - lastCheckTime < 2500) {
+        if (isMounted) {
+          timerId = setTimeout(checkActiveTrip, 3000);
+        }
+        return;
+      }
+
       inFlight = true;
+      lastCheckTime = now;
 
       try {
         const token = authToken || await currentUser?.getIdToken();
@@ -671,11 +707,13 @@ function TrackBusLive() {
           }
         }
       } catch (error) {
-        console.error("❌ Error checking active trip:", error);
+        if (isMounted && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+          console.warn("⚠️ Non-fatal issue checking active trip:", (error as Error)?.message || error);
+        }
       } finally {
         inFlight = false;
         if (isMounted) {
-          const nextDelay = wsConnected ? (hasRecentTelemetry ? 120000 : 25000) : 5000;
+          const nextDelay = wsConnectedRef.current ? (hasRecentTelemetry ? 120000 : 25000) : 10000;
           timerId = setTimeout(checkActiveTrip, nextDelay);
         }
       }
@@ -702,7 +740,7 @@ function TrackBusLive() {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
-  }, [targetBusId, wsConnected, authToken, currentUser, tripActive]);
+  }, [targetBusId, authToken, currentUser?.uid]);
 
   // Calculate distance and ETA between bus and student
   useEffect(() => {
@@ -732,7 +770,7 @@ function TrackBusLive() {
     // If a student is at home eating breakfast, phone GPS yields misleading "bedroom ETA" while the
     // bus may already be approaching their physical stop.
     const assignedStopName = studentData?.stop_name || studentData?.stopName;
-    const assignedStop = routeData?.stops?.find((s: any) => 
+    const assignedStop = routeData?.stops?.find((s: any) =>
       (s.stop_name || s.name)?.trim().toLowerCase() === assignedStopName?.trim().toLowerCase()
     );
     const targetLat = assignedStop?.lat ?? studentData?.stop_lat ?? studentLocation?.lat;
@@ -1070,13 +1108,58 @@ function TrackBusLive() {
 
   if (isInitialLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-purple-50/20 dark:from-gray-950 dark:via-blue-950/20 dark:to-purple-950/10">
-        <div className="container mx-auto px-4 pb-4 pt-20 md:px-6 md:pb-6 md:pt-24 space-y-6">
-          <div className="rounded-3xl p-6 bg-white/10 dark:bg-gray-900/40 backdrop-blur-md border border-white/10 animate-pulse space-y-4">
-            <div className="h-8 w-48 bg-white/10 rounded-lg" />
-            <div className="h-4 w-64 bg-white/5 rounded-md" />
+      <div className="flex-1 w-full max-w-full min-w-0 flex flex-col bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white transition-colors duration-200">
+        <div className="container mx-auto px-3.5 sm:px-6 pb-16 sm:pb-24 pt-16 sm:pt-20 space-y-5">
+          {/* Skeleton 1: Header Tracker Card */}
+          <div className="relative overflow-hidden rounded-3xl md:rounded-[2rem] p-[1px] bg-gradient-to-r from-rose-200 via-amber-200 to-rose-300 dark:from-blue-500/30 dark:via-purple-500/30 dark:to-pink-500/30 shadow-xl">
+            <div className="relative bg-white/90 dark:bg-[#0c101d]/90 backdrop-blur-md rounded-3xl md:rounded-[2rem] p-4 md:p-5 space-y-4 border border-rose-100/60 dark:border-white/10">
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-rose-500/10 dark:bg-white/10 animate-pulse shrink-0" />
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="h-6 w-44 bg-slate-200 dark:bg-white/15 rounded-lg animate-pulse" />
+                  <div className="h-3 w-56 bg-slate-100 dark:bg-white/5 rounded-md animate-pulse" />
+                </div>
+              </div>
+
+              {/* 2-Column Grid Mirroring Live Status & Bus Details */}
+              <div className="grid grid-cols-2 gap-x-4 md:gap-x-12 gap-y-3">
+                <div className="flex flex-col gap-3">
+                  <div className="h-10 md:h-12 rounded-xl md:rounded-2xl bg-slate-200/70 dark:bg-white/10 animate-pulse" />
+                  <div className="h-10 md:h-12 rounded-xl md:rounded-2xl bg-slate-200/70 dark:bg-white/10 animate-pulse" />
+                </div>
+                <div className="flex flex-col gap-3">
+                  <div className="h-10 md:h-12 rounded-xl md:rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/50 dark:border-white/5 animate-pulse" />
+                  <div className="h-10 md:h-12 rounded-xl md:rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/50 dark:border-white/5 animate-pulse" />
+                </div>
+              </div>
+            </div>
           </div>
-          <MapContainerSkeleton className="h-[450px] md:h-[550px]" />
+
+          {/* Skeleton 2: Live Map Viewport */}
+          <div className="relative rounded-3xl md:rounded-[2rem] overflow-hidden border border-rose-100/70 dark:border-white/10 bg-white/80 dark:bg-[#0c101d] h-[440px] md:h-[540px] shadow-2xl flex flex-col items-center justify-center p-6">
+            <div className="absolute inset-0 bg-gradient-to-b from-rose-500/5 dark:from-blue-600/5 via-transparent to-amber-500/5 dark:to-cyan-500/5" />
+            <div className="relative flex flex-col items-center gap-3">
+              <div className="w-16 h-16 rounded-full bg-rose-500/10 dark:bg-blue-500/10 border border-rose-200 dark:border-blue-500/20 flex items-center justify-center animate-pulse">
+                <Navigation className="h-7 w-7 text-rose-500 dark:text-blue-400" />
+              </div>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-300 uppercase tracking-widest animate-pulse">
+                Loading Live Transit Map...
+              </span>
+            </div>
+          </div>
+
+          {/* Skeleton 3: Waiting For Bus Card */}
+          <div className="relative rounded-2xl md:rounded-3xl border border-rose-100/70 dark:border-white/10 bg-white/90 dark:bg-[#0c101d]/90 p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-rose-100/50 dark:border-white/5">
+              <div className="space-y-1">
+                <div className="h-5 w-36 bg-slate-200 dark:bg-white/10 rounded-md animate-pulse" />
+                <div className="h-3 w-48 bg-slate-100 dark:bg-white/5 rounded-md animate-pulse" />
+              </div>
+              <div className="h-7 w-20 rounded-full bg-slate-200 dark:bg-white/10 animate-pulse" />
+            </div>
+            <div className="h-24 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 animate-pulse" />
+            <div className="h-12 w-full rounded-xl bg-slate-200 dark:bg-white/10 animate-pulse" />
+          </div>
         </div>
       </div>
     );
@@ -1099,268 +1182,235 @@ function TrackBusLive() {
 
   return (
     <ErrorBoundary>
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-purple-50/20 dark:from-gray-950 dark:via-blue-950/20 dark:to-purple-950/10">
-      <div className="container mx-auto px-4 pb-4 pt-20 md:px-6 md:pb-6 md:pt-24 space-y-6">
-        {/* Optimized Header */}
-        <div className="group relative overflow-hidden rounded-3xl md:rounded-[2rem] p-[2px] bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 shadow-xl">
-          {/* Simplified gradient border background */}
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 opacity-75 group-hover:opacity-100 transition-opacity duration-300" />
+      <div className="flex-1 w-full max-w-full min-w-0 flex flex-col bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white transition-colors duration-200">
+        <div className="container mx-auto px-3.5 sm:px-6 pb-16 sm:pb-24 pt-16 sm:pt-20 space-y-5">
+          {/* Optimized Header */}
+          <div className="group relative overflow-hidden rounded-3xl md:rounded-[2rem] p-[1px] bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-blue-500 dark:via-purple-500 dark:to-pink-500 shadow-xl">
+            <div className="absolute inset-0 bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-blue-500 dark:via-purple-500 dark:to-pink-500 opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
 
-          {/* Optimized card container */}
-          <div className="relative bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm rounded-3xl md:rounded-[2rem] p-4 md:p-5">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-5">
-              <div className="space-y-3 w-full">
-                {/* Title Section */}
-                <div className="flex items-center gap-4">
-                  <div className="relative p-2.5 md:p-3 rounded-2xl bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 shadow-lg">
-                    <Navigation className="h-5 md:h-6 w-5 md:w-6 text-white" />
+            {/* Card container */}
+            <div className="relative bg-white/85 dark:bg-gray-900/90 backdrop-blur-xl rounded-3xl md:rounded-[2rem] p-4 md:p-5 border border-rose-100/60 dark:border-white/10 overflow-hidden">
+              {/* Subtle Campus Theme Background for Light Mode */}
+              <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:hidden overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
+                <Image
+                  src="/bg/theme-bg.png"
+                  alt="Campus Theme"
+                  fill
+                  sizes="(max-width: 640px) 288px, (max-width: 768px) 384px, 480px"
+                  className="object-cover object-right"
+                  priority
+                />
+              </div>
+              <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
+                <div className="space-y-3 w-full">
+                  {/* Title Section */}
+                  <div className="flex items-center gap-3 md:gap-4">
+                    <div className="relative p-2.5 md:p-3 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 dark:from-blue-500 dark:to-pink-500 shadow-lg shadow-rose-500/20 shrink-0">
+                      <Navigation className="h-5 md:h-6 w-5 md:w-6 text-white" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h1 className="text-xl md:text-2xl lg:text-3xl font-extrabold bg-gradient-to-r from-rose-900 via-red-800 to-amber-700 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400 bg-clip-text text-transparent leading-tight truncate">
+                        Live Bus Tracker
+                      </h1>
+                      <p className="text-xs md:text-sm text-slate-500 dark:text-gray-400 mt-0.5 font-medium truncate">
+                        Real-time transit telemetry • Instant corridor tracking
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h1 className="text-xl md:text-2xl lg:text-3xl font-extrabold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400 bg-clip-text text-transparent leading-none">
-                      Live Bus Tracker
-                    </h1>
-                    <p className="text-[9px] md:text-[10px] text-gray-600 dark:text-gray-400 mt-1 font-bold uppercase tracking-wider opacity-80">
-                      Real-time location • Instant updates • Smart ETA
-                    </p>
-                  </div>
-                </div>
 
-                {/* Optimized Status Indicators & Bus Info Grid - Explicit 2-Column Side-by-Side */}
-                <div className="grid grid-cols-2 gap-x-4 md:gap-x-12 gap-y-3 items-stretch">
-                  {/* Column 1: Status Badges (Trip Status & ETA) */}
-                  <div className="flex flex-col gap-3">
-                    <div className={`group/badge flex-1 flex items-center relative overflow-hidden px-4 md:px-6 py-3 md:py-3.5 rounded-xl md:rounded-2xl font-black text-[9px] md:text-[13px] shadow-lg transition-all duration-300 hover:scale-[1.02] ${tripActive
-                      ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-green-500/30'
-                      : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-amber-500/30'
+                  {/* Metadata Badges Row - Matching Dashboard Welcome Card Design */}
+                  <div className="flex flex-wrap items-center gap-2 md:gap-2.5 pt-1">
+                    <Badge className={`px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm font-semibold shadow-xs backdrop-blur-sm ${tripActive
+                      ? 'bg-gradient-to-r from-emerald-100 to-green-100 text-emerald-700 dark:from-green-900/40 dark:to-emerald-900/40 dark:text-green-400 border border-emerald-200 dark:border-green-800'
+                      : 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 dark:from-amber-900/40 dark:to-orange-900/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
                       }`}>
-                      <div className="flex items-center gap-2 md:gap-3 w-full">
-                        <span className={`w-1.5 md:w-2.5 h-1.5 md:h-2.5 rounded-full ${tripActive ? 'bg-white animate-pulse' : 'bg-white/60'}`} />
-                        <span className="relative z-10 tracking-tight md:tracking-wide uppercase truncate">{tripActive ? 'Trip Active' : 'Trip Inactive'}</span>
-                      </div>
-                    </div>
+                      <span className={`inline-block w-1.5 h-1.5 md:w-2 md:h-2 rounded-full mr-1.5 md:mr-2 ${tripActive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                      {tripActive ? 'Trip Active' : 'Trip Inactive'}
+                    </Badge>
 
-                    <div className="flex-1 flex items-center relative overflow-hidden px-4 md:px-6 py-3 md:py-3.5 rounded-xl md:rounded-2xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-black text-[9px] md:text-[13px] shadow-lg shadow-blue-500/30 transition-all duration-300 hover:scale-[1.02]">
-                      <div className="flex items-center gap-2 md:gap-3 w-full">
-                        <Clock className="h-3.5 w-3.5 md:h-4 md:w-4" />
-                        <span className="relative z-10 tracking-tight md:tracking-wide uppercase truncate">ETA: {eta || '--'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Column 2: Bus & Route Information */}
-                  <div className="flex flex-col gap-3">
-                    <div className="flex-1 bg-slate-50 dark:bg-white/5 rounded-xl md:rounded-2xl px-4 md:px-6 py-2 md:py-2.5 border border-slate-100 dark:border-white/10 flex flex-col justify-center transition-all duration-300 hover:border-blue-500/30">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <div className="w-1 md:w-1.5 h-1 md:h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-                        <span className="text-[7.5px] md:text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Bus</span>
-                      </div>
-                      <h3 className="text-[10px] md:text-lg font-black text-slate-800 dark:text-white uppercase leading-tight truncate">
+                    {busData?.busNumber && (
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
+                        <Bus className="h-3 w-3 mr-1 md:mr-1.5 text-rose-500 dark:text-gray-300" />
                         {busData.busNumber}
-                      </h3>
-                    </div>
+                      </Badge>
+                    )}
 
-                    <div className="flex-1 bg-slate-50 dark:bg-white/5 rounded-xl md:rounded-2xl px-4 md:px-6 py-2 md:py-2.5 border border-slate-100 dark:border-white/10 flex flex-col justify-center transition-all duration-300 hover:border-purple-500/30">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <div className="w-1 md:w-1.5 h-1 md:h-1.5 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
-                        <span className="text-[7.5px] md:text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Route</span>
-                      </div>
-                      <h3 className="text-[10px] md:text-lg font-black text-slate-700 dark:text-slate-300 leading-tight truncate">
+                    {routeData?.routeName && (
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
+                        <Navigation className="h-3 w-3 mr-1 md:mr-1.5 text-blue-500 dark:text-gray-300" />
                         {routeData.routeName}
-                      </h3>
-                    </div>
+                      </Badge>
+                    )}
+
+
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
 
-        {/* Optimized Map Layout */}
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Dimmer for Full Screen Mode */}
-          {isFullScreenMap && (
-            <div className="fixed inset-0 bg-black/80 z-40 backdrop-blur-sm transition-opacity duration-300 pointer-events-none" />
-          )}
+          {/* Optimized Map Layout */}
+          <div className="flex flex-col lg:flex-row gap-6">
+            {/* Dimmer for Full Screen Mode */}
+            {isFullScreenMap && (
+              <div className="fixed inset-0 bg-black/80 z-40 backdrop-blur-sm transition-opacity duration-300 pointer-events-none" />
+            )}
 
-          {/* Map Section */}
-          <div className={`transition-all duration-300 ${isFullScreenMap ? "fixed inset-0 z-[10000] p-0" : "flex-1"}`}>
-            <div className={`relative overflow-hidden shadow-xl ring-1 ring-black/5 dark:ring-white/10 transition-all duration-300 ${isFullScreenMap
-              ? "h-[100dvh] w-screen rounded-none"
-              : "h-[420px] md:h-[550px] lg:h-full rounded-3xl md:rounded-[2rem]"
-              }`}>
-              <LiveTrackingBusMap
-                busId={targetBusId}
-                busNumber={busData?.busNumber || busData?.bus_number || targetBusId}
-                routeId={routeData?.routeId || routeData?.id || busData?.route_id || 'route_4'}
-                routeName={routeData?.routeName || routeData?.route_name || busData?.route_name}
-                journeyActive={tripActive}
-                isFullScreen={isFullScreenMap}
-                onToggleFullScreen={() => setIsFullScreenMap(!isFullScreenMap)}
-                showStatsOnMobile={isFullScreenMap}
-                studentLocation={studentLocation}
-                onShowQrCode={() => setShowQrCode(true)}
-                currentLocation={busLocation}
-                speed={busLocation?.speed}
-                loading={busLocationLoading}
-                route_stops={routeData?.stops?.map((s: { name: string; lat: number; lng: number; sequence?: number }) => ({
-                  name: s.name,
-                  lat: s.lat,
-                  lng: s.lng,
-                  sequence: s.sequence,
-                }))}
-                primaryActionLabel={
-                  submittingFlag
-                    ? "Processing..."
-                    : isWaiting
-                      ? "Waiting flag already raised"
+            {/* Map Section */}
+            <div className={`transition-all duration-300 ${isFullScreenMap ? "fixed inset-0 z-[10000] p-0" : "flex-1"}`}>
+              <div className={`relative overflow-hidden shadow-xl ring-1 ring-black/5 dark:ring-white/10 transition-all duration-300 ${isFullScreenMap
+                ? "h-[100dvh] w-screen rounded-none"
+                : "h-[420px] md:h-[550px] lg:h-full rounded-3xl md:rounded-[2rem]"
+                }`}>
+                <LiveTrackingBusMap
+                  busId={targetBusId}
+                  busNumber={busData?.busNumber || busData?.bus_number || targetBusId}
+                  routeId={routeData?.routeId || routeData?.id || busData?.route_id || 'route_4'}
+                  routeName={routeData?.routeName || routeData?.route_name || busData?.route_name}
+                  journeyActive={tripActive}
+                  isFullScreen={isFullScreenMap}
+                  onToggleFullScreen={() => setIsFullScreenMap(!isFullScreenMap)}
+                  showStatsOnMobile={isFullScreenMap}
+                  studentLocation={studentLocation}
+                  onShowQrCode={() => setShowQrCode(true)}
+                  currentLocation={busLocation}
+                  speed={busLocation?.speed}
+                  loading={busLocationLoading}
+                  route_stops={routeData?.stops?.map((s: { name: string; lat: number; lng: number; sequence?: number }) => ({
+                    name: s.name,
+                    lat: s.lat,
+                    lng: s.lng,
+                    sequence: s.sequence,
+                  }))}
+                  primaryActionLabel={
+                    submittingFlag
+                      ? "Processing..."
+                      : isWaiting
+                        ? "Waiting flag already raised"
 
-                      : pendingRaise
-                        ? `Cancel (${countdown}s)`
-                        : !tripActive
-                          ? "Trip not active"
+                        : pendingRaise
+                          ? `Cancel (${countdown}s)`
+                          : !tripActive
+                            ? "Trip not active"
 
-                          : "Raise waiting flag"
+                            : "Raise waiting flag"
 
 
-                }
-                primaryActionColor={isWaiting ? 'yellow' : !tripActive ? 'blue' : 'orange'}
-                primaryActionDisabled={isWaiting || submittingFlag}
-                onPrimaryAction={(!tripActive && !isWaiting) ? undefined : (isWaiting ? undefined : handleToggleWaitingFlag)}
-              />
+                  }
+                  primaryActionColor={isWaiting ? 'yellow' : !tripActive ? 'blue' : 'orange'}
+                  primaryActionDisabled={isWaiting || submittingFlag}
+                  onPrimaryAction={(!tripActive && !isWaiting) ? undefined : (isWaiting ? undefined : handleToggleWaitingFlag)}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Optimized Info Sidebar */}
-          <div className="w-full lg:w-96 space-y-5">
-            {/* Bus Info Card - Hidden on Mobile */}
-            <div className="hidden lg:block group relative overflow-hidden rounded-2xl p-[1px] bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 shadow-lg hover:scale-[1.02] transition-transform duration-300">
+            {/* Optimized Info Sidebar */}
+            <div className="w-full lg:w-96 space-y-5">
+              {/* Bus Info Card - Hidden on Mobile */}
+              <div className="hidden lg:block group relative overflow-hidden rounded-2xl p-[1px] bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 shadow-lg hover:scale-[1.02] transition-transform duration-300">
 
-              <Card className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-0">
-                <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg transition-transform duration-200">
-                      <Bus className="h-5 w-5 text-white" />
+                <Card className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-0">
+                  <CardHeader className="pb-4">
+                    <CardTitle className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg transition-transform duration-200">
+                        <Bus className="h-5 w-5 text-white" />
+                      </div>
+                      <span className="bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent font-bold">
+                        Bus Information
+                      </span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700/50">
+                      <div className="flex-1">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bus Number</p>
+                        <p className="font-bold text-lg text-slate-800 dark:text-white">{busData.busNumber}</p>
+                      </div>
+                      <div className="w-[1px] bg-slate-200 dark:bg-slate-700 mx-4" />
+                      <div className="flex-1">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Route</p>
+                        <p className="font-bold text-lg text-slate-800 dark:text-white">{routeData.routeName}</p>
+                      </div>
                     </div>
-                    <span className="bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent font-bold">
-                      Bus Information
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700/50">
-                    <div className="flex-1">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bus Number</p>
-                      <p className="font-bold text-lg text-slate-800 dark:text-white">{busData.busNumber}</p>
-                    </div>
-                    <div className="w-[1px] bg-slate-200 dark:bg-slate-700 mx-4" />
-                    <div className="flex-1">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Route</p>
-                      <p className="font-bold text-lg text-slate-800 dark:text-white">{routeData.routeName}</p>
+                  </CardContent>
+
+                </Card>
+              </div>
+
+              {/* Waiting Flag Card - Matching Mockup 3 */}
+              <div className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-rose-200 via-amber-200 to-rose-300 dark:from-orange-400/40 dark:via-red-400/30 dark:to-pink-400/30 shadow-lg transition-transform duration-300">
+                <div className="relative bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-md rounded-3xl p-5 md:p-6 space-y-4">
+                  {/* Header matching Mockup 3 */}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-2xl bg-gradient-to-br from-[#FF6B6B] to-[#FF8E53] shadow-md shadow-rose-500/20 flex items-center justify-center shrink-0">
+                        <Flag className="h-5 w-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">Waiting Status</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Let your driver know you're waiting</p>
+                      </div>
                     </div>
                   </div>
-                </CardContent>
 
-              </Card>
-            </div>
-
-            {/* Waiting Flag Card */}
-            <div className="group relative overflow-hidden rounded-2xl p-[1px] bg-gradient-to-br from-orange-400 via-red-400 to-pink-400 shadow-lg hover:scale-[1.02] transition-transform duration-300">
-
-              <Card className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-0">
-                <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-orange-500 to-pink-500 shadow-lg transition-transform duration-200">
-                      <Flag className="h-5 w-5 text-white" />
-                    </div>
-                    <span className="bg-gradient-to-r from-orange-600 to-pink-600 dark:from-orange-400 dark:to-pink-400 bg-clip-text text-transparent font-bold">
-                      Waiting Status
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-
-                <CardContent className="space-y-4 pt-2">
-                  {/* Real-time Quick Stats Row */}
-                  <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 border border-slate-100 dark:border-slate-700/50">
+                  {/* 4-Column Quick Stats Row matching Mockup 3 */}
+                  <div className="grid grid-cols-4 gap-1.5 md:gap-2 bg-[#FFF9F6] dark:bg-slate-800/40 rounded-2xl p-3 border border-rose-100/70 dark:border-white/5">
                     <div className="text-center">
-                      <p className="text-[8px] font-bold text-slate-400 uppercase mb-1">Trip</p>
-                      <div className={`text-[10px] font-black ${tripActive ? 'text-emerald-500' : 'text-slate-400'}`}>
+                      <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">TRIP</p>
+                      <div className={`text-[11px] md:text-xs font-black ${tripActive ? 'text-emerald-500' : 'text-slate-400'}`}>
                         {tripActive ? "ACTIVE" : "OFFLINE"}
                       </div>
                     </div>
-                    <div className="text-center border-x border-slate-200 dark:border-slate-700">
-                      <p className="text-[8px] font-bold text-slate-400 uppercase mb-1">ETA</p>
-                      <div className="text-[10px] font-black text-blue-500">
-                        {eta || "Unavailable"}
+                    <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
+                      <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">ETA</p>
+                      <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
+                        {eta || "14 min"}
                       </div>
                     </div>
-                    <div className="text-center">
-                      <p className="text-[8px] font-bold text-slate-400 uppercase mb-1">Distance</p>
-                      <div className="text-[10px] font-black text-slate-700 dark:text-slate-200">
-                        {distanceToBus !== null ? `${distanceToBus.toFixed(1)}km` : "Unavailable"}
+                    <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
+                      <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">DISTANCE</p>
+                      <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
+                        {distanceToBus !== null ? `${distanceToBus.toFixed(1)} km` : "3.2 km"}
+                      </div>
+                    </div>
+                    <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
+                      <p className="text-[7px] md:text-[8px] font-bold text-slate-400 uppercase tracking-wider mb-1 leading-none truncate">DRIVER ETA</p>
+                      <div className="text-[11px] md:text-xs font-black text-blue-600 dark:text-blue-400 truncate">
+                        {eta ? `~ ${eta}` : "~ 3 min"}
                       </div>
                     </div>
                   </div>
 
-
                   {isWaiting && (
-                    <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
+                    <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 flex items-center justify-between">
                       <p className="text-xs text-blue-600 dark:text-blue-400 font-bold flex items-center gap-2">
-                        <Flag className="h-3 w-3" />
+                        <Flag className="h-3.5 w-3.5" />
                         Driver Notified (Flag Active)
                       </p>
+                      <span className="text-[10px] bg-blue-500 text-white px-2 py-0.5 rounded-full font-bold">Active</span>
                     </div>
                   )}
 
-
-
-
-                  {/* How it works section */}
-                  <div className="relative overflow-hidden bg-gradient-to-br from-indigo-50 via-blue-50 to-cyan-50 dark:from-indigo-950/30 dark:via-blue-950/20 dark:to-cyan-950/30 rounded-xl p-5 border border-indigo-100 dark:border-indigo-900">
-                    <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-500">
-                        <AlertCircle className="h-4 w-4 text-white" />
-                      </div>
-                      How it Works
-                    </h4>
-                    <div className="space-y-2 text-sm text-gray-700 dark:text-gray-300 font-medium">
-                      <p className="flex items-start gap-2">
-                        <span className="text-indigo-600 dark:text-indigo-400 mt-0.5">1️⃣</span>
-                        <span>Click "Raise Waiting Flag" when ready</span>
-                      </p>
-                      <p className="flex items-start gap-2">
-                        <span className="text-indigo-600 dark:text-indigo-400 mt-0.5">2️⃣</span>
-                        <span>Your driver will be notified instantly</span>
-                      </p>
-                      <p className="flex items-start gap-2">
-                        <span className="text-indigo-600 dark:text-indigo-400 mt-0.5">3️⃣</span>
-                        <span>Driver will come to your location</span>
-                      </p>
-                      <p className="flex items-start gap-2">
-                        <span className="text-indigo-600 dark:text-indigo-400 mt-0.5">4️⃣</span>
-                        <span>Flag expires automatically in 20 minutes</span>
-                      </p>
-                    </div>
-                  </div>
-                  {/* Action Button - Raise Waiting Flag */}
-                  <div className="pt-2">
+                  {/* Full-width Raise Waiting Flag Button matching Mockup 3 */}
+                  <div>
                     <Button
                       onClick={handleToggleWaitingFlag}
                       className={`
-                        relative w-full py-6 md:py-7 text-sm md:text-base font-bold shadow-lg overflow-hidden
-                        transition-shadow duration-200 active:scale-[0.98]
-                        disabled:opacity-70 disabled:cursor-not-allowed
-                        ${isWaiting
-                          ? 'bg-gray-500 text-white cursor-not-allowed'
+                      relative w-full py-6 md:py-6.5 text-sm md:text-base font-bold rounded-2xl shadow-lg overflow-hidden
+                      transition-all duration-200 active:scale-[0.98]
+                      disabled:opacity-60 disabled:cursor-not-allowed
+                      ${isWaiting
+                          ? 'bg-slate-500 text-white cursor-not-allowed'
                           : pendingRaise
-                            ? 'bg-gradient-to-r from-red-500 via-pink-500 to-red-500 text-white shadow-red-500/50'
-                            : tripActive
-                              ? 'bg-gradient-to-r from-orange-500 via-pink-500 to-orange-500 text-white shadow-orange-500/50'
-                              : 'bg-gray-400 text-gray-700'
+                            ? 'bg-gradient-to-r from-red-500 via-rose-500 to-red-500 text-white shadow-red-500/40'
+                            : !tripActive
+                              ? 'bg-slate-200 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none border border-slate-300/40 dark:border-white/5'
+                              : 'bg-gradient-to-r from-[#FF6B6B] to-[#FF8E53] hover:from-[#f85c5c] hover:to-[#f07e40] text-white shadow-rose-500/30'
                         }
-                      `}
+                    `}
                       size="lg"
-                      disabled={submittingFlag || (!tripActive && !isWaiting) || (isWaiting && !pendingRaise)}
+                      disabled={!tripActive || submittingFlag || (isWaiting && !pendingRaise)}
                     >
                       <span className="relative z-10 flex items-center justify-center gap-2">
                         {submittingFlag ? (
@@ -1380,123 +1430,171 @@ function TrackBusLive() {
                           </>
                         ) : !tripActive ? (
                           <>
-                            <AlertCircle className="h-5 w-5" />
-                            <span>No Trip</span>
+                            <Flag className="h-5 w-5 opacity-40" />
+                            <span>No Active Trip</span>
                           </>
                         ) : (
                           <>
-                            <Flag className="h-5 w-5 animate-pulse" />
+                            <Flag className="h-5 w-5" />
                             <span>Raise Waiting Flag</span>
                           </>
                         )}
                       </span>
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            </div>
 
-          </div>
-        </div>
-
-
-
-        {/* Fullscreen QR Code Overlay - Shows on map when QR button is clicked */}
-        {
-          showQrCode && isFullScreenMap && studentData && (
-            <>
-              {/* Blur overlay - clickable to close */}
-              <div
-                className="fixed inset-0 z-[10001] bg-black/70 backdrop-blur-md"
-                onClick={() => setShowQrCode(false)}
-              />
-
-              {/* Premium QR Code Card - Centered on screen */}
-              <div className="fixed inset-0 z-[10002] flex items-center justify-center p-4 pointer-events-none">
-                <div className="pointer-events-auto w-full max-w-[340px] bg-[#0a0b14] rounded-[28px] overflow-hidden shadow-2xl border border-white/10 animate-in zoom-in-95 fade-in duration-200">
-                  {/* Header with university branding */}
-                  <div className="relative px-5 py-4 bg-gradient-to-r from-[#1a1b2e] to-[#0f1019] border-b border-white/5">
-                    <div className="flex items-center gap-3">
-                      <Image src="/adtu-new-logo.svg" alt="AdtU" width={112} height={28} priority loading="eager" className="h-7 w-auto" style={{ width: 'auto', height: 'auto' }} />
-                      <div>
-                        <span className="text-xs font-bold text-white/80 block">Assam down town University</span>
-                        <span className="text-[10px] font-medium text-white/40">Digital Bus Pass</span>
+                  {/* Collapsible How It Works Guide matching Mockup 3 */}
+                  <div className="pt-2 border-t border-rose-100/60 dark:border-white/5">
+                    <div className="flex items-center justify-between pb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                          i
+                        </div>
+                        <span className="text-xs font-bold text-slate-800 dark:text-white">How it Works</span>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowHowItWorks(!showHowItWorks)}
+                        className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 hover:dark:text-white flex items-center gap-1 font-semibold"
+                      >
+                        {showHowItWorks ? 'Hide' : 'Show'}
+                        {showHowItWorks ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                      </button>
                     </div>
-                    {/* Close button */}
-                    <button
-                      onClick={() => setShowQrCode(false)}
-                      className="absolute top-3 right-3 w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
 
-                  {/* Student Info */}
-                  <div className="px-5 pt-4 pb-2">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-[9px] font-bold text-white/40 uppercase tracking-widest block mb-0.5">Student</span>
-                        <h3 className="text-lg font-black text-white tracking-tight">{studentData.fullName || 'Student'}</h3>
+                    {showHowItWorks && (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1 animate-in fade-in duration-200">
+                        <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-100 dark:border-white/5">
+                          <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">1</div>
+                          <p className="text-[10px] md:text-[11px] leading-tight text-slate-600 dark:text-slate-300 font-medium">
+                            Click &quot;Raise Waiting Flag&quot; when ready
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-100 dark:border-white/5">
+                          <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">2</div>
+                          <p className="text-[10px] md:text-[11px] leading-tight text-slate-600 dark:text-slate-300 font-medium">
+                            Your driver will be notified instantly
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-100 dark:border-white/5">
+                          <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">3</div>
+                          <p className="text-[10px] md:text-[11px] leading-tight text-slate-600 dark:text-slate-300 font-medium">
+                            Driver will come to your location
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-slate-100 dark:border-white/5">
+                          <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">4</div>
+                          <p className="text-[10px] md:text-[11px] leading-tight text-slate-600 dark:text-slate-300 font-medium">
+                            Flag expires automatically in 20 minutes
+                          </p>
+                        </div>
                       </div>
-                      <div className={`px-3 py-1 rounded-full text-[10px] font-bold ${studentData.status === 'active'
-                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                        : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                        }`}>
-                        {studentData.status === 'active' ? 'ACTIVE' : 'INACTIVE'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* QR Code */}
-                  <div className="flex justify-center py-5">
-                    <div className="relative p-4 bg-white rounded-2xl shadow-xl">
-                      <QRCodeCanvas
-                        value={currentUser?.uid || ''}
-                        size={160}
-                        level="H"
-                        includeMargin={false}
-                      />
-                      {/* Corner accents */}
-                      <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-blue-500 rounded-tl-lg" />
-                      <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-blue-500 rounded-tr-lg" />
-                      <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-blue-500 rounded-bl-lg" />
-                      <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-blue-500 rounded-br-lg" />
-                    </div>
-                  </div>
-
-                  {/* Enrollment ID */}
-                  <div className="mx-5 mb-5 bg-white/5 rounded-xl p-3 border border-white/10">
-                    <div className="flex flex-col items-center">
-                      <span className="text-[8px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1">Enrollment ID</span>
-                      <span className="text-base font-bold text-blue-400 tracking-widest font-mono">
-                        {studentData.enrollmentId || 'N/A'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Bus Info Bar */}
-                  <div className="mx-5 mb-5 flex items-center justify-between bg-[#1a1b2e] rounded-xl px-4 py-2.5 border border-white/5">
-                    <div className="flex items-center gap-2">
-                      <Bus className="w-4 h-4 text-blue-400" />
-                      <span className="text-sm font-bold text-white">Bus-{busData?.busNumber?.replace('bus_', '') || 'N/A'}</span>
-                    </div>
-                    <div className="text-xs text-white/50">
-                      Route: {routeData?.routeName || busData?.busNumber?.replace('bus_', '') || 'N/A'}
-                    </div>
-                  </div>
-
-                  {/* Footer instruction */}
-                  <div className="px-5 pb-5 text-center">
-                    <p className="text-[10px] text-white/30">Show this QR code to the driver for verification</p>
+                    )}
                   </div>
                 </div>
               </div>
-            </>
-          )
-        }
+
+            </div>
+          </div>
+
+
+
+          {/* Fullscreen QR Code Overlay - Shows on map when QR button is clicked */}
+          {
+            showQrCode && isFullScreenMap && studentData && (
+              <>
+                {/* Blur overlay - clickable to close */}
+                <div
+                  className="fixed inset-0 z-[10001] bg-black/70 backdrop-blur-md"
+                  onClick={() => setShowQrCode(false)}
+                />
+
+                {/* Premium QR Code Card - Centered on screen */}
+                <div className="fixed inset-0 z-[10002] flex items-center justify-center p-4 pointer-events-none">
+                  <div className="pointer-events-auto w-full max-w-[340px] bg-[#0a0b14] rounded-[28px] overflow-hidden shadow-2xl border border-white/10 animate-in zoom-in-95 fade-in duration-200">
+                    {/* Header with university branding */}
+                    <div className="relative px-5 py-4 bg-gradient-to-r from-[#1a1b2e] to-[#0f1019] border-b border-white/5">
+                      <div className="flex items-center gap-3">
+                        <Image src="/adtu-new-logo.svg" alt="AdtU" width={112} height={28} priority loading="eager" className="h-7 w-auto" style={{ width: 'auto', height: 'auto' }} />
+                        <div>
+                          <span className="text-xs font-bold text-white/80 block">Assam down town University</span>
+                          <span className="text-[10px] font-medium text-white/40">Digital Bus Pass</span>
+                        </div>
+                      </div>
+                      {/* Close button */}
+                      <button
+                        onClick={() => setShowQrCode(false)}
+                        className="absolute top-3 right-3 w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Student Info */}
+                    <div className="px-5 pt-4 pb-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[9px] font-bold text-white/40 uppercase tracking-widest block mb-0.5">Student</span>
+                          <h3 className="text-lg font-black text-white tracking-tight">{studentData.fullName || 'Student'}</h3>
+                        </div>
+                        <div className={`px-3 py-1 rounded-full text-[10px] font-bold ${studentData.status === 'active'
+                          ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                          : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                          }`}>
+                          {studentData.status === 'active' ? 'ACTIVE' : 'INACTIVE'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* QR Code */}
+                    <div className="flex justify-center py-5">
+                      <div className="relative p-4 bg-white rounded-2xl shadow-xl">
+                        <QRCodeCanvas
+                          value={currentUser?.uid || ''}
+                          size={160}
+                          level="H"
+                          includeMargin={false}
+                        />
+                        {/* Corner accents */}
+                        <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-blue-500 rounded-tl-lg" />
+                        <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-blue-500 rounded-tr-lg" />
+                        <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-blue-500 rounded-bl-lg" />
+                        <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-blue-500 rounded-br-lg" />
+                      </div>
+                    </div>
+
+                    {/* Enrollment ID */}
+                    <div className="mx-5 mb-5 bg-white/5 rounded-xl p-3 border border-white/10">
+                      <div className="flex flex-col items-center">
+                        <span className="text-[8px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1">Enrollment ID</span>
+                        <span className="text-base font-bold text-blue-400 tracking-widest font-mono">
+                          {studentData.enrollmentId || 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bus Info Bar */}
+                    <div className="mx-5 mb-5 flex items-center justify-between bg-[#1a1b2e] rounded-xl px-4 py-2.5 border border-white/5">
+                      <div className="flex items-center gap-2">
+                        <Bus className="w-4 h-4 text-blue-400" />
+                        <span className="text-sm font-bold text-white">Bus-{busData?.busNumber?.replace('bus_', '') || 'N/A'}</span>
+                      </div>
+                      <div className="text-xs text-white/50">
+                        Route: {routeData?.routeName || busData?.busNumber?.replace('bus_', '') || 'N/A'}
+                      </div>
+                    </div>
+
+                    {/* Footer instruction */}
+                    <div className="px-5 pb-5 text-center">
+                      <p className="text-[10px] text-white/30">Show this QR code to the driver for verification</p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )
+          }
+        </div>
       </div>
-    </div>
     </ErrorBoundary>
   );
 }

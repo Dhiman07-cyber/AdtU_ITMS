@@ -70,8 +70,8 @@ export function PremiumPageLoader({
     <div
       className={`flex flex-col items-center justify-center w-full p-6 text-center relative overflow-hidden ${
         fullScreen
-          ? 'fixed inset-0 min-h-dvh bg-slate-950/80 backdrop-blur-sm z-50'
-          : 'min-h-[calc(100dvh-48px)] flex-grow'
+          ? 'fixed inset-0 min-h-dvh bg-[#FFF6F3]/95 dark:bg-slate-950/80 backdrop-blur-sm z-50 text-slate-800 dark:text-white'
+          : 'min-h-[calc(100dvh-48px)] flex-grow bg-[#FFF6F3] dark:bg-transparent text-slate-800 dark:text-white'
       } ${className}`}
     >
       <div className="w-full flex flex-col items-center gap-5 mt-0 md:mt-[-10dvh] relative z-10">

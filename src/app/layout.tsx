@@ -65,6 +65,7 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: 'cover' as const,
 };
 
 export default function RootLayout({
@@ -75,7 +76,14 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full dark" suppressHydrationWarning>
 
-      <head />
+      <head>
+        <script
+          id="itms-theme-script"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('itms-theme')||'dark';if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}else{document.documentElement.classList.add('dark');document.documentElement.classList.remove('light');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-dvh bg-background text-foreground" suppressHydrationWarning>
         <Suspense fallback={null}>
           <Analytics />

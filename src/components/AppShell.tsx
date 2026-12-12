@@ -79,11 +79,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isVerificationPage = pathname === '/admin/verification' || pathname === '/moderator/verification' || pathname?.startsWith('/admin/verification') || pathname?.startsWith('/moderator/verification');
   const isWorkspaceHubPage = pathname?.startsWith('/admin/smart-allocation') || pathname?.startsWith('/moderator/smart-allocation') || pathname === '/admin/moderators';
 
+  // User Rule: Footer is ONLY shown on top-level dashboard pages (/student and /driver).
+  // All sub-pages (Track Bus, Bus Pass, Renewal, Profile, Notifications, Driver Live Tracking, Scan Pass, Students, etc.) NEVER show the footer.
+  const isStudentArea = pathname?.startsWith('/student');
+  const isDriverArea = pathname?.startsWith('/driver');
+  const isSubPage = (isStudentArea && pathname !== '/student') || (isDriverArea && pathname !== '/driver');
+
   // Show navbar/footer based on specific page logic
-  // Update: Hide footer on /apply/form, terms, privacy, fleet-map, verification, and full-height workspace routes
+  // Update: Hide footer on /apply/form, terms, privacy, fleet-map, verification, full-height workspace routes, and all student/driver sub-pages
   const showNavAndFooter = !authLoading && !isLandingPage && !isLoginPage && !isApplyPage && !isContactPage && !isTermsPage && !isPrivacyPage && currentUser;
   const showGlobalNavbar = showNavAndFooter; // Follow the existing logic for navbar
-  const showGlobalFooter = !authLoading && !isLandingPage && !isLoginPage && !isApplyFormPage && !isApplyLandingPage && !isContactPage && !isTermsPage && !isPrivacyPage && !isFleetMapPage && !isVerificationPage && !isWorkspaceHubPage && currentUser;
+  const showGlobalFooter = !authLoading && !isLandingPage && !isLoginPage && !isApplyFormPage && !isApplyLandingPage && !isContactPage && !isTermsPage && !isPrivacyPage && !isFleetMapPage && !isVerificationPage && !isWorkspaceHubPage && !isSubPage && currentUser;
 
   // Show sidebar for admin/moderator only after auth is ready
   const showSidebar = !authLoading && (isAdminArea || isModeratorArea) && currentUser && userData;
@@ -213,11 +219,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               // Standard layout without sidebar
               <>
-                <main suppressHydrationWarning className={`flex-grow flex flex-col ${showNavAndFooter ? 'min-h-[calc(100dvh-48px)]' : 'min-h-dvh'}`}>
+                <main suppressHydrationWarning className={`flex-grow flex flex-col w-full max-w-full min-w-0 overflow-x-hidden ${showNavAndFooter ? 'min-h-[calc(100dvh-48px)]' : 'min-h-dvh'}`}>
                   {children}
                 </main>
                 {showGlobalFooter && (
-                  <div id="app-footer">
+                  <div id="app-footer" className="pb-16 md:pb-0 bg-[#F5DFD5] dark:bg-[#0E0F12] transition-colors duration-200">
                     <Footer />
                   </div>
                 )}

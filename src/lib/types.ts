@@ -327,6 +327,7 @@ export interface BusPassVerificationResult {
   };
   isAssigned?: boolean;
   sessionActive?: boolean;
+  offlineVerified?: boolean;
 }
 
 // Rate Limit Entry type

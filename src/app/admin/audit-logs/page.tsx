@@ -39,7 +39,6 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
-import { StopDwellAuditProof } from '@/components/admin/StopDwellAuditProof';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -56,7 +55,6 @@ interface AuditLogsResponse {
 
 const CATEGORIES = [
   { value: 'all', label: 'All' },
-  { value: 'transit_dwell', label: 'Stop Dwell Proof' },
   { value: 'applications', label: 'Applications' },
   { value: 'renewals', label: 'Renewals' },
   { value: 'reassignments', label: 'Reassignments' },
@@ -562,11 +560,7 @@ export default function AdminAuditLogsPage() {
 
         {CATEGORIES.map((cat) => (
           <TabsContent key={cat.value} value={cat.value}>
-            {cat.value === 'transit_dwell' ? (
-              <StopDwellAuditProof className="pt-2" />
-            ) : (
-              <>
-                {/* Audit List */}
+            {/* Audit List */}
                 {isLoading ? (
                   <LoadingSkeleton />
                 ) : logs.length === 0 ? (
@@ -621,8 +615,6 @@ export default function AdminAuditLogsPage() {
                     </div>
                   </div>
                 )}
-              </>
-            )}
           </TabsContent>
         ))}
       </Tabs>

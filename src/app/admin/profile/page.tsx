@@ -46,7 +46,8 @@ export default function AdminProfilePage() {
 
       try {
         setLoading(true);
-        const data = await getUserProfile(currentUser.uid, 'admin');
+        const token = await currentUser.getIdToken();
+        const data = await getUserProfile(currentUser.uid, 'admin', token);
         
         if (!data) {
           setNotFound(true);

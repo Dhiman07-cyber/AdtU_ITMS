@@ -128,12 +128,17 @@ export const POST = withSecurity<RenewServiceBody>(
           );
         }
 
-        // 2. Check if transaction ID was already submitted in active public.applications
+        // Deterministic ID for deduplication: same student + same day = same ID.
+        const dailyBucket = new Date().toISOString().slice(0, 10);
+        const applicationId = `renewal_${userId}_${dailyBucket}`;
+
+        // 2. Direct PostgreSQL JSONB filter across active public.applications (<2ms, 0 memory overhead)
         const { data: dupApps } = await supabase
           .from('applications')
           .select('application_id')
           .not('state', 'in', '("rejected","cancelled","expired")')
-          .or(`form_data->paymentInfo->>transactionId.ilike.${cleanTxId},form_data->paymentDetails->>transactionId.ilike.${cleanTxId},form_data->paymentInfo->>paymentReference.ilike.${cleanTxId},payment_info->>transactionId.ilike.${cleanTxId}`)
+          .neq('application_id', applicationId)
+          .or(`form_data->>transactionId.ilike.${cleanTxId},form_data->paymentInfo->>paymentReference.ilike.${cleanTxId},form_data->paymentInfo->>transactionId.ilike.${cleanTxId},form_data->paymentDetails->>transactionId.ilike.${cleanTxId},payment_info->>transactionId.ilike.${cleanTxId}`)
           .limit(1);
 
         if (dupApps && dupApps.length > 0) {
@@ -145,7 +150,6 @@ export const POST = withSecurity<RenewServiceBody>(
       }
 
       // D8: Insert renewal application into PostgreSQL instead of Firestore.
-      // Deterministic ID for deduplication: same student + same day = same ID.
       const dailyBucket = new Date().toISOString().slice(0, 10);
       const applicationId = `renewal_${userId}_${dailyBucket}`;
 

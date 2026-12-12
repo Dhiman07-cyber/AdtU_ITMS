@@ -660,7 +660,7 @@ export default function PaymentModeSelector({
   };
 
   return (
-    <Card className="w-full border-0 shadow-xl sm:shadow-2xl bg-[#111117] border border-white/5 overflow-hidden flex flex-col h-full">
+    <Card className="w-full border border-gray-200 dark:border-white/10 shadow-xl sm:shadow-2xl bg-white/98 dark:bg-gray-900/98 backdrop-blur-2xl overflow-hidden flex flex-col h-full">
       {showHeader && (
         <CardHeader className="relative pb-4 sm:pb-6 pt-5 sm:pt-8 px-4 sm:px-6 bg-white/[0.02] bg-[radial-gradient(ellipse_at_top_right,rgba(139,92,246,0.08),transparent_70%)] border-b border-white/5">
           <div className="relative">
@@ -833,10 +833,10 @@ export default function PaymentModeSelector({
               </div>
 
               {/* Enhanced Payment Method Tabs */}
-              <div className="relative p-1.5 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl shadow-inner">
+              <div className="relative p-1.5 bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl sm:rounded-2xl shadow-inner">
                 {/* Sliding background indicator */}
                 <div
-                  className={`absolute top-1.5 h-[calc(100%-0.75rem)] w-[calc(50%-0.375rem)] rounded-xl shadow-xl transition-all duration-300 ease-out pointer-events-none ${paymentMode === 'online'
+                  className={`absolute top-1.5 h-[calc(100%-0.75rem)] w-[calc(50%-0.375rem)] rounded-xl shadow-md transition-all duration-300 ease-out pointer-events-none ${paymentMode === 'online'
                     ? 'left-1.5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600'
                     : 'left-[calc(50%+0.1875rem)] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600'
                     }`}
@@ -855,9 +855,9 @@ export default function PaymentModeSelector({
                       <div className="relative">
                         <div className={`p-1.5 rounded-lg transition-all duration-300 ${paymentMode === 'online'
                           ? 'bg-white/[0.12] border border-white/10 shadow-lg'
-                          : 'bg-white/5 border border-transparent'
+                          : 'bg-white dark:bg-white/5 border border-slate-200/80 dark:border-transparent'
                           }`}>
-                          <CreditCard className={`h-3.5 w-3.5 sm:h-4.5 sm:w-4.5 transition-colors ${paymentMode === 'online' ? 'text-white' : 'text-gray-400'
+                          <CreditCard className={`h-3.5 w-3.5 sm:h-4.5 sm:w-4.5 transition-colors ${paymentMode === 'online' ? 'text-white' : 'text-slate-600 dark:text-gray-400'
                             }`} />
                         </div>
                         {paymentMode === 'online' && (
@@ -869,13 +869,13 @@ export default function PaymentModeSelector({
 
                       {/* Label */}
                       <div className="text-left">
-                        <p className={`font-bold text-[11px] sm:text-sm transition-colors ${paymentMode === 'online' ? 'text-white drop-shadow-sm' : 'text-gray-300'
+                        <p className={`font-bold text-[11px] sm:text-sm transition-colors ${paymentMode === 'online' ? 'text-white drop-shadow-sm' : 'text-slate-700 dark:text-gray-300'
                           }`}>
                           Pay Online
                         </p>
                         <div className="flex items-center gap-0.5 mt-0.5">
-                          <Zap className={`h-2 w-2 ${paymentMode === 'online' ? 'text-amber-300' : 'text-gray-500'}`} />
-                          <span className={`text-[8px] sm:text-[10px] font-semibold ${paymentMode === 'online' ? 'text-amber-200' : 'text-gray-500'
+                          <Zap className={`h-2 w-2 ${paymentMode === 'online' ? 'text-amber-300' : 'text-slate-400 dark:text-gray-500'}`} />
+                          <span className={`text-[8px] sm:text-[10px] font-semibold ${paymentMode === 'online' ? 'text-amber-200' : 'text-slate-500 dark:text-gray-500'
                             }`}>Instant</span>
                         </div>
                       </div>
@@ -894,9 +894,9 @@ export default function PaymentModeSelector({
                       <div className="relative">
                         <div className={`p-1.5 rounded-lg transition-all duration-300 ${paymentMode === 'offline'
                           ? 'bg-white/[0.12] border border-white/10 shadow-lg'
-                          : 'bg-white/5 border border-transparent'
+                          : 'bg-white dark:bg-white/5 border border-slate-200/80 dark:border-transparent'
                           }`}>
-                          <Building2 className={`h-3.5 w-3.5 sm:h-4.5 sm:w-4.5 transition-colors ${paymentMode === 'offline' ? 'text-white' : 'text-gray-400'
+                          <Building2 className={`h-3.5 w-3.5 sm:h-4.5 sm:w-4.5 transition-colors ${paymentMode === 'offline' ? 'text-white' : 'text-slate-600 dark:text-gray-400'
                             }`} />
                         </div>
                         {paymentMode === 'offline' && (
@@ -908,13 +908,13 @@ export default function PaymentModeSelector({
 
                       {/* Label */}
                       <div className="text-left">
-                        <p className={`font-bold text-[11px] sm:text-sm transition-colors ${paymentMode === 'offline' ? 'text-white drop-shadow-sm' : 'text-gray-300'
+                        <p className={`font-bold text-[11px] sm:text-sm transition-colors ${paymentMode === 'offline' ? 'text-white drop-shadow-sm' : 'text-slate-700 dark:text-gray-300'
                           }`}>
                           Pay Offline
                         </p>
                         <div className="flex items-center gap-0.5 mt-0.5">
-                          <Receipt className={`h-2 w-2 ${paymentMode === 'offline' ? 'text-gray-300' : 'text-gray-500'}`} />
-                          <span className={`text-[8px] sm:text-[10px] font-semibold ${paymentMode === 'offline' ? 'text-gray-200' : 'text-gray-500'
+                          <Receipt className={`h-2 w-2 ${paymentMode === 'offline' ? 'text-gray-200' : 'text-slate-400 dark:text-gray-500'}`} />
+                          <span className={`text-[8px] sm:text-[10px] font-semibold ${paymentMode === 'offline' ? 'text-gray-200' : 'text-slate-500 dark:text-gray-500'
                             }`}>Manual</span>
                         </div>
                       </div>
@@ -927,10 +927,10 @@ export default function PaymentModeSelector({
 
             {/* Offline Payment Fields */}
             {paymentMode === 'offline' && (
-              <div className="space-y-3 sm:space-y-4 p-3 sm:p-4 bg-white/[0.02] rounded-xl sm:rounded-2xl border border-white/10">
+              <div className="space-y-3 sm:space-y-4 p-3 sm:p-4 bg-slate-50/70 dark:bg-white/[0.02] rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-white/10">
                 {/* Payment Amount Display */}
                 <div className="space-y-1.5 sm:space-y-2">
-                  <Label className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-purple-300">
+                  <Label className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-purple-700 dark:text-purple-300">
                     <div className="p-1 rounded-md bg-purple-500 shadow-md">
                       <IndianRupee className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-white" />
                     </div>
@@ -942,14 +942,14 @@ export default function PaymentModeSelector({
                       value={`₹${amount.toLocaleString()}`}
                       readOnly
                       disabled
-                      className="h-10 sm:h-11 bg-white/5 border-2 border-white/10 font-bold text-sm sm:text-base cursor-not-allowed text-white"
+                      className="h-10 sm:h-11 bg-white dark:bg-white/5 border-2 border-slate-200 dark:border-white/10 font-bold text-sm sm:text-base cursor-not-allowed text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
 
                 {/* Transaction ID Input */}
                 <div className="space-y-1.5 sm:space-y-2">
-                  <Label htmlFor="offlinePaymentId" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-violet-300">
+                  <Label htmlFor="offlinePaymentId" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-violet-700 dark:text-violet-300">
                     <div className="p-1 rounded-md bg-violet-500 shadow-md">
                       <FileText className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-white" />
                     </div>
@@ -974,7 +974,7 @@ export default function PaymentModeSelector({
                     }}
                     placeholder="e.g., 234567890123"
                     required
-                    className={`h-10 sm:h-11 font-mono text-xs sm:text-sm bg-white/5 border-2 border-violet-500/30 text-white focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 ${isReadOnly ? 'opacity-60 cursor-not-allowed border-gray-700' : ''}`}
+                    className={`h-10 sm:h-11 font-mono text-xs sm:text-sm bg-white dark:bg-white/5 border-2 border-violet-500/30 text-slate-900 dark:text-white focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 ${isReadOnly ? 'opacity-60 cursor-not-allowed border-gray-700' : ''}`}
                   />
                 </div>
 
@@ -982,7 +982,7 @@ export default function PaymentModeSelector({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   {/* Date Input */}
                   <div className="space-y-1.5 sm:space-y-2">
-                    <Label htmlFor="offlinePaidDate" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-blue-300">
+                    <Label htmlFor="offlinePaidDate" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
                       <div className="p-1 rounded-md bg-blue-500 shadow-md">
                         <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-white" />
                       </div>
@@ -1018,13 +1018,13 @@ export default function PaymentModeSelector({
                       }}
                       required
                       disabled={isReadOnly}
-                      className={`h-10 sm:h-11 w-full min-w-0 rounded-md border-2 px-3 py-2 shadow-sm transition-[color,box-shadow,border-color] outline-none hover:border-gray-400 dark:hover:border-gray-500 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/20 text-xs sm:text-sm bg-white/5 border-blue-500/30 text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${isReadOnly ? 'opacity-60 cursor-not-allowed border-gray-700' : ''} cursor-pointer`}
+                      className={`h-10 sm:h-11 w-full min-w-0 rounded-md border-2 px-3 py-2 shadow-sm transition-[color,box-shadow,border-color] outline-none hover:border-gray-400 dark:hover:border-gray-500 focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/20 text-xs sm:text-sm bg-white dark:bg-white/5 border-blue-500/30 text-slate-900 dark:text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${isReadOnly ? 'opacity-60 cursor-not-allowed border-gray-700' : ''} cursor-pointer`}
                     />
                   </div>
 
                   {/* Time Input */}
                   <div className="space-y-1.5 sm:space-y-2">
-                    <Label htmlFor="offlinePaidTime" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-blue-300">
+                    <Label htmlFor="offlinePaidTime" className="text-xs sm:text-sm font-semibold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
                       <div className="p-1 rounded-md bg-blue-500 shadow-md">
                         <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-white" />
                       </div>

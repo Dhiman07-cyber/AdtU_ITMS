@@ -323,8 +323,30 @@ export default function StudentQRDisplay({
                                     {/* QR Display */}
                                     <div className="flex-1 flex items-center justify-center relative z-10">
                                         <div className="relative p-4 bg-white rounded-[20px] shadow-2xl">
-                                            <div ref={qrRef}>
-                                                <QRCodeCanvas value={studentUid} size={180} level="H" includeMargin={false} />
+                                            <div ref={qrRef} className="relative flex items-center justify-center">
+                                                <QRCodeCanvas
+                                                    value={studentUid}
+                                                    size={180}
+                                                    level="H"
+                                                    includeMargin={false}
+                                                    imageSettings={{
+                                                        src: "/icons/icon-192x192.png",
+                                                        height: 40,
+                                                        width: 40,
+                                                        excavate: true,
+                                                        crossOrigin: "anonymous",
+                                                    }}
+                                                />
+                                                {/* Circular Center Image Ring Overlay matching format */}
+                                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                                    <div className="w-[42px] h-[42px] rounded-full overflow-hidden border-2 border-white shadow-md bg-white flex items-center justify-center">
+                                                        <img
+                                                            src="/icons/icon-192x192.png"
+                                                            alt="Identity"
+                                                            className="w-full h-full object-cover rounded-full"
+                                                        />
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>

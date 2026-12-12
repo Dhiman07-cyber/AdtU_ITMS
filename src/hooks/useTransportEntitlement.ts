@@ -29,6 +29,13 @@ export interface UseTransportEntitlement {
 export function useTransportEntitlement(): UseTransportEntitlement {
   const { userData, loading } = useAuth();
 
+  // If cached userData is already present in memory/localStorage, evaluate it immediately
+  // to avoid false-negative entitlement flickers during initial auth hydration.
+  if (userData && userData.role === 'student') {
+    const { entitled, reason } = getTransportEntitlement(userData);
+    return { loading, entitled, reason };
+  }
+
   if (loading) {
     return { loading: true, entitled: false, reason: 'no_account' as EntitlementReason };
   }

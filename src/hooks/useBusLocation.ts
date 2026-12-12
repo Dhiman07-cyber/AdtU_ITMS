@@ -208,16 +208,26 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
     // This is registered for BOTH the externalClient and self-managed-client
     // paths — the previous code skipped it for externalClient, which meant
     // any screen-off/on or network blip left the student's marker frozen.
+    let lastResumeFetchMs = 0;
     const handleResume = () => {
       if ((typeof document === 'undefined' || document.visibilityState === 'visible') && busId) {
+        const now = Date.now();
+        if (now - lastResumeFetchMs < 3000) {
+          return;
+        }
+        lastResumeFetchMs = now;
+
         console.log('[useBusLocation] Screen awake / app resumed / WS reconnected — re-syncing bus location');
 
         const activeClient = externalClient || clientRef.current;
         if (activeClient) {
-          // Re-queue presence before reconnecting — server needs busId
-          // before bus-channel subscriptions are accepted.
           activeClient.setPresence({ busId });
-          try { activeClient.connect(); } catch (_) {}
+          // Only attempt connect() if this is a self-managed client that is NOT already connected.
+          // Never call connect() on externalClient (lifecycle owned by parent),
+          // and never call connect() on an already-connected client (avoids infinite loop).
+          if (!externalClient && clientRef.current && !clientRef.current.isConnected()) {
+            try { clientRef.current.connect(); } catch (_) {}
+          }
         }
 
         // Do NOT reset lastTimestampRef — that would disarm the monotonic

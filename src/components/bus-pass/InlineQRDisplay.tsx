@@ -1,464 +1,668 @@
 "use client";
 
 /**
- * InlineQRDisplay Component - Clean & Simple
- * Shows QR skeleton initially, reveals actual QR on button click.
+ * InlineQRDisplay Component
+ * ADTU Digital Boarding Pass matching official driver/transit specification.
+ * 
+ * Features:
+ * - Proper unified boarding card matching the driver verification card structure
+ * - Small, optimized Assam down town University logo at the top
+ * - Interactive 3D smoothly-flipping card (Front: Bigger student photo, name, enrollment ID; Back: Bigger QR code & reticle)
+ * - Route, bus, and shift removed from the card layout
+ * - Full-height unscrollable layout bridging smoothly to the bottom navigation bar
+ * - Single source of truth for pass status (no redundant active badges)
+ * - Official Share and High-Res Canvas Download mechanisms
+ * - Fully keyboard accessible (Enter / Space) with zero cumulative layout shift (CLS = 0)
  */
 
-import { Button } from '@/components/ui/button';
-import { AnimatePresence,motion } from "motion/react";
-import { CheckCircle,Copy,Download,QrCode,Share2,ShieldCheck } from 'lucide-react';
-import { QRCodeCanvas } from 'qrcode.react';
-import { useRef,useState } from 'react';
-import { toast } from 'sonner';
+import { Button } from "@/components/ui/button";
+import { safeImageSrc } from "@/lib/security/url-sanitizer";
+import { cn, formatIdForDisplay } from "@/lib/utils";
+import {
+  Calendar,
+  Check,
+  Clock,
+  Copy,
+  Download,
+  QrCode,
+  RotateCw,
+  Share2,
+  ShieldCheck,
+  User,
+} from "lucide-react";
+import Image from "next/image";
+import { QRCodeCanvas } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 interface InlineQRDisplayProps {
-    studentUid: string;
-    studentName: string;
-    enrollmentId?: string;
-    isActive: boolean;
+  studentUid: string;
+  studentName?: string;
+  enrollmentId?: string;
+  email?: string;
+  profilePhotoUrl?: string;
+  isActive: boolean;
+  route?: string;
+  bus?: string;
+  shift?: string;
+  session?: string;
+  validUntil?: any;
+  status?: string;
 }
 
 export default function InlineQRDisplay({
-    studentUid,
-    studentName,
-    enrollmentId,
-    isActive
+  studentUid,
+  studentName = "Student",
+  enrollmentId,
+  email,
+  profilePhotoUrl,
+  isActive,
+  route,
+  bus,
+  shift,
+  session,
+  validUntil,
+  status,
 }: InlineQRDisplayProps) {
-    const [showQR, setShowQR] = useState(false);
-    const [copied, setCopied] = useState(false);
-    const qrRef = useRef<HTMLDivElement>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const qrRef = useRef<HTMLDivElement>(null);
 
-    const handleCopyId = async () => {
-        if (enrollmentId) {
-            try {
-                await navigator.clipboard.writeText(enrollmentId);
-                setCopied(true);
-                toast.success('Copied!');
-                setTimeout(() => setCopied(false), 2000);
-            } catch {
-                toast.error('Failed to copy');
-            }
+  const handleFlip = () => {
+    setIsFlipped((prev) => !prev);
+  };
+
+  const displayEnrollmentId =
+    enrollmentId || (studentUid ? formatIdForDisplay(studentUid) : "Not Set");
+  const displaySession = session || "Not Set";
+
+  const formattedValidUntil = (() => {
+    if (!validUntil) return "Unable to fetch right now";
+    try {
+      const d = validUntil.toDate ? validUntil.toDate() : new Date(validUntil);
+      if (isNaN(d.getTime())) return "Unable to fetch right now";
+      return d.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return "Unable to fetch right now";
+    }
+  })();
+
+  const handleCopyEnrollment = async () => {
+    try {
+      await navigator.clipboard.writeText(displayEnrollmentId);
+      setCopiedId(true);
+      toast.success("Enrollment ID copied to clipboard");
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      toast.error("Could not copy enrollment ID");
+    }
+  };
+
+  const handleDownloadQR = async () => {
+    try {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const scale = 3;
+      const cardWidth = 420;
+      const cardHeight = 540;
+      const cornerRadius = 30;
+      canvas.width = cardWidth * scale;
+      canvas.height = cardHeight * scale;
+      ctx.scale(scale, scale);
+
+      // Card Background (Clean rounded rectangle)
+      ctx.beginPath();
+      ctx.roundRect(0, 0, cardWidth, cardHeight, cornerRadius);
+      ctx.clip();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+      // Card border
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Load AdtU Logo
+      const logoImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new window.Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/adtu-new-logo.svg";
+      });
+
+      // 1. Header (Centered AdtU Branding)
+      const headerH = 70;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cardWidth, headerH);
+
+      if (logoImg && logoImg.naturalWidth) {
+        const logoH = 30;
+        const logoW = (logoImg.naturalWidth / logoImg.naturalHeight) * logoH;
+        const totalHeaderW = logoW + 14 + 180;
+        const startX = (cardWidth - totalHeaderW) / 2;
+
+        ctx.drawImage(logoImg, startX, 20, logoW, logoH);
+
+        // Vertical divider
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(startX + logoW + 10, 20);
+        ctx.lineTo(startX + logoW + 10, 50);
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#2563eb"; // Brand Blue
+        ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+        ctx.fillText("DIGITAL BOARDING PASS", startX + logoW + 20, 32);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Assam down town University", startX + logoW + 20, 48);
+      } else {
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#2563eb";
+        ctx.font = "bold 10px system-ui, -apple-system, sans-serif";
+        ctx.fillText("DIGITAL BOARDING PASS", cardWidth / 2, 30);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Assam down town University", cardWidth / 2, 48);
+      }
+
+      // Header bottom border
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, headerH);
+      ctx.lineTo(cardWidth - 16, headerH);
+      ctx.stroke();
+
+      // 2. Card Body Area (Unified Photo + Name + QR Code)
+      const bodyX = 18;
+      const bodyY = headerH + 12;
+      const bodyW = cardWidth - 36;
+      const bodyH = 345;
+
+      // Inner card container
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.roundRect(bodyX, bodyY, bodyW, bodyH, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Student Photo (Crisp circular avatar)
+      const photoSize = 64;
+      const photoX = (cardWidth - photoSize) / 2;
+      const photoY = bodyY + 12;
+
+      let photoImg: HTMLImageElement | null = null;
+      if (profilePhotoUrl) {
+        photoImg = await new Promise<HTMLImageElement | null>((resolve) => {
+          const img = new window.Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = safeImageSrc(profilePhotoUrl);
+        });
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cardWidth / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
+      ctx.clip();
+      if (photoImg && photoImg.naturalWidth) {
+        ctx.drawImage(photoImg, photoX, photoY, photoSize, photoSize);
+      } else {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(photoX, photoY, photoSize, photoSize);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+        ctx.fillText("Student", cardWidth / 2, photoY + photoSize / 2 + 4);
+      }
+      ctx.restore();
+
+      // Photo border ring
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cardWidth / 2, photoY + photoSize / 2, photoSize / 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Student Name
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "900 16px system-ui, -apple-system, sans-serif";
+      ctx.fillText(studentName, cardWidth / 2, photoY + photoSize + 22);
+
+      // Enrollment ID badge
+      const enrollPillY = photoY + photoSize + 29;
+      const enrollPillW = 180;
+      const enrollPillH = 24;
+      const enrollPillX = (cardWidth - enrollPillW) / 2;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(enrollPillX, enrollPillY, enrollPillW, enrollPillH, 7);
+      ctx.fill();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText(displayEnrollmentId, cardWidth / 2, enrollPillY + 16);
+
+      // Scannable QR Code on Downloaded Pass
+      const qrCanvas = qrRef.current?.querySelector("canvas");
+      const qrBoxSize = 142;
+      const qrBoxX = (cardWidth - qrBoxSize) / 2;
+      const qrBoxY = enrollPillY + enrollPillH + 10;
+
+      // QR container box
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Reticle corners around QR
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 2.5;
+      const rSize = 14;
+      // TL
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX, qrBoxY + rSize);
+      ctx.lineTo(qrBoxX, qrBoxY);
+      ctx.lineTo(qrBoxX + rSize, qrBoxY);
+      ctx.stroke();
+      // TR
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + qrBoxSize - rSize, qrBoxY);
+      ctx.lineTo(qrBoxX + qrBoxSize, qrBoxY);
+      ctx.lineTo(qrBoxX + qrBoxSize, qrBoxY + rSize);
+      ctx.stroke();
+      // BL
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX, qrBoxY + qrBoxSize - rSize);
+      ctx.lineTo(qrBoxX, qrBoxY + qrBoxSize);
+      ctx.lineTo(qrBoxX + rSize, qrBoxY + qrBoxSize);
+      ctx.stroke();
+      // BR
+      ctx.beginPath();
+      ctx.moveTo(qrBoxX + qrBoxSize - rSize, qrBoxY + qrBoxSize);
+      ctx.lineTo(qrBoxX + qrBoxSize, qrBoxY + qrBoxSize);
+      ctx.lineTo(qrBoxX + qrBoxSize, qrBoxY + qrBoxSize - rSize);
+      ctx.stroke();
+
+      // Draw QR Canvas
+      if (qrCanvas) {
+        const qrDrawSize = 126;
+        const qrDrawX = (cardWidth - qrDrawSize) / 2;
+        const qrDrawY = qrBoxY + 8;
+        ctx.drawImage(qrCanvas, qrDrawX, qrDrawY, qrDrawSize, qrDrawSize);
+
+        // Center circular badge on QR
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cardWidth / 2, qrDrawY + qrDrawSize / 2, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#3b82f6";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (photoImg && photoImg.naturalWidth) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cardWidth / 2, qrDrawY + qrDrawSize / 2, 12, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(photoImg, cardWidth / 2 - 12, qrDrawY + qrDrawSize / 2 - 12, 24, 24);
+          ctx.restore();
         }
-    };
+      }
 
-    const handleDownloadQR = async () => {
-        try {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
+      // Subtext under QR
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 10px system-ui, -apple-system, sans-serif";
+      ctx.fillText("Scan for Bus Boarding & Verification", cardWidth / 2, qrBoxY + qrBoxSize + 17);
 
-            const scale = 4; // High quality
-            const cardWidth = 400;
-            const cardHeight = 600;
-            const cornerRadius = 32;
-            canvas.width = cardWidth * scale;
-            canvas.height = cardHeight * scale;
-            ctx.scale(scale, scale);
+      // 3. Status Section: PASS ACTIVE
+      const statusY = headerH + bodyH + 20;
 
-            // === CLIP TO ROUNDED RECTANGLE (removes sharp edges) ===
-            ctx.beginPath();
-            ctx.roundRect(0, 0, cardWidth, cardHeight, cornerRadius);
-            ctx.clip();
+      // Top divider before status
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, statusY - 8);
+      ctx.lineTo(cardWidth - 16, statusY - 8);
+      ctx.stroke();
 
-            // === DARK CHARCOAL BACKGROUND ===
-            ctx.fillStyle = '#01000044';
-            ctx.fillRect(0, 0, cardWidth, cardHeight);
+      // Badge pill
+      const badgeW = 150;
+      const badgeH = 28;
+      const badgeX = (cardWidth - badgeW) / 2;
 
-            // === HEADER SECTION WITH LOGO ===
-            const logoImg = new Image();
-            logoImg.src = '/adtu-new-logo.svg';
-            await new Promise((resolve) => {
-                logoImg.onload = resolve;
-                logoImg.onerror = resolve;
-            });
+      ctx.fillStyle = isActive ? "#dcfce7" : "#fee2e2";
+      ctx.beginPath();
+      ctx.roundRect(badgeX, statusY, badgeW, badgeH, 14);
+      ctx.fill();
+      ctx.strokeStyle = isActive ? "#86efac" : "#fca5a5";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
-            // Header background
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-            ctx.fillRect(0, 0, cardWidth, 80);
+      // Dot
+      ctx.fillStyle = isActive ? "#10b981" : "#ef4444";
+      ctx.beginPath();
+      ctx.arc(badgeX + 18, statusY + badgeH / 2, 4, 0, Math.PI * 2);
+      ctx.fill();
 
-            // Logo
-            let logoStartX = 30;
-            if (logoImg.complete && logoImg.naturalWidth !== 0) {
-                const logoH = 36;
-                const logoW = (logoImg.naturalWidth / logoImg.naturalHeight) * logoH;
-                ctx.drawImage(logoImg, 30, 22, logoW, logoH);
-                logoStartX = 30 + logoW + 15;
-            }
+      // Badge text
+      ctx.textAlign = "center";
+      ctx.fillStyle = isActive ? "#15803d" : "#b91c1c";
+      ctx.font = "900 12px system-ui, -apple-system, sans-serif";
+      ctx.fillText(isActive ? "PASS ACTIVE" : "PASS INACTIVE", badgeX + badgeW / 2 + 5, statusY + 18);
 
-            // University Name - exact case as requested
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('Assam down town University', logoStartX, 42);
+      // 4. Validity & Session (WITHOUT share or download buttons)
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+      ctx.fillText(
+        `Valid: ${formattedValidUntil}   •   Session: ${displaySession}`,
+        cardWidth / 2,
+        statusY + badgeH + 19
+      );
 
-            // Subtitle
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-            ctx.font = '600 11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.fillText('Digital Bus Pass', logoStartX, 58);
+      // Save to file
+      const link = document.createElement("a");
+      link.download = `AdtU_BusPass_${displayEnrollmentId.replace(/[^a-zA-Z0-9]/g, "_")}.png`;
+      link.href = canvas.toDataURL("image/png", 1.0);
+      link.click();
+      toast.success("Boarding pass downloaded successfully!");
+    } catch (e) {
+      console.error("Boarding pass download error:", e);
+      toast.error("Failed to export boarding pass");
+    }
+  };
 
-            // === STUDENT INFO SECTION ===
-            const infoY = 110;
+  const handleShareQR = async () => {
+    try {
+      const shareData = {
+        title: "AdtU Digital Bus Pass",
+        text: `Assam down town University - Digital Bus Pass\nStudent: ${studentName}\nEnrollment: ${displayEnrollmentId}\nValid Until: ${formattedValidUntil} | Status: ${isActive ? "ACTIVE" : "INACTIVE"}`,
+      };
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareData.text);
+        toast.success("Pass details copied to clipboard!");
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") {
+        toast.error("Sharing failed");
+      }
+    }
+  };
 
-            // Student Name Label
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-            ctx.font = '700 10px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.letterSpacing = '1.5px';
-            ctx.fillText('STUDENT NAME', 30, infoY);
-            ctx.letterSpacing = '0px';
+  return (
+    <div className="w-full max-w-[390px] sm:max-w-[430px] h-full max-h-[600px] sm:max-h-[630px] my-auto flex flex-col select-none">
+      {/* UNIFIED ADTU BOARDING PASS CARD WRAPPER WITH GRADIENT RIM */}
+      <div className="relative w-full h-full p-[1px] rounded-[30px] sm:rounded-[34px] bg-gradient-to-br from-rose-200/60 via-transparent to-amber-200/40 dark:from-purple-500/30 dark:via-blue-500/20 dark:to-cyan-500/30 shadow-[0_16px_48px_rgba(244,114,94,0.14)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
+        <div className="relative w-full h-full rounded-[29px] sm:rounded-[33px] bg-white dark:bg-[#0e1326] border border-rose-100 dark:border-white/10 p-4 sm:p-5 flex flex-col justify-between overflow-hidden">
+          {/* 1. Card Header: Centered AdtU Branding */}
+          <div className="px-1 pt-1 pb-2.5 shrink-0 flex items-center justify-center border-b border-rose-100/80 dark:border-white/10">
+            <div className="flex items-center justify-center gap-3">
+              <Image
+                src="/adtu-new-logo.svg"
+                alt="Assam down town University"
+                width={125}
+                height={34}
+                priority
+                loading="eager"
+                className="h-7 sm:h-8 w-auto object-contain shrink-0"
+                style={{ width: "auto", height: "30px" }}
+              />
+              <div className="flex flex-col text-left border-l-2 border-blue-500/40 dark:border-blue-400/40 pl-2.5">
+                <span className="text-[9px] sm:text-[10px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider">
+                  Digital Boarding Pass
+                </span>
+                <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                  Assam down town University
+                </span>
+              </div>
+            </div>
+          </div>
 
-            // Student Name Value
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 24px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.fillText(studentName || 'Student', 30, infoY + 28);
-
-            // Status Badge
-            const badgeX = cardWidth - 110;
-            const badgeY = infoY + 8;
-            const badgeGradient = ctx.createLinearGradient(badgeX, badgeY, badgeX + 80, badgeY + 28);
-            badgeGradient.addColorStop(0, '#10b981');
-            badgeGradient.addColorStop(1, '#059669');
-            ctx.fillStyle = badgeGradient;
-            ctx.beginPath();
-            ctx.roundRect(badgeX, badgeY, 80, 28, 14);
-            ctx.fill();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('ACTIVE', badgeX + 40, badgeY + 18);
-
-            // === QR CODE SECTION ===
-            ctx.textAlign = 'left';
-            const qrContainerY = 190;
-            const qrSize = 220;
-            const qrX = (cardWidth - qrSize) / 2;
-            const qrY = qrContainerY + 40;
-
-            // QR Code Label
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-            ctx.font = '700 10px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.letterSpacing = '1.5px';
-            ctx.fillText('SCAN TO VERIFY', cardWidth / 2, qrContainerY + 15);
-            ctx.letterSpacing = '0px';
-
-            // QR Container with subtle frame
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.roundRect(qrX - 15, qrY - 15, qrSize + 30, qrSize + 30, 20);
-            ctx.fill();
-
-            // Inner shadow effect
-            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Actual QR Code
-            const existingQR = qrRef.current?.querySelector('canvas');
-            if (existingQR) {
-                ctx.drawImage(existingQR, qrX, qrY, qrSize, qrSize);
-            }
-
-            // ALL FOUR Corner decorations
-            ctx.strokeStyle = '#3b82f6';
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            const cornerLen = 20;
-            const cornerPad = 8;
-
-            // Top-left corner
-            ctx.beginPath();
-            ctx.moveTo(qrX - cornerPad, qrY - cornerPad + cornerLen);
-            ctx.lineTo(qrX - cornerPad, qrY - cornerPad);
-            ctx.lineTo(qrX - cornerPad + cornerLen, qrY - cornerPad);
-            ctx.stroke();
-
-            // Top-right corner
-            ctx.beginPath();
-            ctx.moveTo(qrX + qrSize + cornerPad - cornerLen, qrY - cornerPad);
-            ctx.lineTo(qrX + qrSize + cornerPad, qrY - cornerPad);
-            ctx.lineTo(qrX + qrSize + cornerPad, qrY - cornerPad + cornerLen);
-            ctx.stroke();
-
-            // Bottom-left corner
-            ctx.beginPath();
-            ctx.moveTo(qrX - cornerPad, qrY + qrSize + cornerPad - cornerLen);
-            ctx.lineTo(qrX - cornerPad, qrY + qrSize + cornerPad);
-            ctx.lineTo(qrX - cornerPad + cornerLen, qrY + qrSize + cornerPad);
-            ctx.stroke();
-
-            // Bottom-right corner
-            ctx.beginPath();
-            ctx.moveTo(qrX + qrSize + cornerPad - cornerLen, qrY + qrSize + cornerPad);
-            ctx.lineTo(qrX + qrSize + cornerPad, qrY + qrSize + cornerPad);
-            ctx.lineTo(qrX + qrSize + cornerPad, qrY + qrSize + cornerPad - cornerLen);
-            ctx.stroke();
-
-            // === ENROLLMENT ID SECTION ===
-            const enrollY = qrY + qrSize + 60;
-
-            // Enrollment ID container
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-            ctx.beginPath();
-            ctx.roundRect(30, enrollY, cardWidth - 60, 60, 16);
-            ctx.fill();
-
-            ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-            ctx.font = '700 9px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.letterSpacing = '1.5px';
-            ctx.fillText('ENROLLMENT ID', cardWidth / 2, enrollY + 20);
-            ctx.letterSpacing = '0px';
-
-            ctx.fillStyle = '#60a5fa';
-            ctx.font = 'bold 16px monospace';
-            ctx.fillText(enrollmentId || 'N/A', cardWidth / 2, enrollY + 42);
-
-            // === FOOTER WITH ENCRYPTED AUTHORIZATION ===
-            const footerY = cardHeight - 40;
-
-            // Divider line
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(30, footerY - 10);
-            ctx.lineTo(cardWidth - 30, footerY - 10);
-            ctx.stroke();
-
-            // Footer text - centered
-            ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-            ctx.font = '600 9px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            ctx.fillText('Official Digital Authorization • Keep this pass with you', cardWidth / 2, footerY + 8);
-
-            // Save to file
-            const link = document.createElement('a');
-            link.download = `BusPass_${studentName?.replace(/\s+/g, '_')}.png`;
-            link.href = canvas.toDataURL('image/png', 1.0);
-            link.click();
-            toast.success('Bus pass saved to gallery!');
-        } catch (e) {
-            console.error(e);
-            toast.error('Failed to save bus pass');
-        }
-    };
-
-    const handleShareQR = async () => {
-        try {
-            const text = `Bus Pass - ${studentName}\nID: ${enrollmentId || 'N/A'}\nStatus: ${isActive ? 'ACTIVE' : 'INACTIVE'}`;
-            if (navigator.share) {
-                await navigator.share({ title: 'AdtU Digital Bus Pass', text });
-            } else {
-                await navigator.clipboard.writeText(text);
-                toast.success('Details copied!');
-            }
-        } catch (e) {
-            if ((e as Error).name !== 'AbortError') toast.error('Sharing failed');
-        }
-    };
-
-    const revealQR = () => {
-        if (!isActive) {
-            toast.error('Account inactive. Contact admin.');
-            return;
-        }
-        setShowQR(true);
-    };
-
-    return (
-        <div className="w-full flex flex-col items-center">
-            {/* QR Card - Premium Glassmorphic Design */}
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="relative max-w-[320px] w-full aspect-[3/4.5] sm:aspect-[3/4.8]"
+          {/* 2. Interactive 3D Card Body (Front: Student ID, Back: QR Code) */}
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-2 sm:py-3 relative">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={
+                isFlipped
+                  ? "Bus pass QR code displayed. Tap to flip and view Student ID"
+                  : "Student ID displayed. Tap to flip and reveal QR code"
+              }
+              aria-expanded={isFlipped}
+              onClick={handleFlip}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleFlip();
+                }
+              }}
+              className="relative w-full max-w-[320px] aspect-square cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-blue-400 rounded-2xl select-none [perspective:1000px]"
             >
-                {/* Dynamic Border Glow */}
-                <div className="absolute -inset-[1px] bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 rounded-[24px] opacity-40 blur-[1px]" />
-                <div className="absolute -inset-[1px] bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 rounded-[24px] opacity-20 blur-[10px]" />
-
-                <div className="relative h-full bg-[#020617] rounded-[22px] overflow-hidden flex flex-col shadow-2xl border border-white/10">
-                    {/* Background Pattern */}
-                    <div className="absolute inset-0 opacity-15 pointer-events-none">
-                        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_20%_20%,#3b82f6_0%,transparent_50%)]" />
-                        <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_80%_80%,#ec4899_0%,transparent_50%)]" />
-                        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] mix-blend-overlay" />
-                    </div>
-
-                    {/* Empty Header Area */}
-                    <div className="px-5 pt-6 pb-2 flex items-center justify-end relative z-10 min-h-[40px]">
-                    </div>
-
-                    {/* Student Name & Chip */}
-                    <div className="px-5 relative z-10">
-                        <div className="flex items-start justify-between">
-                            <div className="flex flex-col">
-                                <span className="text-[10px] text-white/40 font-medium uppercase tracking-wider mb-1">Student</span>
-                                <h3 className="text-xl font-bold text-white tracking-tight leading-none truncate max-w-[180px]">
-                                    {studentName}
-                                </h3>
-                            </div>
-                            {/* Meaningful Replacement for the chip: Verified Identity Shield */}
-                            <div className="flex flex-col items-center gap-1">
-                                <div className="w-10 h-10 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform">
-                                    <ShieldCheck className="h-6 w-6 text-blue-400" />
-                                </div>
-                                <span className="text-[7px] font-black text-blue-400 uppercase tracking-tighter">Verified</span>
-                            </div>
+              {/* Inner 3D rotating flipper container */}
+              <div
+                className="w-full h-full relative transition-transform duration-500 ease-in-out [transform-style:preserve-3d]"
+                style={{
+                  transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+                }}
+              >
+                {/* FRONT FACE: Crisp Student Photo & Clear Details */}
+                <div
+                  className={cn(
+                    "absolute inset-0 w-full h-full rounded-2xl bg-rose-50/60 dark:bg-[#182038] border border-rose-100/80 dark:border-white/15 p-3.5 sm:p-4 flex flex-col items-center justify-between text-center shadow-xs [backface-visibility:hidden] [-webkit-backface-visibility:hidden]",
+                    isFlipped ? "pointer-events-none" : "pointer-events-auto"
+                  )}
+                  style={{
+                    transform: "rotateY(0deg)",
+                    WebkitTransform: "rotateY(0deg)",
+                    WebkitFontSmoothing: "antialiased",
+                  }}
+                >
+                  {/* Circular Photo */}
+                  <div className="relative my-auto flex items-center justify-center">
+                    <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full overflow-hidden border-4 border-rose-300/90 dark:border-blue-400/30 shadow-md bg-white dark:bg-slate-900 flex items-center justify-center">
+                      {profilePhotoUrl ? (
+                        <img
+                          src={safeImageSrc(profilePhotoUrl)}
+                          alt={studentName}
+                          loading="eager"
+                          className="w-full h-full object-cover rounded-full select-none pointer-events-none"
+                          style={{
+                            imageRendering: "auto",
+                          }}
+                        />
+                      ) : (
+                        <div className="w-full h-full rounded-full bg-rose-100 dark:bg-white/10 flex items-center justify-center">
+                          <User className="w-16 h-16 text-rose-500 dark:text-blue-300" />
                         </div>
+                      )}
                     </div>
+                  </div>
 
-                    {/* QR Area - The Core Component */}
-                    <div className="flex-1 flex flex-col items-center justify-center py-4 relative z-10">
-                        <AnimatePresence mode="wait">
-                            {showQR ? (
-                                <motion.div
-                                    key="qr"
-                                    initial={{ opacity: 0, scale: 0.8, rotateY: 180 }}
-                                    animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-                                    transition={{ type: "spring", damping: 15, stiffness: 100 }}
-                                    className="relative group cursor-pointer"
-                                    onClick={() => setShowQR(false)}
-                                >
-                                    <div className="absolute -inset-4 bg-white/5 rounded-2xl blur-xl opacity-50 group-hover:opacity-80 transition-opacity" />
-
-                                    {/* QR Frame Corners */}
-                                    <div className="absolute -top-3 -left-3 w-6 h-6 border-t-[3px] border-l-[3px] border-blue-400 rounded-tl-lg" />
-                                    <div className="absolute -top-3 -right-3 w-6 h-6 border-t-[3px] border-r-[3px] border-purple-400 rounded-tr-lg" />
-                                    <div className="absolute -bottom-3 -left-3 w-6 h-6 border-b-[3px] border-l-[3px] border-purple-400 rounded-bl-lg" />
-                                    <div className="absolute -bottom-3 -right-3 w-6 h-6 border-b-[3px] border-r-[3px] border-pink-400 rounded-br-lg" />
-
-                                    <div ref={qrRef} className="bg-white p-3.5 rounded-xl shadow-[0_0_30px_rgba(255,255,255,0.1)]">
-                                        <QRCodeCanvas
-                                            value={studentUid}
-                                            size={160}
-                                            level="H"
-                                            includeMargin={false}
-                                            imageSettings={{
-                                                src: "/logo.png", // Attempt to include logo if exists
-                                                x: undefined,
-                                                y: undefined,
-                                                height: 30,
-                                                width: 30,
-                                                excavate: true,
-                                            }}
-                                        />
-                                    </div>
-                                </motion.div>
-                            ) : (
-                                <motion.div
-                                    key="skeleton"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0, scale: 0.9 }}
-                                    onClick={revealQR}
-                                    className="relative w-[180px] h-[180px] bg-white/5 rounded-2xl flex flex-col items-center justify-center border border-white/10 cursor-pointer group hover:bg-white/10 transition-all duration-300"
-                                >
-                                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl" />
-
-                                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl" />
-
-                                    <motion.div
-                                        animate={{
-                                            scale: [1, 1.05, 1],
-                                            opacity: [0.2, 0.4, 0.2]
-                                        }}
-                                        transition={{
-                                            repeat: Infinity,
-                                            duration: 2,
-                                            ease: "easeInOut"
-                                        }}
-                                        className="relative w-24 h-24 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-500"
-                                    >
-                                        <QrCode className="h-16 w-16 text-white group-hover:text-blue-400 transition-colors" />
-                                    </motion.div>
-
-                                    <div className="flex flex-col items-center gap-1.5 relative z-10">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse shadow-[0_0_8px_#60a5fa]" />
-                                            <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">Secure Entry</span>
-                                        </div>
-                                        <span className="text-[9px] font-medium text-white/20 uppercase tracking-widest mt-1">Tap to verify</span>
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
+                  {/* Name & Enrollment ID */}
+                  <div className="w-full space-y-1.5">
+                    <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate px-2">
+                      {studentName}
+                    </h3>
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCopyEnrollment();
+                      }}
+                      className="inline-flex items-center gap-2 bg-white dark:bg-[#0e1326] border border-rose-200/90 dark:border-white/15 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors shadow-xs"
+                      title="Copy Enrollment ID"
+                    >
+                      <span className="text-sm sm:text-base font-mono font-bold text-slate-900 dark:text-white tracking-wide">
+                        {displayEnrollmentId}
+                      </span>
+                      {copiedId ? (
+                        <Check className="h-4 w-4 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-4 w-4 text-slate-400 hover:text-slate-600 dark:hover:text-white" />
+                      )}
                     </div>
+                  </div>
 
-                    {/* Bottom Info - Enrollment ID */}
-                    <div className="px-5 pb-6 pt-2 relative z-10">
-                        <div className="bg-white/[0.03] backdrop-blur-md border border-white/5 rounded-xl p-3 flex flex-col items-center group/id hover:bg-white/[0.05] transition-colors">
-                            <span className="text-[9px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1">Enrollment ID</span>
-                            <div className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-white/90 tracking-wider font-mono uppercase">
-                                    {enrollmentId || 'N/A'}
-                                </span>
-                                {enrollmentId && (
-                                    <button
-                                        onClick={handleCopyId}
-                                        className="p-1 rounded-md text-white/20 hover:text-blue-400 hover:bg-blue-400/10 transition-all"
-                                    >
-                                        {copied ? <CheckCircle className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </div>
+                  {/* Flip guidance with proper vertical breathing room */}
+                  <div className="mt-3 sm:mt-4 text-[11px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5 opacity-95">
+                    <RotateCw className="h-3.5 w-3.5" />
+                    <span>Tap card to view QR Code</span>
+                  </div>
                 </div>
 
+                {/* BACK FACE: Bigger QR Code */}
+                <div
+                  className={cn(
+                    "absolute inset-0 w-full h-full rounded-2xl bg-rose-50/60 dark:bg-[#182038] border border-rose-100/80 dark:border-white/15 p-3.5 sm:p-4 flex flex-col items-center justify-between text-center shadow-xs [backface-visibility:hidden] [-webkit-backface-visibility:hidden]",
+                    isFlipped ? "pointer-events-auto" : "pointer-events-none"
+                  )}
+                  style={{
+                    transform: "rotateY(180deg)",
+                    WebkitTransform: "rotateY(180deg)",
+                    WebkitFontSmoothing: "antialiased",
+                  }}
+                >
+                  {/* Centerpiece Reticle & Bigger QR Code */}
+                  <div className="relative p-2 flex items-center justify-center my-auto">
+                    <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-rose-400 dark:border-blue-400 rounded-tl-xl pointer-events-none" />
+                    <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-rose-400 dark:border-blue-400 rounded-tr-xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-rose-400 dark:border-blue-400 rounded-bl-xl pointer-events-none" />
+                    <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-rose-400 dark:border-blue-400 rounded-br-xl pointer-events-none" />
 
-            </motion.div>
-
-            {/* Premium Action Controls */}
-            <div className="mt-8 flex flex-col items-center gap-4 w-full">
-                {!showQR ? (
-                    <motion.div
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        className="w-full max-w-[280px]"
+                    <div
+                      ref={qrRef}
+                      className="relative rounded-2xl bg-white p-3 shadow-md border border-rose-100 dark:border-white/10 flex items-center justify-center"
                     >
-                        <Button
-                            onClick={revealQR}
-                            disabled={!isActive}
-                            className="w-full h-12 text-sm font-bold uppercase tracking-widest rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white shadow-[0_10px_20px_-10px_rgba(79,70,229,0.5)] border-t border-white/20 disabled:opacity-50 disabled:cursor-not-allowed group relative overflow-hidden"
-                        >
-                            <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                            <span className="relative flex items-center justify-center">
-                                <QrCode className="mr-2.5 h-4.5 w-4.5" />
-                                Generate Secure QR
-                            </span>
-                        </Button>
-                    </motion.div>
-                ) : (
-                    <div className="flex flex-col gap-3 w-full max-w-[280px]">
-                        <div className="grid grid-cols-2 gap-3">
-                            <Button
-                                onClick={handleShareQR}
-                                variant="outline"
-                                className="h-11 bg-white/5 hover:bg-white/10 border-white/10 text-xs font-bold text-white/80 rounded-xl hover:text-white transition-all group"
-                            >
-                                <Share2 className="h-4 w-4 mr-2 group-hover:scale-110 transition-transform" /> Share
-                            </Button>
-                            <Button
-                                onClick={handleDownloadQR}
-                                variant="outline"
-                                className="h-11 bg-white/5 hover:bg-white/10 border-white/10 text-xs font-bold text-white/80 rounded-xl hover:text-white transition-all group"
-                            >
-                                <Download className="h-4 w-4 mr-2 group-hover:translate-y-0.5 transition-transform" /> Save
-                            </Button>
+                      <QRCodeCanvas
+                        value={studentUid || enrollmentId || "adtu-transit-pass"}
+                        size={195}
+                        level="H"
+                        includeMargin={false}
+                        imageSettings={{
+                          src: safeImageSrc(profilePhotoUrl, "/icons/icon-192x192.png"),
+                          height: 40,
+                          width: 40,
+                          excavate: true,
+                          crossOrigin: "anonymous",
+                        }}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="w-[42px] h-[42px] rounded-full overflow-hidden border-2 border-white shadow bg-white flex items-center justify-center">
+                          <img
+                            src={safeImageSrc(profilePhotoUrl, "/icons/icon-192x192.png")}
+                            alt="Avatar"
+                            loading="eager"
+                            className="w-full h-full object-cover rounded-full"
+                          />
                         </div>
-                        <Button
-                            onClick={() => setShowQR(false)}
-                            className="h-10 text-[10px] font-bold uppercase tracking-widest bg-white text-slate-900 hover:bg-slate-100 rounded-xl transition-all shadow-md"
-                        >
-                            Security Hide Code
-                        </Button>
+                      </div>
                     </div>
-                )}
+                  </div>
 
-
+                  {/* Return instruction */}
+                  <div className="space-y-0.5">
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+                      Ready to Scan • Show code to staff
+                    </p>
+                    <div className="mt-2.5 sm:mt-3 text-[11px] font-bold text-blue-600 dark:text-blue-400 flex items-center justify-center gap-1.5 opacity-95">
+                      <RotateCw className="h-3.5 w-3.5" />
+                      <span>Tap card to view Student ID</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
+          </div>
+
+          {/* 3. Prominent Status & Validity Section */}
+          <div className="shrink-0 flex flex-col items-center pt-3 pb-1.5 border-t border-rose-100/80 dark:border-white/10 space-y-2.5">
+            {/* Big Prominent Active / Inactive Badge */}
+            <div
+              className={`inline-flex items-center gap-2.5 px-6 py-2 rounded-full font-black text-xs sm:text-sm tracking-wider shadow-sm transition-all ${
+                isActive
+                  ? "bg-emerald-500/15 border-2 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shadow-emerald-500/10"
+                  : "bg-rose-500/15 border-2 border-rose-500/30 text-rose-700 dark:bg-red-500/15 dark:border-red-500/30 dark:text-red-400 shadow-rose-500/10"
+              }`}
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  isActive ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.7)]" : "bg-rose-500 dark:bg-red-500"
+                }`}
+              />
+              <span>{isActive ? "PASS ACTIVE" : "PASS INACTIVE"}</span>
+            </div>
+
+            {/* Clear Valid Until & Session Details */}
+            <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 py-0.5">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-slate-500 dark:text-slate-400">Valid:</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {formattedValidUntil}
+                </span>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600 font-bold">•</span>
+              <span className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-slate-500 dark:text-slate-400">Session:</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  {displaySession}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          {/* 4. Action Buttons: Share & Download */}
+          <div className="grid grid-cols-2 gap-3 pt-2.5 shrink-0">
+            <Button
+              type="button"
+              onClick={handleShareQR}
+              variant="outline"
+              className="w-full h-11 rounded-xl bg-rose-50/70 dark:bg-white/[0.04] hover:bg-rose-100 dark:hover:bg-white/10 border-rose-200/80 dark:border-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm cursor-pointer"
+            >
+              <Share2 className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+              <span>Share</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleDownloadQR}
+              variant="outline"
+              className="w-full h-11 rounded-xl bg-rose-50/70 dark:bg-white/[0.04] hover:bg-rose-100 dark:hover:bg-white/10 border-rose-200/80 dark:border-white/15 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm cursor-pointer"
+            >
+              <Download className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+              <span>Download</span>
+            </Button>
+          </div>
         </div>
-    );
+      </div>
+    </div>
+  );
 }

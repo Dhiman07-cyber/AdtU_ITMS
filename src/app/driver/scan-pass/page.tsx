@@ -462,12 +462,14 @@ export default function DriverScanPassPage() {
     });
   };
 
-  // Scan another - open scanner modal without clearing cards
+  // Scan another - restart camera directly in card
   const scanAnother = () => {
+    stopScanning();
+    setScannedStudents([]);
+    setLatestScanResult(null);
     setError(null);
     setCameraError(null);
-    setLatestScanResult(null);
-    setScannerModalOpen(true);
+    setScannerModalOpen(false);
     startScanning();
   };
 
@@ -502,490 +504,262 @@ export default function DriverScanPassPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] relative flex flex-col items-center justify-start sm:justify-center p-4 pt-0 sm:pt-0 overflow-hidden">
+    <div className="w-full h-full flex-1 flex flex-col items-center justify-center p-2 sm:p-4 overflow-hidden bg-[#0A0D16] relative select-none">
       {/* Background Decorations */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px]" />
         <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px]" />
       </div>
 
-      <div className="w-full max-w-[500px] relative z-10 flex flex-col items-center mt-8 sm:mt-0 md:mt-2">
-        {/* Header Section */}
-        {scannedStudents.length === 0 && (
-          <div className="w-full flex items-center justify-between mb-6 px-1">
-            <div className="text-left">
-              <h1 className="text-xl font-black text-white tracking-tight leading-none pt-7">Bus Pass Scanner</h1>
-              <p className="text-[9px] text-white/40 font-bold uppercase tracking-[0.15em] mt-1">Verify student boarding</p>
-            </div>
-            <button
-              onClick={resetScan}
-              className="p-2 rounded-xl bg-white text-[#020617] hover:bg-white/90 transition-all shadow-lg hover:scale-102 hover:cursor-pointer mt-4"
-              title="Refresh"
-            >
-              <div className="flex items-center gap-2">
-                <RotateCcw className="h-3 w-3" />
-                <div className="text-[10px] text-gray-800 font-bold tracking-[0.15em]">Refresh</div>
-              </div>
-            </button>
-          </div>
-        )}
-
+      <div className="w-full max-w-[380px] sm:max-w-[420px] h-full max-h-[580px] min-h-0 my-auto relative z-10 flex flex-col items-center justify-center">
         <AnimatePresence mode="wait">
           {scannedStudents.length === 0 ? (
             <motion.div
-              key="scanner"
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -20 }}
-              className="w-full"
+              key="scanner-card"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.3 }}
+              className="w-full h-full flex flex-col"
             >
-              {/* Ready / Scanner Card */}
-              <div className="relative w-full aspect-[3/4.8] sm:aspect-[3/3.9] bg-white/5 backdrop-blur-xl border border-white/10 rounded-[40px] overflow-hidden flex flex-col shadow-2xl">
-                {/* Pattern Overlay */}
-                <div className="absolute inset-0 opacity-5 pointer-events-none">
-                  <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] mix-blend-overlay" />
+              <div className="relative w-full h-full rounded-[28px] bg-[#0c101d] border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between">
+                {/* Card Header */}
+                <div className="px-5 pt-5 pb-2 shrink-0 flex items-center justify-between">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Image
+                      src="/adtu-new-logo.svg"
+                      alt="Assam down town University"
+                      width={130}
+                      height={34}
+                      priority
+                      className="h-8 sm:h-9 w-auto object-contain shrink-0"
+                      style={{ width: 'auto', height: '32px' }}
+                    />
+                    <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5">
+                      <span className="text-[8.5px] text-slate-400 font-bold uppercase tracking-wider">Bus Pass Scanner</span>
+                      <h2 className="text-base sm:text-lg font-black text-white tracking-tight truncate">Driver Verification</h2>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
+                    <Scan className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Scanner</span>
+                  </div>
                 </div>
 
-                <div className="flex-1 flex flex-col items-center justify-center p-8 relative z-10">
+                {/* Main Viewfinder / Ready State */}
+                <div className="flex-1 flex flex-col items-center justify-center p-4 relative min-h-0 overflow-hidden">
                   {isScanning && !cameraError ? (
-                    <motion.div
-                      className="absolute inset-0"
-                      initial={{ opacity: 0, scale: 1.05 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.4, ease: 'easeOut' }}
-                    >
-                      <video
-                        ref={videoRef}
-                        className="absolute inset-0 w-full h-full object-cover"
-                        style={{ backgroundColor: '#000' }}
-                      />
+                    <div className="absolute inset-2 sm:inset-3 rounded-2xl overflow-hidden bg-black flex flex-col items-center justify-center">
+                      <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" style={{ backgroundColor: '#000' }} />
                       <canvas ref={canvasRef} className="hidden" />
 
-                      {/* Scanning Indicators */}
-                      <div className="absolute inset-0 pointer-events-none z-10">
-                        {/* Corner brackets for premium look */}
-                        <div className="absolute inset-8 sm:inset-10">
-                          <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-blue-400/60 rounded-tl-2xl" />
-                          <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-blue-400/60 rounded-tr-2xl" />
-                          <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-blue-400/60 rounded-bl-2xl" />
-                          <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-blue-400/60 rounded-br-2xl" />
-                        </div>
-
-                        {/* Scanning line */}
+                      {/* Corner Target Markers */}
+                      <div className="relative w-48 h-48 sm:w-56 sm:h-56 pointer-events-none">
+                        <div className="absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-blue-400 rounded-tl-xl" />
+                        <div className="absolute top-0 right-0 w-7 h-7 border-t-2 border-r-2 border-blue-400 rounded-tr-xl" />
+                        <div className="absolute bottom-0 left-0 w-7 h-7 border-b-2 border-l-2 border-blue-400 rounded-bl-xl" />
+                        <div className="absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-blue-400 rounded-br-xl" />
                         <motion.div
-                          className="absolute left-8 right-8 sm:left-10 sm:right-10 h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent shadow-[0_0_20px_rgba(96,165,250,0.8)]"
-                          animate={{ top: ['18%', '72%'] }}
-                          transition={{ duration: 2.5, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
+                          className="absolute left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent"
+                          animate={{ top: ['0%', '100%', '0%'] }}
+                          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
                         />
-
-                        {/* Instruction pill */}
-                        <motion.div
-                          className="absolute bottom-24 left-1/2 -translate-x-1/2 px-5 py-2.5 bg-black/70 backdrop-blur-xl border border-white/20 rounded-full shadow-xl"
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: 0.3, duration: 0.4 }}
-                        >
-                          <div className="text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-2">
-                            <motion.div
-                              animate={{ scale: [1, 1.2, 1] }}
-                              transition={{ duration: 1.5, repeat: Infinity }}
-                            >
-                              <Scan className="w-4 h-4 text-blue-400" />
-                            </motion.div>
-                            Align QR Code
-                          </div>
-                        </motion.div>
                       </div>
 
-                      <motion.button
+                      {/* Stop Button */}
+                      <button
                         onClick={stopScanning}
-                        className="absolute bottom-6 left-1/2 -translate-x-1/2 px-6 py-2.5 bg-red-600/90 hover:bg-red-500 border border-red-400/30 text-white rounded-full text-xs font-black transition-all backdrop-blur-md shadow-lg"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.4, duration: 0.3 }}
-                        whileTap={{ scale: 0.95 }}
+                        className="absolute bottom-3 left-1/2 -translate-x-1/2 px-5 py-2 bg-red-600/90 hover:bg-red-500 text-white rounded-full text-xs font-black transition-all shadow-lg backdrop-blur-md"
                       >
-                        STOP SCANNER
-                      </motion.button>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      className="flex flex-col items-center text-center"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -20 }}
-                      transition={{ duration: 0.5, ease: 'easeOut' }}
-                    >
-                      <motion.div
-                        className="relative mb-8"
-                        initial={{ scale: 0.8, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        transition={{ delay: 0.1, duration: 0.4, type: 'spring' }}
-                      >
-                        <div className="w-28 h-28 bg-blue-500/10 rounded-full flex items-center justify-center border border-blue-500/20 shadow-[0_0_50px_rgba(59,130,246,0.1)]">
-                          <Camera className="h-12 w-12 text-blue-400" />
-                        </div>
-                        <motion.div
-                          className="absolute inset-0 rounded-full bg-blue-500/20"
-                          animate={{ scale: [1, 1.4, 1], opacity: [0.3, 0, 0.3] }}
-                          transition={{ duration: 3, repeat: Infinity }}
-                        />
-                      </motion.div>
-
-                      <motion.h2
-                        className="text-2xl font-black text-white mb-2 tracking-tight"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.2 }}
-                      >
-                        Ready to Scan QR Code
-                      </motion.h2>
-                      <motion.p
-                        className="text-white/40 text-sm font-medium px-6 leading-relaxed mb-10"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.3 }}
-                      >
-                        Click below to start camera scanning and verify student bus passes
-                      </motion.p>
-
-                      {isVerifying ? (
-                        <motion.div
-                          className="flex flex-col items-center gap-4"
-                          initial={{ opacity: 0, scale: 0.9 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ duration: 0.3 }}
-                        >
-                          <Loader2 className="h-10 w-10 text-blue-500 animate-spin" />
-                          <span className="text-xs font-bold text-white/40 uppercase tracking-widest">Processing Identity...</span>
-                        </motion.div>
-                      ) : (
-                        <motion.button
-                          onClick={startScanning}
-                          className="w-full max-w-[280px] py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3"
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: 0.4, duration: 0.3 }}
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                        >
-                          <Scan className="h-5 w-5" />
-                          Start Camera Scanner
-                        </motion.button>
-                      )}
-                    </motion.div>
-                  )}
-
-                  {cameraError && (
-                    <div className="absolute inset-0 bg-[#020617]/95 flex flex-col items-center justify-center p-8 text-center backdrop-blur-md">
-                      <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mb-6 border border-red-500/20">
-                        <AlertCircle className="h-8 w-8 text-red-500" />
-                      </div>
-                      <h3 className="text-xl font-bold text-white mb-2">Camera Error</h3>
-                      <p className="text-red-400/70 text-sm mb-8 leading-relaxed">{cameraError}</p>
-                      <Button onClick={startScanning} className="w-full bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/10">
+                        Stop Scanner
+                      </button>
+                    </div>
+                  ) : isVerifying ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <Loader2 className="h-10 w-10 text-blue-500 animate-spin" />
+                      <span className="text-xs font-bold text-slate-300">Verifying Bus Pass...</span>
+                    </div>
+                  ) : cameraError ? (
+                    <div className="text-center p-4">
+                      <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-2" />
+                      <p className="text-red-400 text-xs mb-3">{cameraError}</p>
+                      <Button onClick={startScanning} className="h-9 px-4 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl">
                         Retry Access
                       </Button>
                     </div>
-                  )}
-
-                  {error && !isVerifying && (
-                    <div className="absolute inset-0 bg-[#020617]/95 flex flex-col items-center justify-center p-8 text-center backdrop-blur-md">
-                      <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mb-6 border border-red-500/20">
-                        <XCircle className="h-8 w-8 text-red-500" />
-                      </div>
-                      <h3 className="text-xl font-bold text-white mb-2">Scanner Error</h3>
-                      <p className="text-red-400/70 text-sm mb-8 leading-relaxed">{error}</p>
-                      <Button onClick={scanAnother} className="w-full bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/10">
+                  ) : error ? (
+                    <div className="text-center p-4">
+                      <XCircle className="h-10 w-10 text-red-400 mx-auto mb-2" />
+                      <p className="text-red-400 text-xs mb-3">{error}</p>
+                      <Button onClick={() => { setError(null); startScanning(); }} className="h-9 px-4 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl">
                         Try Again
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center text-center p-4">
+                      <motion.button
+                        whileTap={{ scale: 0.95 }}
+                        onClick={startScanning}
+                        className="group relative w-36 h-36 sm:w-40 sm:h-40 rounded-full bg-blue-500/10 hover:bg-blue-500/20 border-2 border-blue-500/30 hover:border-blue-400 flex flex-col items-center justify-center mb-4 text-blue-400 shadow-[0_0_35px_rgba(59,130,246,0.25)] transition-all cursor-pointer"
+                      >
+                        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-blue-500/20 to-cyan-400/20 blur-xl group-hover:blur-2xl transition-all" />
+                        <Camera className="h-10 w-10 sm:h-12 sm:w-12 text-blue-400 mb-1.5 relative z-10 group-hover:scale-110 transition-transform" />
+                        <span className="text-[11px] font-black uppercase tracking-wider text-white relative z-10">
+                          Tap to Scan
+                        </span>
+                      </motion.button>
+                      <h3 className="text-base sm:text-lg font-black text-white mb-1">Ready to Scan</h3>
+                      <p className="text-xs text-slate-400 max-w-[240px] mb-4">
+                        Position student QR code within view to verify boarding validity
+                      </p>
+                      <Button
+                        onClick={startScanning}
+                        className="h-11 px-7 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs font-black rounded-xl shadow-lg active:scale-95 transition-all flex items-center gap-2"
+                      >
+                        <Scan className="h-4 w-4" />
+                        Tap to Scan Pass
                       </Button>
                     </div>
                   )}
                 </div>
+
+                {/* Footer Note */}
+                <div className="px-5 py-3 border-t border-white/5 text-center shrink-0">
+                  <p className="text-[10px] text-slate-400 font-medium">
+                    Assam down town University • Official Transportation
+                  </p>
+                </div>
               </div>
-              <p className="text-center text-white/40 text-[10px] font-black tracking-[0.2em] mt-8">
-                Scan the QR code to verify student's bus pass validity
-              </p>
             </motion.div>
           ) : (
             <motion.div
-              key="result"
-              initial={{ opacity: 0, y: 40, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="w-full flex flex-col items-center gap-5 pb-8"
+              key="result-card"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.3 }}
+              className="w-full h-full"
             >
-              {/* Orientation Switcher */}
-              <div className="flex bg-[#1a1b2e] p-1 rounded-2xl border border-white/10 backdrop-blur-md sticky top-0 z-20">
-                <button
-                  onClick={() => setIsVertical(false)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${!isVertical ? 'bg-blue-600 text-white' : 'text-white/50 hover:text-white/70'}`}
-                >
-                  <Layout className="w-4 h-4" />
-                  Horizontal
-                </button>
-                <button
-                  onClick={() => setIsVertical(true)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${isVertical ? 'bg-blue-600 text-white' : 'text-white/50 hover:text-white/70'}`}
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                  Vertical
-                </button>
-              </div>
+              {(() => {
+                const scanResult = latestScanResult || scannedStudents[0];
+                const student = scanResult?.studentData;
+                const isSuccess = scanResult?.status === 'success' && scanResult?.sessionActive;
 
-              {/* Cards List */}
-              <div className="w-full space-y-4">
-                {scannedStudents.map((scanResult, index) => (
-                  <div key={scanResult.scanId || index} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 250px' }} className={`relative w-full ${isVertical ? 'max-w-[380px]' : 'max-w-[600px]'} mx-auto bg-[#0f1019] rounded-[28px] overflow-hidden shadow-2xl border border-white/10`}>
-
-                    {/* Header with Logo */}
-                    <div className="w-full px-4 py-3 flex items-center justify-between border-b border-white/5 bg-gradient-to-r from-[#1a1b2e] to-[#0f1019] relative">
-                      <div className="flex items-center gap-2.5">
-                        <Image src="/adtu-new-logo.svg" alt="AdtU" width={96} height={24} priority loading="eager" className="h-6 w-auto flex-shrink-0" style={{ width: 'auto', height: 'auto' }} />
-                        <span className="text-[10px] font-black text-white/90 uppercase tracking-wider">Assam down town University</span>
+                return (
+                  <div className="relative w-full h-full rounded-[28px] bg-[#0c101d] border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between">
+                    {/* Result Header */}
+                    <div className="px-5 pt-5 pb-2 shrink-0 flex items-center justify-between">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Image
+                          src="/adtu-new-logo.svg"
+                          alt="Assam down town University"
+                          width={130}
+                          height={34}
+                          priority
+                          className="h-8 sm:h-9 w-auto object-contain shrink-0"
+                          style={{ width: 'auto', height: '32px' }}
+                        />
+                        <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5">
+                          <span className="text-[8.5px] text-slate-400 font-bold uppercase tracking-wider">Passenger Identity</span>
+                          <h2 className="text-base sm:text-lg font-black text-white tracking-tight truncate">Verification Result</h2>
+                        </div>
                       </div>
-                      <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                      <div className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                        isSuccess
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                      }`}>
+                        {isSuccess ? <CheckCircle className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+                        <span>{isSuccess ? 'Verified' : 'Denied'}</span>
+                      </div>
                     </div>
 
-                    {/* Result Content */}
-                    <div className="p-3 sm:p-5">
-                      {scanResult.studentData ? (<>
-                        {!isVertical ? (
-                          /* ========== HORIZONTAL LAYOUT (RESIZED & COMPACT) ========== */
-                          <div className="flex flex-col gap-2.5">
-                            {/* Bus & Route Info Bar - Slimmer */}
-                            <div className="flex items-center justify-between bg-[#1a1b2e] rounded-lg px-3 py-1.5 border border-white/5">
-                              <div className="flex items-center gap-2">
-                                <Bus className="w-3.5 h-3.5 text-blue-400" />
-                                <div className="flex items-baseline gap-1.5">
-                                  <span className="text-[11px] sm:text-xs font-black text-white">Bus-{(scanResult.studentData.assignedBus || 'N/A').replace('bus_', '')}</span>
-                                  <span className="text-white/30 text-[8px] font-medium tracking-tight uppercase">(AS-01-SC-1392)</span>
-                                </div>
+                    {/* Result Body */}
+                    <div className="flex-1 flex flex-col items-center justify-center p-4 min-h-0">
+                      {student ? (
+                        <div className="w-full flex flex-col items-center text-center">
+                          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border-2 border-blue-500/30 overflow-hidden shadow-xl mb-2.5">
+                            {student.profilePhotoUrl ? (
+                              <Image src={safeImageSrc(student.profilePhotoUrl)} width={80} height={80} className="w-full h-full object-cover" alt="Profile" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <User className="h-10 w-10 text-blue-400/40" />
                               </div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[7px] font-bold text-white/40 uppercase tracking-widest">Route</span>
-                                <span className="text-[11px] sm:text-xs font-black text-blue-400">{scanResult.studentData.routeName || (scanResult.studentData.assignedBus || 'N/A').replace('bus_', '')}</span>
-                              </div>
+                            )}
+                          </div>
+
+                          <h3 className="text-lg sm:text-xl font-black text-white tracking-tight truncate max-w-full">
+                            {student.fullName}
+                          </h3>
+
+                          <div onClick={() => handleCopyId(student.enrollmentId)} className="inline-flex items-center gap-1.5 bg-white/[0.04] border border-white/5 px-2.5 py-1 rounded-lg mt-1 cursor-pointer hover:bg-white/[0.08] transition-colors">
+                            <span className="text-[10px] font-mono font-bold text-blue-400">{student.enrollmentId || 'N/A'}</span>
+                            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
+                          </div>
+
+                          {/* 4 Details Grid */}
+                          <div className="w-full grid grid-cols-2 gap-2 mt-3.5 text-left">
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Assigned Bus</span>
+                              <span className="text-xs font-bold text-white truncate block">
+                                Bus-{(student.assignedBus || student.busId || '1').replace(/^bus_/i, '')}
+                              </span>
                             </div>
-
-                            <div className="flex gap-3 items-center">
-                              {/* Left: Profile & Basic Info */}
-                              <div className="flex flex-col items-center flex-shrink-0 w-[110px] sm:w-[130px]">
-                                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border-2 border-blue-500/30 overflow-hidden shadow-lg mb-1.5">
-                                  {scanResult.studentData.profilePhotoUrl ? (
-                                    <Image src={safeImageSrc(scanResult.studentData.profilePhotoUrl)} width={64} height={64} className="w-full h-full object-cover" alt="Profile" />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center">
-                                      <User className="h-7 w-7 text-blue-400/40" />
-                                    </div>
-                                  )}
-                                </div>
-                                <h4 className="text-[10px] sm:text-xs font-black text-white text-center truncate w-full mb-0.5">{scanResult.studentData.fullName || 'N/A'}</h4>
-                                <div onClick={() => handleCopyId(scanResult.studentData?.enrollmentId)} className="flex items-center gap-1 bg-[#1a1b2e] px-1.5 py-0.5 rounded-md border border-white/5 cursor-pointer hover:bg-white/5 transition-all">
-                                  <span className="text-[8px] font-bold text-white/30 font-mono tracking-tighter">{scanResult.studentData.enrollmentId || 'N/A'}</span>
-                                  {copied ? <Check className="w-2 h-2 text-green-400" /> : <Copy className="w-2 h-2 text-white/10" />}
-                                </div>
-                              </div>
-
-                              {/* Right: Details Grid */}
-                              <div className="flex-1 grid grid-cols-2 gap-2">
-                                <div className="bg-[#161726] rounded-xl p-2 border border-white/5">
-                                  <span className="text-[7px] font-bold text-white/40 uppercase tracking-widest block mb-0.5">Gender</span>
-                                  <span className="text-[10px] sm:text-xs font-bold text-white">{formatGender(scanResult.studentData.gender)}</span>
-                                </div>
-                                <div className="bg-[#161726] rounded-xl p-2 border border-white/5">
-                                  <span className="text-[7px] font-bold text-white/40 uppercase tracking-widest block mb-0.5">Shift</span>
-                                  <span className="text-[10px] sm:text-xs font-bold text-white capitalize">{scanResult.studentData.shift || scanResult.studentData.assignedShift || 'Morning'}</span>
-                                </div>
-                                <div className="bg-[#161726] rounded-xl p-2 border border-white/5">
-                                  <span className="text-[7px] font-bold text-white/40 uppercase tracking-widest block mb-0.5 whitespace-nowrap">Valid Until</span>
-                                  <span className="text-[10px] sm:text-xs font-bold text-white truncate block">{getValidUntilDisplay(scanResult)}</span>
-                                </div>
-                                <div className="bg-[#161726] rounded-xl p-2 border border-white/5">
-                                  <span className="text-[7px] font-bold text-white/40 uppercase tracking-widest block mb-0.5">Status</span>
-                                  <span className={`text-[10px] sm:text-xs font-black ${scanResult.sessionActive ? 'text-green-400' : 'text-red-400'}`}>
-                                    {scanResult.sessionActive ? 'ACTIVE' : 'EXPIRED'}
-                                  </span>
-                                </div>
-                              </div>
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Route</span>
+                              <span className="text-xs font-bold text-white truncate block">
+                                {student.routeName || 'Assigned Route'}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Shift</span>
+                              <span className="text-xs font-bold text-white truncate block capitalize">
+                                {student.shift || student.assignedShift || 'Morning'}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Status</span>
+                              <span className={`text-xs font-black truncate block ${isSuccess ? 'text-emerald-400' : 'text-red-400'}`}>
+                                {isSuccess ? 'ACTIVE' : 'EXPIRED'}
+                              </span>
                             </div>
                           </div>
-                        ) : (
-                          /* ========== VERTICAL LAYOUT (RESIZED & COMPACT) ========== */
-                          <div className="flex flex-col items-center">
-                            {/* Profile Photo */}
-                            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500/20 to-indigo-500/20 border-4 border-blue-500/30 overflow-hidden shadow-2xl mb-4">
-                              {scanResult.studentData.profilePhotoUrl ? (
-                                <Image src={safeImageSrc(scanResult.studentData.profilePhotoUrl)} width={80} height={80} className="w-full h-full object-cover" alt="Profile" />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                  <User className="h-10 w-10 text-blue-400/40" />
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Name & ID */}
-                            <h3 className="text-lg font-black text-white tracking-tight text-center mb-1">{scanResult.studentData.fullName}</h3>
-                            <div className="bg-[#1a1b2e] px-4 py-1.5 rounded-xl border border-white/5 text-[9px] font-bold text-white/40 tracking-widest font-mono mb-5">
-                              {scanResult.studentData.enrollmentId || 'N/A'}
-                            </div>
-
-                            {/* Info Grid */}
-                            <div className="w-full grid grid-cols-2 gap-2">
-                              <div className="bg-[#161726] rounded-2xl p-3 border border-white/5">
-                                <span className="text-[8px] font-bold text-white/40 uppercase tracking-widest block mb-1">Gender</span>
-                                <span className="text-sm font-black text-white">{formatGender(scanResult.studentData.gender)}</span>
-                              </div>
-                              <div className="bg-[#161726] rounded-2xl p-3 border border-white/5">
-                                <span className="text-[8px] font-bold text-white/40 uppercase tracking-widest block mb-1">Shift</span>
-                                <span className="text-sm font-black text-white capitalize">{scanResult.studentData.shift || scanResult.studentData.assignedShift || 'Morning'}</span>
-                              </div>
-                              <div className="bg-[#161726] rounded-2xl p-3 border border-white/5">
-                                <span className="text-[8px] font-bold text-white/40 uppercase tracking-widest block mb-1">Valid Until</span>
-                                <span className="text-xs font-black text-white">{getValidUntilDisplay(scanResult)}</span>
-                              </div>
-                              <div className="bg-[#161726] rounded-2xl p-3 border border-white/5 flex flex-col items-start">
-                                <span className="text-[8px] font-bold text-white/40 uppercase tracking-widest block mb-1 text-left w-full">Status</span>
-                                <div className={`px-2 py-0.5 rounded-full text-[9px] font-black ${scanResult.sessionActive ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-                                  {scanResult.sessionActive ? 'ACTIVE' : 'EXPIRED'}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </>
+                        </div>
                       ) : (
-                        /* ========== ACCESS DENIED STATE ========== */
-                        <div className="flex flex-col items-center justify-center text-center py-8">
-                          <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20 mb-5">
-                            <XCircle className="h-8 w-8 text-red-500" />
-                          </div>
-                          <h3 className="text-lg font-black text-white mb-2 uppercase tracking-tight">Access Denied</h3>
-                          <p className="text-white/40 text-xs font-medium leading-relaxed px-6">
-                            {scanResult.message || 'Unable to verify this passenger ID.'}
+                        <div className="text-center p-4">
+                          <XCircle className="h-12 w-12 text-red-400 mx-auto mb-2" />
+                          <h3 className="text-base font-bold text-white mb-1">Access Denied</h3>
+                          <p className="text-xs text-slate-400 max-w-[240px]">
+                            {scanResult?.message || 'Unable to verify this student pass.'}
                           </p>
                         </div>
                       )}
                     </div>
+
+                    {/* Result Actions */}
+                    <div className="px-5 pb-4 pt-1.5 shrink-0 grid grid-cols-2 gap-3 border-t border-white/5">
+                      <Button
+                        onClick={scanAnother}
+                        className="h-11 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
+                      >
+                        <Scan className="h-3.5 w-3.5" />
+                        Scan Another
+                      </Button>
+                      <Button
+                        onClick={resetScan}
+                        className="h-11 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle className="h-3.5 w-3.5" />
+                        Done
+                      </Button>
+                    </div>
                   </div>
-                ))}
-              </div>
-
-              {/* Action Buttons - Fixed at bottom */}
-              <div className="w-full max-w-[500px] grid grid-cols-2 gap-4 mt-6">
-                <button
-                  onClick={scanAnother}
-                  className="py-4 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-2xl shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-                >
-                  <Scan className="h-4 w-4" />
-                  Scan Another
-                </button>
-                <button
-                  onClick={resetScan}
-                  className="py-4 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-2xl shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  Done
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Scanner Modal Overlay - Shows when scanning another pass */}
-        <AnimatePresence>
-          {scannerModalOpen && scannedStudents.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[9999] bg-[#020617]/95 backdrop-blur-md flex flex-col items-center justify-center p-4"
-            >
-
-              <div className="w-full max-w-[400px]">
-                {/* Scanner Card */}
-                <div className="relative w-full aspect-[3/4] bg-white/5 backdrop-blur-xl border border-white/10 rounded-[32px] overflow-hidden flex flex-col shadow-2xl">
-                  <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
-                    {isScanning && !cameraError ? (
-                      <div className="absolute inset-0">
-                        <video
-                          ref={videoRef}
-                          className="absolute inset-0 w-full h-full object-cover"
-                          style={{ backgroundColor: '#000' }}
-                        />
-                        <canvas ref={canvasRef} className="hidden" />
-
-                        {/* Scanning overlay */}
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="relative w-64 h-64">
-                            {/* Corner brackets */}
-                            <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-blue-400 rounded-tl-lg" />
-                            <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-blue-400 rounded-tr-lg" />
-                            <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-blue-400 rounded-bl-lg" />
-                            <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-blue-400 rounded-br-lg" />
-                            {/* Scanning line */}
-                            <motion.div
-                              className="absolute left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-blue-400 to-transparent"
-                              animate={{ top: ['0%', '100%', '0%'] }}
-                              transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Instruction pill */}
-                        <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
-                          <div className="bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
-                            <div className="text-white text-xs font-bold flex items-center gap-2">
-                              <Scan className="w-4 h-4 text-blue-400" />
-                              Align QR Code
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : isVerifying ? (
-                      <div className="flex flex-col items-center gap-4">
-                        <Loader2 className="h-12 w-12 text-blue-500 animate-spin" />
-                        <span className="text-sm font-bold text-white/60">Verifying...</span>
-                      </div>
-                    ) : cameraError ? (
-                      <div className="text-center p-6">
-                        <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                        <p className="text-red-400 text-sm mb-4">{cameraError}</p>
-                        <Button onClick={() => startScanning()} className="bg-white/10 hover:bg-white/20 text-white">
-                          Retry
-                        </Button>
-                      </div>
-                    ) : error ? (
-                      <div className="text-center p-6">
-                        <XCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                        <p className="text-red-400 text-sm mb-4">{error}</p>
-                        <Button onClick={() => { setError(null); startScanning(); }} className="bg-white/10 hover:bg-white/20 text-white">
-                          Try Again
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="text-center">
-                        <Camera className="h-16 w-16 text-white/30 mx-auto mb-4" />
-                        <p className="text-white/50 text-sm">Starting camera...</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Cancel Button */}
-                <button
-                  onClick={closeScannerModal}
-                  className="w-full mt-4 py-3 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl border border-white/10 transition-all"
-                >
-                  Cancel
-                </button>
-              </div>
+                );
+              })()}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-
     </div>
   );
 }

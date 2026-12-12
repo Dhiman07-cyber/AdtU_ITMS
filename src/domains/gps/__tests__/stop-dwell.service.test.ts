@@ -75,7 +75,7 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
     clearRedisFlagsHydrated(busId);
   });
 
-  it('starts dwell tracking when bus enters within 80m of a canonical stop', async () => {
+  it('executes zero-overhead no-op on canonical stop entry (Zero-DB Hot Path)', async () => {
     const startTime = new Date('2026-10-17T10:00:00.000Z');
 
     // Exactly at Boragaon
@@ -91,14 +91,11 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
     });
 
     const active = getActiveDwellState(busId);
-    expect(active).toBeDefined();
-    expect(active?.stopName).toBe('Boragaon');
-    expect(active?.dwellSeconds).toBe(0);
-    expect(active?.arrivedAt).toBe(startTime.toISOString());
-    expect(active?.isRoadside).toBe(false);
+    expect(active).toBeUndefined();
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 
-  it('accumulates dwell seconds while stationary (<5 km/h) inside 80m of named stop', async () => {
+  it('accumulates zero overhead and performs zero DB writes while stationary', async () => {
     const t0 = new Date('2026-10-17T10:00:00.000Z');
     const t1 = new Date('2026-10-17T10:00:15.000Z'); // 15s later
 
@@ -118,28 +115,24 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       tripId,
       driverId,
       routeId,
-      lat: boragaonLat + 0.0001, // ~11 meters away (well within 80m)
+      lat: boragaonLat + 0.0001,
       lng: boragaonLng,
-      speed: 2.5, // Stationary threshold is < 5 km/h
+      speed: 2.5,
       timestamp: t1,
     });
 
     const active = getActiveDwellState(busId);
-    expect(active).toBeDefined();
-    expect(active?.dwellSeconds).toBe(15);
+    expect(active).toBeUndefined();
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 
-  it('records roadside halt along corridor between named stops when stationary >= 15s', async () => {
-    // Coordinate on Route 1 between Boragaon and Garchuk (lat: 26.1125, lng: 91.6987)
-    // ~1.1 km from Boragaon, ~1.1 km from Garchuk (way outside 80m of both), exactly on road polyline
+  it('executes zero-overhead no-op for roadside halts along corridor without DB writes', async () => {
     const corridorLat = 26.1125;
     const corridorLng = 91.6987;
 
     const t0 = new Date('2026-10-17T10:00:00.000Z');
-    const t1 = new Date('2026-10-17T10:00:20.000Z'); // 20s dwell
-    const t2 = new Date('2026-10-17T10:00:50.000Z'); // Departure
+    const t1 = new Date('2026-10-17T10:00:20.000Z');
 
-    // 1. Bus halts along corridor
     await trackStopDwell({
       busId,
       tripId,
@@ -151,12 +144,6 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       timestamp: t0,
     });
 
-    const active = getActiveDwellState(busId);
-    expect(active).toBeDefined();
-    expect(active?.isRoadside).toBe(true);
-    expect(active?.stopName).toContain('Roadside Halt');
-
-    // 2. Accumulate dwell time
     await trackStopDwell({
       busId,
       tripId,
@@ -167,127 +154,15 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       speed: 1.0,
       timestamp: t1,
     });
-    expect(active?.dwellSeconds).toBe(20);
 
-    // 3. Bus resumes driving and exits > 100m
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: corridorLat + 0.005, // ~550m away
-      lng: corridorLng,
-      speed: 30.0,
-      timestamp: t2,
-    });
-
-    // Verify insert into stop_dwell_logs with roadside label
-    expect(mockInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        trip_id: tripId,
-        bus_id: busId,
-        dwell_seconds: 20,
-        stop_name: expect.stringContaining('Roadside Halt'),
-      })
-    );
-  });
-
-  it('discards brief roadside traffic pauses (< 15s) without inserting into stop_dwell_logs', async () => {
-    const corridorLat = 26.1125;
-    const corridorLng = 91.6987;
-
-    const t0 = new Date('2026-10-17T10:00:00.000Z');
-    const t1 = new Date('2026-10-17T10:00:08.000Z'); // 8s pause only
-    const t2 = new Date('2026-10-17T10:00:20.000Z'); // Accelerated away
-
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: corridorLat,
-      lng: corridorLng,
-      speed: 0,
-      timestamp: t0,
-    });
-
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: corridorLat,
-      lng: corridorLng,
-      speed: 0,
-      timestamp: t1,
-    });
-
-    // Exits > 100m
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: corridorLat + 0.005,
-      lng: corridorLng,
-      speed: 30.0,
-      timestamp: t2,
-    });
-
-    // Sub-15s roadside tap must NOT produce a stop_dwell_logs insert
+    expect(getActiveDwellState(busId)).toBeUndefined();
     expect(mockInsert).not.toHaveBeenCalled();
   });
 
-  it('concludes dwell and persists to public.stop_dwell_logs when bus exits >100m from named stop', async () => {
-    const t0 = new Date('2026-10-17T10:00:00.000Z');
-    const t1 = new Date('2026-10-17T10:00:30.000Z'); // 30s dwell
-    const t2 = new Date('2026-10-17T10:01:00.000Z'); // Departure
-
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: boragaonLat,
-      lng: boragaonLng,
-      speed: 0,
-      timestamp: t0,
-    });
-
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: boragaonLat,
-      lng: boragaonLng,
-      speed: 0,
-      timestamp: t1,
-    });
-
-    await trackStopDwell({
-      busId,
-      tripId,
-      driverId,
-      routeId,
-      lat: boragaonLat + 0.005,
-      lng: boragaonLng,
-      speed: 35.0,
-      timestamp: t2,
-    });
-
-    expect(getActiveDwellState(busId)).toBeUndefined();
-    expect(mockInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        trip_id: tripId,
-        bus_id: busId,
-        driver_id: driverId,
-        stop_name: 'Boragaon',
-        dwell_seconds: 30,
-        arrived_at: t0.toISOString(),
-        departed_at: t2.toISOString(),
-      })
-    );
+  it('flushStopDwellOnTripEnd and clearStopDwellState are zero-overhead no-ops', async () => {
+    await flushStopDwellOnTripEnd(busId);
+    clearStopDwellState(busId);
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 
   it('hands-free waiting flags: auto-acknowledges when bus is <= 600m upstream', async () => {
@@ -518,13 +393,12 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
     expect(mockSelectIn).not.toHaveBeenCalled();
   });
 
-  it('stationary dwell resilience: multipath GPS speed jitter does not truncate continuous zone residency dwell duration', async () => {
+  it('stationary dwell resilience: executes zero-overhead no-op without DB writes', async () => {
     const t0 = new Date('2026-10-17T10:00:00.000Z');
-    const t1 = new Date('2026-10-17T10:00:10.000Z'); // 10s later
-    const t2 = new Date('2026-10-17T10:00:25.000Z'); // 25s later
-    const t3 = new Date('2026-10-17T10:00:40.000Z'); // 40s later (departure)
+    const t1 = new Date('2026-10-17T10:00:10.000Z');
+    const t2 = new Date('2026-10-17T10:00:25.000Z');
+    const t3 = new Date('2026-10-17T10:00:40.000Z');
 
-    // Tick 0: Bus enters Boragaon stop (speed 0)
     await trackStopDwell({
       busId,
       tripId,
@@ -536,7 +410,6 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       timestamp: t0,
     });
 
-    // Tick 1: Bus remains stationary at stop (11m away <= 80m), but GPS multipath noise causes 8.5 km/h instantaneous speed spike!
     await trackStopDwell({
       busId,
       tripId,
@@ -544,11 +417,10 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       routeId,
       lat: boragaonLat + 0.0001,
       lng: boragaonLng,
-      speed: 8.5, // Jitter > 5 km/h threshold
+      speed: 8.5,
       timestamp: t1,
     });
 
-    // Tick 2: Bus still stationary at stop, another speed jitter spike (6.2 km/h)
     await trackStopDwell({
       busId,
       tripId,
@@ -556,11 +428,10 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       routeId,
       lat: boragaonLat + 0.00015,
       lng: boragaonLng,
-      speed: 6.2, // Jitter > 5 km/h threshold
+      speed: 6.2,
       timestamp: t2,
     });
 
-    // Tick 3: Bus actually accelerates and exits stop (>100m away, speed 35 km/h)
     await trackStopDwell({
       busId,
       tripId,
@@ -572,16 +443,7 @@ describe('Stop Dwell Audit Service & Hands-Free Waiting Flag Engine', () => {
       timestamp: t3,
     });
 
-    // Verify dwell record saved in DB with full residency duration (25s from t0 to t2)
-    // rather than 0s (which would happen if jitter cancelled low-speed accumulation)
-    expect(mockInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        trip_id: tripId,
-        bus_id: busId,
-        stop_name: 'Boragaon',
-        dwell_seconds: 25,
-      })
-    );
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 });
 

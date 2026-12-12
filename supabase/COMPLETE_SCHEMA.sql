@@ -87,6 +87,14 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_faculty()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.users
+        WHERE uid = auth.uid()::text AND role = 'faculty'
+    );
+$$;
+
 CREATE TABLE IF NOT EXISTS student_profiles (
     uid               TEXT PRIMARY KEY,
     email             TEXT,
@@ -105,6 +113,7 @@ CREATE TABLE IF NOT EXISTS student_profiles (
     profile_photo_url TEXT,
     bus_id            TEXT,
     route_id          TEXT,
+    stop_id           TEXT,
     stop_name         TEXT,
     shift             TEXT CHECK (shift IN ('Morning', 'Evening')),
     status            TEXT CHECK (status IN ('active', 'inactive', 'suspended', 'soft_blocked', 'pending_deletion', 'expired')),
@@ -142,6 +151,8 @@ CREATE TABLE IF NOT EXISTS driver_profiles (
     approved_by        TEXT,
     bus_id             TEXT,
     route_id           TEXT,
+    assigned_bus_id    TEXT,
+    assigned_route_id  TEXT,
     shift              TEXT,
     status             TEXT CHECK (status IN ('active', 'inactive', 'suspended', 'reserved')),
     is_reserved        BOOLEAN DEFAULT FALSE,
@@ -216,6 +227,9 @@ CREATE TABLE IF NOT EXISTS buses (
     driver_uid      TEXT,
     driver_name     TEXT,
     primary_driver_uid TEXT,
+    assigned_driver_id TEXT,
+    active_driver_id   TEXT,
+    active_trip_id     TEXT,
     shift           TEXT DEFAULT 'Both',
     last_started_at TIMESTAMPTZ,
     last_ended_at   TIMESTAMPTZ,
@@ -518,9 +532,11 @@ CREATE TABLE IF NOT EXISTS public.active_trips (
 CREATE TABLE IF NOT EXISTS waiting_flags (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   student_uid TEXT NOT NULL,
+  student_id TEXT,
   student_name TEXT NOT NULL,
   bus_id TEXT NOT NULL,
   route_id TEXT NOT NULL,
+  stop_id TEXT,
   stop_name TEXT,
   stop_lat DOUBLE PRECISION,
   stop_lng DOUBLE PRECISION,
@@ -1192,6 +1208,7 @@ $$;
 -- to identify which bus counter to increment.  p_enforce_capacity controls
 -- whether the capacity guard is applied (default: true; admin over-fill: false).
 --
+DROP FUNCTION IF EXISTS public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.identity_activate_student_with_capacity(
     p_bus_id   TEXT,
     p_shift    TEXT,
@@ -1199,7 +1216,8 @@ CREATE OR REPLACE FUNCTION public.identity_activate_student_with_capacity(
     p_email    TEXT,
     p_full_name TEXT,
     p_student_data JSONB DEFAULT '{}'::jsonb,
-    p_enforce_capacity BOOLEAN DEFAULT true
+    p_enforce_capacity BOOLEAN DEFAULT true,
+    p_application_id TEXT DEFAULT NULL
 )
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -1211,6 +1229,7 @@ DECLARE
     v_target_load   INTEGER;
     v_capacity      INTEGER;
     v_activate_result JSONB;
+    v_last_processed_app_id TEXT;
 BEGIN
     -- ── 1. Validate shift ───────────────────────────────────────────────────
     IF v_normalized NOT IN ('morning', 'evening') THEN
@@ -1289,6 +1308,17 @@ BEGIN
     SET seat_released_at = NULL, updated_at = NOW()
     WHERE uid = p_uid;
 
+    -- ── 5. Atomic Fresh Application & Staging Cleanup (Single-Transaction Invariant) ──
+    v_last_processed_app_id := COALESCE(p_application_id, p_student_data->>'applicationId', p_student_data->>'lastProcessedApplicationId');
+    IF v_last_processed_app_id IS NOT NULL AND v_last_processed_app_id <> '' THEN
+        DELETE FROM public.applications
+        WHERE application_id = v_last_processed_app_id
+          AND application_type NOT IN ('renewal', 'renewal_after_soft_block');
+
+        DELETE FROM public.unauth_users
+        WHERE uid = p_uid;
+    END IF;
+
     RETURN jsonb_build_object(
         'success',          true,
         'uid',              p_uid,
@@ -1303,9 +1333,10 @@ END;
 $$;
 
 -- Grant: service role only (matches identity_activate_student pattern)
-REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN) FROM authenticated;
-REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) TO service_role;
 
 -- ── 4.2 Application RPCs ────────────────────────────────────────────────────
 
@@ -1775,10 +1806,13 @@ BEGIN
         -- Update buses record with active driver and device session
         UPDATE buses
         SET driver_device_session = COALESCE(p_device_id, driver_device_session),
-            driver_uid = p_driver_id,
+            active_driver_id = p_driver_id,
+            active_trip_id = p_trip_id,
             last_started_at = v_now,
             updated_at = v_now
-        WHERE id = p_bus_id;
+        WHERE id = p_bus_id
+           OR id = REPLACE(p_bus_id, 'bus_', '')
+           OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
 
         RETURN jsonb_build_object(
             'success', true,
@@ -1838,6 +1872,15 @@ BEGIN
     UPDATE driver_profiles
     SET trip_active = false, active_trip_id = NULL, updated_at = NOW()
     WHERE uid = p_driver_id;
+
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id = NULL,
+        last_ended_at = NOW(),
+        updated_at = NOW()
+    WHERE id = p_bus_id
+       OR id = REPLACE(p_bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
 
     RETURN jsonb_build_object('success', true, 'released', v_updated > 0);
 END;
@@ -2067,6 +2110,16 @@ BEGIN
         'bus_' || REPLACE(v_trip.bus_id, 'bus_', '')
     )
     OR trip_id = v_trip.trip_id::text;
+
+    -- Clear live operational pointers on buses
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id = NULL,
+        last_ended_at = v_now,
+        updated_at = v_now
+    WHERE id = v_trip.bus_id
+       OR id = REPLACE(v_trip.bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(v_trip.bus_id, 'bus_', '');
     
     RETURN QUERY SELECT v_trip.trip_id, v_trip.bus_id, v_trip.driver_id;
   END LOOP;
@@ -2161,6 +2214,17 @@ BEGIN
     ended_reason = EXCLUDED.ended_reason,
     end_time = EXCLUDED.end_time,
     duration_seconds = EXCLUDED.duration_seconds;
+
+  -- Atomically clear live trip pointers on public.buses
+  UPDATE public.buses
+  SET active_driver_id = NULL,
+      active_trip_id = NULL,
+      last_ended_at = v_now,
+      updated_at = v_now
+  WHERE id = v_trip.bus_id
+     OR id = p_bus_id
+     OR id = REPLACE(p_bus_id, 'bus_', '')
+     OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
 
   RETURN jsonb_build_object(
     'success', true,
@@ -3779,6 +3843,8 @@ CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT USIN
     OR recipient_ids @> ARRAY[auth.uid()::text]
     OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
     OR target->>'type' IN ('all_users', 'all_role', 'route_based', 'shift_based')
+    OR public.user_has_role(auth.uid()::text, 'admin')
+    OR public.user_has_role(auth.uid()::text, 'moderator')
     OR public.is_faculty()
 );
 

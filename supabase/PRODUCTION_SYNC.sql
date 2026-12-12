@@ -73,7 +73,8 @@ ALTER TABLE public.student_profiles
     ADD COLUMN IF NOT EXISTS last_processed_application_id text,
     ADD COLUMN IF NOT EXISTS expiry_reminder_count integer DEFAULT 0,
     ADD COLUMN IF NOT EXISTS last_expiry_reminder_sent_at timestamptz,
-    ADD COLUMN IF NOT EXISTS soft_block boolean DEFAULT false,
+    ADD COLUMN IF NOT EXISTS soft_block timestamptz,
+    ADD COLUMN IF NOT EXISTS hard_block timestamptz,
     ADD COLUMN IF NOT EXISTS session_start_year integer,
     ADD COLUMN IF NOT EXISTS session_end_year integer,
     ADD COLUMN IF NOT EXISTS valid_until timestamptz,
@@ -136,6 +137,8 @@ CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT USIN
     OR recipient_ids @> ARRAY[auth.uid()::text]
     OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
     OR target->>'type' IN ('all_users', 'all_role', 'route_based', 'shift_based')
+    OR public.user_has_role(auth.uid()::text, 'admin')
+    OR public.user_has_role(auth.uid()::text, 'moderator')
     OR public.is_faculty()
 );
 
@@ -223,6 +226,17 @@ BEGIN
         ended_reason = EXCLUDED.ended_reason,
         end_time = EXCLUDED.end_time,
         duration_seconds = EXCLUDED.duration_seconds;
+
+    -- Atomically clear live trip pointers on public.buses
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id = NULL,
+        last_ended_at = v_now,
+        updated_at = v_now
+    WHERE id = v_trip.bus_id
+       OR id = p_bus_id
+       OR id = REPLACE(p_bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
 
     RETURN jsonb_build_object(
         'success', true,
@@ -360,7 +374,8 @@ BEGIN
         -- Update buses record with active driver and device session
         UPDATE buses
         SET driver_device_session = COALESCE(p_device_id, driver_device_session),
-            driver_uid = p_driver_id,
+            active_driver_id = p_driver_id,
+            active_trip_id = p_trip_id,
             last_started_at = v_now,
             updated_at = v_now
         WHERE id = v_bus_id;
@@ -455,11 +470,47 @@ BEGIN
         'bus_' || REPLACE(v_trip.bus_id, 'bus_', '')
     )
     OR trip_id = v_trip.trip_id::text;
+
+    -- Clear live operational pointers on buses
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id = NULL,
+        last_ended_at = v_now,
+        updated_at = v_now
+    WHERE id = v_trip.bus_id
+       OR id = REPLACE(v_trip.bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(v_trip.bus_id, 'bus_', '');
     
     RETURN QUERY SELECT v_trip.trip_id, v_trip.bus_id, v_trip.driver_id;
   END LOOP;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- release_trip_lock: clear active trip lock and live bus pointers
+CREATE OR REPLACE FUNCTION public.release_trip_lock(p_trip_id TEXT, p_bus_id TEXT, p_driver_id TEXT)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_updated INTEGER;
+BEGIN
+    DELETE FROM active_trips
+    WHERE trip_id = p_trip_id::uuid AND bus_id = p_bus_id AND driver_id = p_driver_id AND status = 'active';
+    GET DIAGNOSTICS v_updated = ROW_COUNT;
+
+    UPDATE driver_profiles
+    SET trip_active = false, active_trip_id = NULL, updated_at = NOW()
+    WHERE uid = p_driver_id;
+
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id = NULL,
+        last_ended_at = NOW(),
+        updated_at = NOW()
+    WHERE id = p_bus_id
+       OR id = REPLACE(p_bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
+
+    RETURN jsonb_build_object('success', true, 'released', v_updated > 0);
+END;
+$$;
 
 -- ── 5. Deadlock-Free Fleet & Seat Allocations (Fixes 6, 7, 16) ────────────────
 
@@ -547,7 +598,6 @@ BEGIN
             route_id         = COALESCE(v_target_route_id, route_id),
             shift            = CASE WHEN v_new_shift = 'evening' THEN 'Evening' ELSE 'Morning' END,
             stop_name        = v_stop_name,
-            seat_released_at = NULL,
             updated_at       = NOW()
         WHERE uid = v_student_id;
 
@@ -742,7 +792,10 @@ BEGIN
     SET status = 'rolled_back',
         rolled_back_at = NOW(),
         rolled_back_by = p_actor_id,
-        rolled_back_by_label = p_actor_label,
+        meta = jsonb_set(
+            jsonb_set(COALESCE(meta, '{}'::jsonb), '{rolledBackAt}', to_jsonb(NOW())),
+            '{actorLabel}', to_jsonb(p_actor_label)
+        ),
         updated_at = NOW()
     WHERE operation_id = p_operation_id;
 
@@ -782,12 +835,13 @@ DECLARE
 BEGIN
     v_effective_actor := COALESCE(p_approver_uid, p_approved_by, 'system');
 
+    -- 1. Validate shift
     v_normalized_shift := LOWER(TRIM(COALESCE(p_shift, 'Morning')));
     IF v_normalized_shift NOT IN ('morning', 'evening', 'both') THEN
         RETURN jsonb_build_object('success', false, 'error', 'Invalid shift: ' || COALESCE(p_shift, 'NULL'));
     END IF;
 
-    -- Lock student profile row to preserve exact original state
+    -- 2. Lock student profile row to preserve exact original state for rollback compensation
     SELECT uid, status, valid_until, session_end_year, session_duration, soft_block, hard_block, seat_released_at, last_processed_application_id, bus_id, shift
     INTO v_student
     FROM student_profiles
@@ -798,7 +852,7 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'error', 'Student profile not found: ' || p_student_uid);
     END IF;
 
-    -- Lock bus row
+    -- 3. Lock bus row and check capacity atomically
     SELECT id, capacity, morning_load, evening_load
     INTO v_bus
     FROM buses
@@ -810,7 +864,7 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'error', 'Bus ' || p_bus_id || ' not found');
     END IF;
 
-    -- FIX 16: Check whether student already holds an unreleased active seat on the target bus and shift
+    -- FIX 16: Check whether the student already holds an unreleased active seat on the target bus and shift
     IF (
         v_student.status = 'active'
         AND v_student.seat_released_at IS NULL
@@ -818,9 +872,12 @@ BEGIN
         AND LOWER(COALESCE(v_student.shift, 'morning')) = v_normalized_shift
     ) THEN
         v_skip_increment := true;
+        v_new_morning := v_bus.morning_load;
+        v_new_evening := v_bus.evening_load;
     END IF;
 
     IF NOT v_skip_increment THEN
+        -- 4. Verify capacity has room
         IF v_normalized_shift = 'morning' THEN
             IF v_bus.morning_load >= v_bus.capacity THEN
                 RETURN jsonb_build_object('success', false, 'error', 'CAPACITY_FULL', 'busId', p_bus_id, 'shift', p_shift);
@@ -841,6 +898,7 @@ BEGIN
             v_new_evening := v_bus.evening_load + 1;
         END IF;
 
+        -- 5. Increment bus capacity
         UPDATE buses
         SET morning_load = v_new_morning,
             evening_load = v_new_evening,
@@ -849,7 +907,7 @@ BEGIN
         WHERE id = v_bus.id;
     END IF;
 
-    -- Update student profile
+    -- 6. Update student profile (re-activate, extend validity, clear seat_released_at)
     UPDATE student_profiles SET
         status           = 'active',
         valid_until      = p_valid_until,
@@ -865,6 +923,7 @@ BEGIN
 
     IF v_student_updated <> 1 THEN
         IF NOT v_skip_increment THEN
+            -- Compensate bus capacity
             UPDATE buses
             SET morning_load = v_bus.morning_load,
                 evening_load = v_bus.evening_load,
@@ -872,33 +931,36 @@ BEGIN
                 updated_at = NOW()
             WHERE id = v_bus.id;
         END IF;
-        RETURN jsonb_build_object('success', false, 'error', 'Failed to update student profile: ' || p_student_uid);
+        RETURN jsonb_build_object('success', false, 'error', 'Student profile not found or not updated: ' || p_student_uid);
     END IF;
 
-    -- Update application state to approved
-    UPDATE applications SET
-        state                      = 'approved',
-        status                     = 'approved',
-        approved_at                = NOW(),
-        approved_by                = v_effective_actor,
-        processing_lock            = NULL,
+    -- 7. Finalize application → approved using the actual application schema
+    UPDATE public.applications SET
+        state                       = 'approved',
+        approved_at                 = NOW(),
+        approved_by                 = v_effective_actor,
+        approved_by_id              = v_effective_actor,
+        processing_lock             = NULL,
+        processing_started_at       = NULL,
         processing_lease_expires_at = NULL,
-        updated_at                 = NOW()
+        processing_result           = 'success',
+        processing_completed_at     = NOW(),
+        updated_at                  = NOW()
     WHERE application_id = p_application_id;
     GET DIAGNOSTICS v_app_updated = ROW_COUNT;
 
     IF v_app_updated <> 1 THEN
-        -- Rollback student update
+        -- Rollback compensation: restore exact previous values
         UPDATE student_profiles SET
-            status           = v_student.status,
-            valid_until      = v_student.valid_until,
-            session_end_year = v_student.session_end_year,
-            session_duration = v_student.session_duration,
-            soft_block       = v_student.soft_block,
-            hard_block       = v_student.hard_block,
-            seat_released_at = v_student.seat_released_at,
+            status                        = v_student.status,
+            valid_until                   = v_student.valid_until,
+            session_end_year              = v_student.session_end_year,
+            session_duration              = v_student.session_duration,
+            soft_block                    = v_student.soft_block,
+            hard_block                    = v_student.hard_block,
+            seat_released_at              = v_student.seat_released_at,
             last_processed_application_id = v_student.last_processed_application_id,
-            updated_at       = NOW()
+            updated_at                    = NOW()
         WHERE uid = p_student_uid;
 
         IF NOT v_skip_increment THEN
@@ -910,19 +972,18 @@ BEGIN
             WHERE id = v_bus.id;
         END IF;
 
-        RETURN jsonb_build_object('success', false, 'error', 'Failed to update application ' || p_application_id || ' to approved');
+        RETURN jsonb_build_object('success', false, 'error', 'Application not found or update failed: ' || p_application_id);
     END IF;
 
     RETURN jsonb_build_object(
         'success',        true,
-        'application_id', p_application_id,
-        'student_uid',    p_student_uid,
-        'bus_id',         v_bus.id,
-        'shift',          v_normalized_shift,
-        'skipped_increment', v_skip_increment,
-        'morning_load',   CASE WHEN v_skip_increment THEN v_bus.morning_load ELSE v_new_morning END,
-        'evening_load',   CASE WHEN v_skip_increment THEN v_bus.evening_load ELSE v_new_evening END,
-        'status',         'approved'
+        'studentUid',     p_student_uid,
+        'busId',          v_bus.id,
+        'shift',          p_shift,
+        'skippedIncrement', v_skip_increment,
+        'newMorningLoad', v_new_morning,
+        'newEveningLoad', v_new_evening,
+        'capacity',       v_bus.capacity
     );
 END;
 $$;
@@ -1124,6 +1185,128 @@ WHERE a.applicant_uid = sp.uid
   AND sp.status = 'active'
   AND a.state IN ('submitted', 'verified', 'awaiting_verification')
   AND COALESCE(a.application_type, 'fresh') NOT IN ('renewal');
+
+-- ── 7.5. Single-Transaction Atomic Fresh Application Approval ─────────────
+DROP FUNCTION IF EXISTS public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN);
+CREATE OR REPLACE FUNCTION public.identity_activate_student_with_capacity(
+    p_bus_id   TEXT,
+    p_shift    TEXT,
+    p_uid      TEXT,
+    p_email    TEXT,
+    p_full_name TEXT,
+    p_student_data JSONB DEFAULT '{}'::jsonb,
+    p_enforce_capacity BOOLEAN DEFAULT true,
+    p_application_id TEXT DEFAULT NULL
+)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+    v_normalized    TEXT := LOWER(TRIM(COALESCE(p_shift, 'Morning')));
+    v_bus           RECORD;
+    v_existing_student RECORD;
+    v_new_morning   INTEGER;
+    v_new_evening   INTEGER;
+    v_target_load   INTEGER;
+    v_capacity      INTEGER;
+    v_activate_result JSONB;
+    v_last_processed_app_id TEXT;
+BEGIN
+    -- ── 1. Validate shift ───────────────────────────────────────────────────
+    IF v_normalized NOT IN ('morning', 'evening') THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error', 'Invalid shift: ' || COALESCE(p_shift, 'NULL') || ' (must be Morning or Evening)'
+        );
+    END IF;
+
+    -- ── 2. Lock student row FOR UPDATE first to establish consistent global lock hierarchy: STUDENT -> BUS ──
+    SELECT bus_id, shift, status, seat_released_at
+    INTO v_existing_student
+    FROM student_profiles
+    WHERE uid = p_uid
+    FOR UPDATE;
+
+    -- ── 3. Lock bus row + capacity check (FOR UPDATE prevents concurrent race) ──
+    SELECT id, capacity, morning_load, evening_load
+    INTO v_bus
+    FROM buses
+    WHERE id = p_bus_id OR bus_number = p_bus_id
+    FOR UPDATE
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Bus ' || p_bus_id || ' not found');
+    END IF;
+
+    v_target_load := CASE WHEN v_normalized = 'morning' THEN v_bus.morning_load ELSE v_bus.evening_load END;
+    v_capacity    := COALESCE(v_bus.capacity, 0);
+
+    -- ── 4. Check if student already holds an active seat on this bus for this shift (idempotent retry guard) ──
+    IF v_existing_student.status = 'active'
+       AND v_existing_student.seat_released_at IS NULL
+       AND (v_existing_student.bus_id = v_bus.id OR v_existing_student.bus_id = p_bus_id)
+       AND LOWER(TRIM(COALESCE(v_existing_student.shift, 'Morning'))) = v_normalized THEN
+        v_new_morning := v_bus.morning_load;
+        v_new_evening := v_bus.evening_load;
+    ELSE
+        IF p_enforce_capacity AND v_target_load >= v_capacity THEN
+            RETURN jsonb_build_object(
+                'success', false,
+                'error', 'Bus ' || p_bus_id || ' is at full capacity for ' || v_normalized
+                         || ' shift (' || v_target_load || '/' || v_capacity || ')'
+            );
+        END IF;
+
+        v_new_morning := v_bus.morning_load + CASE WHEN v_normalized = 'morning' THEN 1 ELSE 0 END;
+        v_new_evening := v_bus.evening_load + CASE WHEN v_normalized = 'evening' THEN 1 ELSE 0 END;
+
+        UPDATE buses
+        SET morning_load   = v_new_morning,
+            evening_load   = v_new_evening,
+            current_members = v_new_morning + v_new_evening,
+            updated_at     = NOW()
+        WHERE id = v_bus.id;
+    END IF;
+
+    -- ── 4. Activate student identity (users + student_profiles upsert) ──────
+    SELECT public.identity_activate_student(p_uid, p_email, p_full_name, p_student_data)
+    INTO v_activate_result;
+
+    IF NOT (v_activate_result->>'success')::boolean THEN
+        RAISE EXCEPTION 'identity_activate_student failed: %', v_activate_result->>'error';
+    END IF;
+
+    UPDATE student_profiles
+    SET seat_released_at = NULL, updated_at = NOW()
+    WHERE uid = p_uid;
+
+    -- ── 5. Atomic Fresh Application & Staging Cleanup (Single-Transaction Invariant) ──
+    v_last_processed_app_id := COALESCE(p_application_id, p_student_data->>'applicationId', p_student_data->>'lastProcessedApplicationId');
+    IF v_last_processed_app_id IS NOT NULL AND v_last_processed_app_id <> '' THEN
+        DELETE FROM public.applications
+        WHERE application_id = v_last_processed_app_id
+          AND application_type NOT IN ('renewal', 'renewal_after_soft_block');
+
+        DELETE FROM public.unauth_users
+        WHERE uid = p_uid;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success',          true,
+        'uid',              p_uid,
+        'busId',            v_bus.id,
+        'shift',            p_shift,
+        'morningLoad',      v_new_morning,
+        'eveningLoad',      v_new_evening,
+        'currentMembers',   v_new_morning + v_new_evening,
+        'already_activated', (v_activate_result->>'already_activated')::boolean
+    );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) TO service_role;
 
 -- ── 8. Schema Cache Invalidation (Fix 18) ────────────────────────────────────
 NOTIFY pgrst, 'reload schema';

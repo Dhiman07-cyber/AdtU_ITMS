@@ -2,7 +2,7 @@
 
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
-import { Bell,MapPin,Maximize2,Minimize2,Moon,ScanLine,Sun,Users,X } from "lucide-react";
+import { Activity,Bell,MapPin,Maximize2,Minimize2,Moon,ScanLine,StopCircle,Sun,Users,X } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
 import GuwahatiMap,{ type MapPoint } from "./GuwahatiMap";
 import MapFallbackUI from "./MapFallbackUI";
@@ -41,6 +41,7 @@ interface GuwahatiDriverMapProps {
   onPrimaryAction?: () => void;
   primaryActionColor?: "red" | "blue" | "green";
   onQrScan?: () => void;
+  onSwitchToCockpit?: () => void;
 }
 
 export default function GuwahatiDriverMap({
@@ -57,6 +58,7 @@ export default function GuwahatiDriverMap({
   onPrimaryAction,
   primaryActionColor = "red",
   onQrScan,
+  onSwitchToCockpit,
   onAcknowledgeStudent,
   onMarkBoarded,
 }: GuwahatiDriverMapProps) {
@@ -195,128 +197,174 @@ export default function GuwahatiDriverMap({
       {isFullScreen ? (
         <>
           {/* Full Screen mode driver UI */}
-          <div className="absolute top-4 left-4 right-4 z-20 flex justify-between items-start pointer-events-none gap-4">
-            {/* Left: Bus Details Card - Height matches the 3-button stack on right */}
-            <div className="pointer-events-auto flex-1 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-2xl rounded-[2rem] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/40 dark:border-white/40 h-[168px] flex flex-col justify-between transition-all">
-              <div className="border-b border-black/5 dark:border-white/20 pb-3">
-                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-500 dark:text-blue-400 mb-1">Bus Asset</p>
-                <p className="text-2xl font-black text-slate-900 dark:text-white truncate uppercase tracking-tight -mt-1">
-                  {busNumber || "AS-01-XXXX"}
-                </p>
-              </div>
-
-              <div className="flex gap-3 mt-3">
-                <div className="flex-1 bg-slate-100/80 dark:bg-slate-900/60 p-3 rounded-3xl border border-black/5 dark:border-white/10 flex flex-col justify-center min-w-0">
-                  <p className="text-[9px] font-black uppercase text-slate-400/80 mb-0.5">Route</p>
-                  <p className="text-[13px] font-black text-slate-700 dark:text-slate-100 truncate">
-                    {routeName ? routeName.replace(/^route[_-]/i, 'Route-') : "Route-X"}
+          <div className="absolute top-4 left-4 right-4 z-20 flex justify-between items-start pointer-events-none gap-3">
+            {/* Left: Bus Details Card styled to match Driver Dashboard Theme */}
+            <div className="pointer-events-auto flex-1 bg-[#0c101d]/90 backdrop-blur-2xl rounded-2xl sm:rounded-3xl p-4 shadow-2xl border border-white/10 flex flex-col justify-between transition-all relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-cyan-400 to-indigo-500" />
+              <div className="border-b border-white/10 pb-2.5 flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-0.5">Vehicle Asset</p>
+                  <p className="text-lg sm:text-2xl font-black text-white truncate uppercase tracking-tight">
+                    {busNumber || "AS-01-XXXX"}
                   </p>
                 </div>
-                <div className="flex-1 bg-blue-500/10 p-3 rounded-2xl border border-blue-500/20 flex flex-col justify-center min-w-0">
-                  <p className="text-[9px] font-black uppercase text-blue-600/60 dark:text-blue-400/60 mb-0.5">Speed</p>
-                  <p className="text-[13px] font-black text-blue-600 dark:text-blue-300">
+                {onSwitchToCockpit && (
+                  <button
+                    onClick={onSwitchToCockpit}
+                    className="px-3 py-1.5 rounded-xl bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/40 text-blue-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95"
+                    title="Switch to Driver Cockpit HUD"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Cockpit HUD</span>
+                    <span className="sm:hidden">HUD</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-2.5 mt-2.5">
+                <div className="flex-1 bg-white/[0.03] p-2.5 rounded-xl border border-white/5 flex flex-col justify-center min-w-0">
+                  <p className="text-[9px] font-black uppercase text-slate-400 mb-0.5">Corridor</p>
+                  <p className="text-xs sm:text-[13px] font-black text-slate-100 truncate">
+                    {routeName ? routeName.replace(/^route[_-]/i, 'Route-') : "Corridor"}
+                  </p>
+                </div>
+                <div className="flex-1 bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 flex flex-col justify-center min-w-0">
+                  <p className="text-[9px] font-black uppercase text-blue-400 mb-0.5">Speed</p>
+                  <p className="text-xs sm:text-[13px] font-black text-blue-300">
                     {speed && speed > 1.5 ? `${Math.round(speed)} km/h` : "0 km/h"}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Right Buttons: Small Screen, Notification, Scanner (Stacked Vertically) */}
-            <div className="flex flex-col gap-3 pointer-events-auto">
+            {/* Right Buttons: Minimize, Notification/Queue, Scanner */}
+            <div className="flex flex-col gap-2.5 pointer-events-auto">
               {onToggleFullScreen && (
-                <button title="Small Screen" onClick={onToggleFullScreen} className="w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-slate-600 dark:text-slate-100">
-                  <Minimize2 className="w-5 h-5" />
+                <button title="Toggle View Size" onClick={onToggleFullScreen} className="w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-slate-200">
+                  <Minimize2 className="w-4 h-4" />
                 </button>
               )}
-              <button title="Notifications" onClick={() => setPanelOpen(true)} className="w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all relative text-slate-600 dark:text-slate-100 group">
-                <Bell className="w-5 h-5 group-hover:animate-swing" />
-                {waitingStudents.length > 0 && <span className="absolute -top-1 -right-1 flex h-6 w-6 bg-emerald-500 text-white rounded-full text-[10px] items-center justify-center font-black shadow-lg shadow-emerald-500/40 border-2 border-white dark:border-[#1a2236]">{waitingStudents.length}</span>}
+              <button title="Waiting Students" onClick={() => setPanelOpen(true)} className="w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all relative text-slate-200 group">
+                <Bell className="w-4 h-4 group-hover:animate-swing" />
+                {waitingStudents.length > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 w-5 bg-emerald-500 text-white rounded-full text-[10px] items-center justify-center font-black shadow-lg shadow-emerald-500/40 border border-[#0c101d]">
+                    {waitingStudents.length}
+                  </span>
+                )}
               </button>
               {onQrScan && (
-                <button title="Scan QR" onClick={onQrScan} className="w-12 h-12 bg-blue-600 rounded-2xl shadow-xl flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-white border border-blue-400/30">
-                  <ScanLine className="w-6 h-6" />
+                <button title="Scan QR Pass" onClick={onQrScan} className="w-11 h-11 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-white border border-blue-400/30">
+                  <ScanLine className="w-5 h-5" />
                 </button>
               )}
             </div>
           </div>
 
           <div className="absolute bottom-4 left-4 right-4 z-20 flex flex-col pointer-events-none">
-            {/* Sub-bottom row 1: Current Location */}
-            <div className="flex justify-end mb-3">
-              <button onClick={() => mapRef.current?.recenter()} className="pointer-events-auto w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-blue-500">
-                <MapPin className="w-5 h-5" />
+            {/* Sub-bottom row: Recenter, Theme & Zoom */}
+            <div className="flex justify-between items-end mb-3">
+              <button onClick={handleToggleTheme} className="pointer-events-auto w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all outline-none">
+                {mapTheme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
               </button>
-            </div>
-
-            {/* Sub-bottom row 2: Theme & Zooms */}
-            <div className="flex justify-between items-end mb-4">
-              <button onClick={handleToggleTheme} className="pointer-events-auto w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all outline-none">
-                {mapTheme === "dark" ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-indigo-500" />}
-
-              </button>
-              <div className="flex flex-col gap-2 pointer-events-auto">
-                <button onClick={() => mapRef.current?.zoomIn()} className="w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-slate-600 dark:text-slate-100 font-black text-xl">+</button>
-                <button onClick={() => mapRef.current?.zoomOut()} className="w-12 h-12 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-xl rounded-2xl shadow-xl border border-white/20 dark:border-white/40 flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-slate-600 dark:text-slate-100 font-black text-xl">−</button>
+              <div className="flex items-center gap-2 pointer-events-auto">
+                <button onClick={() => mapRef.current?.recenter()} title="Recenter Bus" className="w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-blue-400">
+                  <MapPin className="w-4 h-4" />
+                </button>
+                <button onClick={() => mapRef.current?.zoomIn()} className="w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-slate-200 font-black text-lg">+</button>
+                <button onClick={() => mapRef.current?.zoomOut()} className="w-11 h-11 bg-[#0c101d]/90 backdrop-blur-xl rounded-xl shadow-xl border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-slate-200 font-black text-lg">−</button>
               </div>
             </div>
 
-            {/* Bottom Action Button (End Trip) */}
-            {primaryActionLabel && (
-              <div className="pointer-events-auto w-full">
-                <Button onClick={onPrimaryAction} className={`w-full h-16 text-xl font-black rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] border-b-4 border-black/20 transition-all active:translate-y-1 active:border-b-0 uppercase tracking-widest ${primaryActionColor === "red" ? "bg-red-600 hover:bg-red-700 text-white" :
-                  primaryActionColor === "blue" ? "bg-blue-600 hover:bg-blue-700 text-white" :
-                    "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  }`}>
-                  {primaryActionLabel}
+            {/* Bottom Action Buttons: Scan Pass & End Trip */}
+            <div className="pointer-events-auto w-full grid grid-cols-2 gap-3">
+              {onQrScan && (
+                <Button
+                  onClick={onQrScan}
+                  className="h-14 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-base rounded-2xl shadow-lg shadow-blue-500/25 active:scale-95 transition-all border border-blue-400/30 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ScanLine className="w-5 h-5" />
+                  <span>Scan Pass</span>
                 </Button>
-              </div>
-            )}
+              )}
+              {primaryActionLabel && (
+                <Button
+                  onClick={onPrimaryAction}
+                  className={`h-14 font-black text-base rounded-2xl shadow-lg active:scale-95 transition-all border flex items-center justify-center gap-2 cursor-pointer ${
+                    primaryActionColor === "red"
+                      ? "bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white border-red-500/30 shadow-red-600/30"
+                      : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white"
+                  } ${!onQrScan ? "col-span-2" : ""}`}
+                >
+                  <StopCircle className="w-5 h-5" />
+                  <span>{primaryActionLabel}</span>
+                </Button>
+              )}
+            </div>
           </div>
         </>
       ) : (
         <>
           {/* Small Screen mode driver UI */}
           <div className="absolute top-4 left-4 right-4 z-20 flex justify-between items-start pointer-events-none">
-            <button onClick={handleToggleTheme} className="pointer-events-auto w-10 h-10 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-lg border border-black/5 dark:border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all outline-none">
-              {mapTheme === "dark" ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-indigo-500" />}
+            <button onClick={handleToggleTheme} className="pointer-events-auto w-10 h-10 bg-[#0c101d]/90 backdrop-blur-md rounded-2xl shadow-lg border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all outline-none">
+              {mapTheme === "dark" ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-indigo-400" />}
             </button>
             <div className="flex items-center gap-2 pointer-events-auto">
-              <button title="Notifications" onClick={() => setPanelOpen(true)} className="w-10 h-10 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-lg border border-black/5 dark:border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all relative text-slate-600 dark:text-slate-100 group">
+              {onSwitchToCockpit && (
+                <button
+                  onClick={onSwitchToCockpit}
+                  className="px-3 py-1.5 bg-[#0c101d]/90 backdrop-blur-md shadow-lg border border-blue-500/30 rounded-xl text-xs font-black text-blue-400 hover:text-white flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Cockpit</span>
+                </button>
+              )}
+              <button title="Notifications" onClick={() => setPanelOpen(true)} className="w-10 h-10 bg-[#0c101d]/90 backdrop-blur-md rounded-2xl shadow-lg border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all relative text-slate-200 group">
                 <Bell className="w-5 h-5 group-hover:animate-swing" />
-                {waitingStudents.length > 0 && <span className="absolute -top-1 -right-1 flex h-5 w-5 bg-emerald-500 text-white rounded-full text-[10px] items-center justify-center font-black shadow-lg shadow-emerald-500/40 border-2 border-white dark:border-[#1a2236]">{waitingStudents.length}</span>}
+                {waitingStudents.length > 0 && <span className="absolute -top-1 -right-1 flex h-5 w-5 bg-emerald-500 text-white rounded-full text-[10px] items-center justify-center font-black shadow-lg shadow-emerald-500/40 border border-[#0c101d]">{waitingStudents.length}</span>}
               </button>
-              <div className="px-3 py-1.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md shadow-lg border border-black/5 dark:border-white/10 rounded-xl text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest">
-                {tripActive ? "Trip Active" : "Trip Inactive"}
+              <div className="px-3 py-1.5 bg-[#0c101d]/90 backdrop-blur-md shadow-lg border border-white/10 rounded-xl text-xs font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{tripActive ? "Trip Active" : "Inactive"}</span>
               </div>
             </div>
           </div>
 
-          {primaryActionLabel && (
-            <div className="absolute bottom-4 left-4 z-20 pointer-events-auto">
-              <Button
-                onClick={onPrimaryAction}
-                className={`rounded-2xl font-bold px-6 py-2.5 shadow-xl ${
-                  primaryActionColor === "red"
-                    ? "bg-red-600 hover:bg-red-700 text-white"
-                    : primaryActionColor === "blue"
-                    ? "bg-blue-600 hover:bg-blue-700 text-white"
-                    : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                }`}
-              >
-                {primaryActionLabel}
-              </Button>
-            </div>
-          )}
-
-          <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-3 pointer-events-none">
-            <button onClick={() => mapRef.current?.recenter()} className="pointer-events-auto w-10 h-10 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-lg border border-black/5 dark:border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-blue-500">
-              <MapPin className="w-4 h-4" />
-            </button>
-            {onToggleFullScreen && (
-              <button onClick={onToggleFullScreen} className="pointer-events-auto w-10 h-10 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md rounded-2xl shadow-lg border border-black/5 dark:border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-slate-600 dark:text-slate-300">
-                <Maximize2 className="w-4 h-4" />
-              </button>
+          <div className="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between gap-3 pointer-events-none">
+            {primaryActionLabel && (
+              <div className="pointer-events-auto flex items-center gap-2">
+                {onQrScan && (
+                  <Button
+                    onClick={onQrScan}
+                    className="rounded-2xl font-bold px-4 py-2.5 shadow-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white border border-blue-400/30"
+                  >
+                    <ScanLine className="w-4 h-4 mr-1.5" />
+                    <span>Scan</span>
+                  </Button>
+                )}
+                <Button
+                  onClick={onPrimaryAction}
+                  className={`rounded-2xl font-bold px-5 py-2.5 shadow-xl border ${
+                    primaryActionColor === "red"
+                      ? "bg-gradient-to-r from-red-600 to-rose-600 text-white border-red-500/30"
+                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                  }`}
+                >
+                  {primaryActionLabel}
+                </Button>
+              </div>
             )}
+
+            <div className="flex items-center gap-2 pointer-events-auto">
+              <button onClick={() => mapRef.current?.recenter()} className="w-10 h-10 bg-[#0c101d]/90 backdrop-blur-md rounded-2xl shadow-lg border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-blue-400">
+                <MapPin className="w-4 h-4" />
+              </button>
+              {onToggleFullScreen && (
+                <button onClick={onToggleFullScreen} className="w-10 h-10 bg-[#0c101d]/90 backdrop-blur-md rounded-2xl shadow-lg border border-white/10 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-slate-200">
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

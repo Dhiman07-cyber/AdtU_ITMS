@@ -38,25 +38,40 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
 
+// In-memory 60s TTL cache to prevent redundant re-fetching and eliminate loading flicker during tab switching
+interface CachedDriverDashboard {
+  data: any;
+  timestamp: number;
+}
+let cachedDriverDashboard: CachedDriverDashboard | null = null;
+const CACHE_TTL_MS = 60_000;
+
 export default function DriverDashboard() {
   const { userData, currentUser } = useAuth();
   const router = useRouter();
-  // Initialize trip state based on local storage or default to false, will sync with DB
-  const [hasActiveTrip, setHasActiveTrip] = useState(false);
 
-  // NOTE: Cache clearing removed for production - caching is now enabled
+  const isCacheFresh = Boolean(
+    cachedDriverDashboard && (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS)
+  );
 
-  // ── QUOTA-SAFE: One-time fetch driver/bus/route data ──────────────────────
-  const [driverDataFirestore, setDriverDataFirestore] = useState<any>(null);
-  const [assignedBusData, setAssignedBusData] = useState<any>(null);
-  const [assignedRouteData, setAssignedRouteData] = useState<any>(null);
-  const [studentCount, setStudentCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [tripData, setTripData] = useState<any>(null);
+  // Initialize trip state based on cache or default to false, will sync with DB
+  const [hasActiveTrip, setHasActiveTrip] = useState<boolean>(() => cachedDriverDashboard?.data?.tripActive ?? false);
+  const [driverDataFirestore, setDriverDataFirestore] = useState<any>(() => cachedDriverDashboard?.data?.driver ?? null);
+  const [assignedBusData, setAssignedBusData] = useState<any>(() => cachedDriverDashboard?.data?.bus ?? null);
+  const [assignedRouteData, setAssignedRouteData] = useState<any>(() => cachedDriverDashboard?.data?.route ?? null);
+  const [studentCount, setStudentCount] = useState<number>(() => cachedDriverDashboard?.data?.studentCount ?? 0);
+  const [loading, setLoading] = useState(!isCacheFresh);
+  const [tripData, setTripData] = useState<any>(() => cachedDriverDashboard?.data?.tripData ?? null);
 
-  // CONSOLIDATED DATA FETCH
+  // CONSOLIDATED DATA FETCH WITH TTL CACHE
   useEffect(() => {
     if (!currentUser?.uid) return;
+
+    const isFresh = cachedDriverDashboard && (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS);
+    if (isFresh) {
+      // Data is already fresh in memory, no need to hit DB or trigger loading skeleton
+      return;
+    }
 
     const fetchDashboardData = async () => {
       try {
@@ -64,6 +79,11 @@ export default function DriverDashboard() {
         
         if (response.ok) {
           const result = await response.json();
+          cachedDriverDashboard = {
+            data: result,
+            timestamp: Date.now()
+          };
+
           startTransition(() => {
             setDriverDataFirestore(result.driver);
             setAssignedBusData(result.bus);
@@ -296,35 +316,20 @@ export default function DriverDashboard() {
         <div className="absolute top-1/2 right-1/3 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '12s', animationDelay: '4s' }} />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-3 sm:space-y-6 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-12 sm:pb-16 lg:pb-24 space-y-3 sm:space-y-6 relative z-10">
 
-        {/* Premium Header with Darker Shade */}
+        {/* Clean Modern Header */}
         <div className="relative overflow-hidden rounded-3xl animate-fade-in">
-          {/* Reduced blur gradient border */}
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 opacity-90 blur-md animate-pulse" style={{ animationDuration: '4s' }} />
-
-          <div className="relative bg-white/90 dark:bg-gray-900/95 backdrop-blur-lg rounded-3xl p-5 md:p-8 border border-white/30 dark:border-gray-700/50 shadow-2xl">
-            {/* Premium shine effect */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/5 to-white/0 pointer-events-none" />
+          <div className="relative bg-[#0c101d]/90 backdrop-blur-xl rounded-3xl p-5 md:p-8 border border-white/10 shadow-2xl">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  {/* Animated icon with glow */}
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl blur-xl opacity-60 animate-pulse" />
-                    <div className="relative p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-blue-500 via-purple-600 to-pink-600 shadow-2xl transform hover:scale-110 transition-all duration-300">
-                      <Bus className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
-                      <div className="absolute -top-1 -right-1">
-                        <div className="relative">
-                          <Star className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-yellow-400 animate-bounce" />
-                          <div className="absolute inset-0 bg-yellow-400 blur-sm opacity-50" />
-                        </div>
-                      </div>
-                    </div>
+                  <div className="p-3 sm:p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 shadow-xl">
+                    <Bus className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
 
                   <div>
-                    <h1 className="text-2xl md:text-3xl lg:text-4xl font-black bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent mb-0.5">
+                    <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-0.5">
                       {(() => {
                         const rawDriverName = driverData?.fullName || driverData?.name || userData?.name || 'Driver';
                         const driverFirstName = rawDriverName.trim().split(/\s+/)[0];
@@ -336,7 +341,7 @@ export default function DriverDashboard() {
                         );
                       })()}
                     </h1>
-                    <p className="text-[11px] sm:text-xs text-gray-600 dark:text-gray-400 mt-0.5 font-bold uppercase tracking-wider">
+                    <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 font-medium">
                       {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>
                   </div>
@@ -599,177 +604,142 @@ export default function DriverDashboard() {
           </Card>
         </div>
 
-        {/* Enhanced Bus & Route Information Section */}
+        {/* Modern Bus & Route Information Section */}
         <div className="animate-slide-in-up">
-          <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-gradient-to-br from-white to-blue-50/30 dark:from-gray-900 dark:to-blue-950/20 border-2 border-blue-100 dark:border-blue-900/30">
-            {/* Top gradient accent */}
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
-
-            {/* Decorative background pattern */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-500/10 to-purple-500/10 rounded-full blur-3xl opacity-50 group-hover:opacity-70 transition-opacity duration-500" />
+          <Card className="group relative overflow-hidden bg-[#0c101d]/90 border border-white/10 rounded-2xl shadow-xl transition-all duration-300">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-500" />
 
             <CardHeader className="pb-3 sm:pb-4 relative">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 sm:gap-4">
-                  {/* Animated icon */}
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl blur-md opacity-50 group-hover:blur-lg transition-all duration-300" />
-                    <div className="relative p-2 sm:p-3 rounded-lg sm:rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 shadow-lg group-hover:scale-110 transition-all duration-300">
-                      <Bus className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
+                    <Bus className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-base sm:text-lg font-bold text-white group-hover:bg-gradient-to-r group-hover:from-blue-600 group-hover:to-purple-600 group-hover:bg-clip-text group-hover:text-transparent transition-all duration-300">Bus & Route Details</h3>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium mt-0.5">Complete information</p>
+                    <h3 className="text-base sm:text-lg font-bold text-white">Bus & Route Details</h3>
+                    <p className="text-[11px] text-slate-400 font-medium">Assigned vehicle & transit route</p>
                   </div>
                 </div>
 
-                {/* View Details Badge */}
-                <Badge className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors text-[10px] sm:text-xs px-2 py-0.5">
-                  <Info className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
-                  Active
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-xs font-semibold text-emerald-400">
+                    {busData?.status
+                      ? busData.status.charAt(0).toUpperCase() + busData.status.slice(1).toLowerCase()
+                      : 'Active'}
+                  </span>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
               {(busData || routeData) ? (
                 <div className="space-y-4">
-                  {/* Enhanced Bus Details Grid */}
-                  <div className="bg-transparent rounded-lg sm:rounded-xl p-3 sm:p-5 border border-gray-200 dark:border-gray-700 group-hover:border-blue-300 dark:group-hover:border-blue-700 transition-all duration-300 shadow-sm hover:shadow-md">
-                    {/* Card Header */}
-                    <div className="flex items-center gap-2 mb-3 sm:mb-4">
-                      <Bus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600" />
-                      <h4 className="text-sm sm:text-base font-medium text-gray-900 dark:text-white">Bus Details</h4>
+                  {/* Clean Details Grid */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-3">
+                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Navigation className="h-3 w-3 text-blue-400" />
+                        Route
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                        {routeData?.routeName || (busData ? `Route-${busData?.id?.replace('bus_', '') || busData?.busId?.replace('bus_', '') || '1'}` : 'N/A')}
+                      </p>
                     </div>
 
-                    {/* Enhanced Details Grid - 2 columns on mobile */}
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6 mb-3 sm:mb-5">
-                      <div className="group/item space-y-1 sm:space-y-1.5">
-                        <p className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1">
-                          <Navigation className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-blue-500" />
-                          Route
-                        </p>
-                        <p className="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400 group-hover/item:text-blue-700 dark:group-hover/item:text-blue-300 transition-colors truncate">
-                          {busData ? `Route-${busData?.id?.replace('bus_', '') || busData?.busId?.replace('bus_', '') || 'N/A'}` : 'N/A'}
-                        </p>
-                      </div>
-                      <div className="group/item space-y-1 sm:space-y-1.5">
-                        <p className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1">
-                          <Bus className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-purple-500" />
-                          Bus Number
-                        </p>
-                        <p className="text-xs sm:text-sm font-bold text-purple-600 dark:text-purple-400 group-hover/item:text-purple-700 dark:group-hover/item:text-purple-300 transition-colors truncate">
-                          {busData?.busNumber || busData?.id || 'N/A'}
-                        </p>
-                      </div>
-                      <div className="group/item space-y-1 sm:space-y-1.5">
-                        <div className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1">
-                          <div className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-gradient-to-br from-red-500 to-yellow-500" />
-                          Color
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white group-hover/item:text-gray-700 dark:group-hover/item:text-gray-300 transition-colors truncate">
-                            {busData?.color || busData?.busColor || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="group/item space-y-1 sm:space-y-1.5">
-                        <p className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1">
-                          <Users className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-green-500" />
-                          Capacity
-                        </p>
-                        <p className="text-xs sm:text-sm font-bold text-green-600 dark:text-white group-hover/item:text-green-700 dark:group-hover/item:text-green-300 transition-colors truncate">
-                          {busData?.totalCapacity ? `${busData.currentMembers || 0}/${busData.totalCapacity}` : busData?.capacity || 'N/A'}
-                        </p>
-                      </div>
-                      <div className="group/item space-y-1 sm:space-y-1.5">
-                        <p className="text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1">
-                          <Activity className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-500" />
-                          Bus
-                        </p>
-                        <span className={`text-xs sm:text-sm font-bold ${busData?.status === 'active' ? 'text-green-500' :
-                          busData?.status === 'inactive' ? 'text-red-500' :
-                            busData?.status === 'maintenance' ? 'text-yellow-500' :
-                              'text-gray-500'
-                          }`}>
-                          {busData?.status || 'N/A'}
-                        </span>
-                      </div>
+                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Bus className="h-3 w-3 text-cyan-400" />
+                        Bus Vehicle
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                        {busData?.busNumber || (busData ? `Bus-${busData?.busId?.replace('bus_', '') || '1'}` : 'Assigned')}
+                      </p>
                     </div>
 
+                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Users className="h-3 w-3 text-teal-400" />
+                        Capacity
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                        {busData?.totalCapacity ? `${busData.currentMembers || 0}/${busData.totalCapacity} Seats` : `${busData?.capacity || 50} Seats`}
+                      </p>
+                    </div>
 
-
-                    {/* All Stops */}
-                    {routeData?.stops && routeData.stops.length > 0 ? (
-                      <div>
-                        <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 pt-2">
-                          <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400" />
-                          <p className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">All Stops</p>
-                          <Badge variant="secondary" className="text-[10px] sm:text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1.5 py-0.5">
-                            {routeData.stops.length} stops
-                          </Badge>
-                        </div>
-
-                        {/* Horizontal scrollable stops container */}
-                        <div className="relative">
-                          <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent">
-                            {(typeof routeData.stops[0] === 'object' ?
-                              routeData.stops.map((stop: any, idx: number) => (
-                                <div key={idx} className="flex-shrink-0">
-                                  <div className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-700 rounded-lg px-2 sm:px-3 py-1.5 sm:py-2 min-w-fit group-hover:from-blue-100 dark:group-hover:from-blue-900/30 group-hover:to-indigo-100 dark:group-hover:to-indigo-900/30 transition-all duration-300">
-                                    <div className="flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 bg-blue-500 text-white text-[10px] sm:text-xs font-bold rounded-full">
-                                      {idx + 1}
-                                    </div>
-                                    <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                                      {stop.name || stop}
-                                    </span>
-                                  </div>
-                                </div>
-                              )) :
-                              routeData.stops.map((stop: any, idx: number) => (
-                                <div key={idx} className="flex-shrink-0">
-                                  <div className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-700 rounded-lg px-2 sm:px-3 py-1.5 sm:py-2 min-w-fit group-hover:from-blue-100 dark:group-hover:from-blue-900/30 group-hover:to-indigo-100 dark:group-hover:to-indigo-900/30 transition-all duration-300">
-                                    <div className="flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 bg-blue-500 text-white text-[10px] sm:text-xs font-bold rounded-full">
-                                      {idx + 1}
-                                    </div>
-                                    <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                                      {typeof stop === 'string' ? stop : stop.name || stop.stop_name || `Stop ${idx + 1}`}
-                                    </span>
-                                  </div>
-                                </div>
-                              ))
-                            )}
-                          </div>
-
-                          {/* Gradient fade indicators */}
-                          <div className="absolute top-0 right-0 w-8 h-full bg-gradient-to-l from-white dark:from-gray-900 to-transparent pointer-events-none"></div>
-                          <div className="absolute top-0 left-0 w-8 h-full bg-gradient-to-r from-white dark:from-gray-900 to-transparent pointer-events-none"></div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-center py-4">
-                        <Bus className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                        <p className="text-gray-500 dark:text-gray-400">No bus or route assigned</p>
-                        <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Contact admin for assignment</p>
-                      </div>
-                    )}
+                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Clock className="h-3 w-3 text-indigo-400" />
+                        Shift
+                      </p>
+                      <p className="text-xs sm:text-sm font-semibold text-white truncate capitalize">
+                        {driverShift}
+                      </p>
+                    </div>
                   </div>
 
+                  {/* All Stops */}
+                  {routeData?.stops && routeData.stops.length > 0 ? (
+                    <div>
+                      <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 pt-2">
+                        <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-400" />
+                        <p className="text-xs sm:text-sm font-medium text-slate-300">Route Waypoints</p>
+                        <Badge variant="secondary" className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5">
+                          {routeData.stops.length} stops
+                        </Badge>
+                      </div>
+
+                      <div className="relative">
+                        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent">
+                          {(typeof routeData.stops[0] === 'object' ?
+                            routeData.stops.map((stop: any, idx: number) => (
+                              <div key={idx} className="flex-shrink-0">
+                                <div className="flex items-center gap-2 bg-white/[0.03] border border-white/5 rounded-lg px-3 py-1.5 min-w-fit">
+                                  <div className="flex items-center justify-center w-5 h-5 bg-blue-500 text-white text-[10px] font-bold rounded-full">
+                                    {idx + 1}
+                                  </div>
+                                  <span className="text-xs font-medium text-slate-200 whitespace-nowrap">
+                                    {stop.name || stop}
+                                  </span>
+                                </div>
+                              </div>
+                            )) :
+                            routeData.stops.map((stop: any, idx: number) => (
+                              <div key={idx} className="flex-shrink-0">
+                                <div className="flex items-center gap-2 bg-white/[0.03] border border-white/5 rounded-lg px-3 py-1.5 min-w-fit">
+                                  <div className="flex items-center justify-center w-5 h-5 bg-blue-500 text-white text-[10px] font-bold rounded-full">
+                                    {idx + 1}
+                                  </div>
+                                  <span className="text-xs font-medium text-slate-200 whitespace-nowrap">
+                                    {typeof stop === 'string' ? stop : stop.name || stop.stop_name || `Stop ${idx + 1}`}
+                                  </span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <Bus className="h-8 w-8 text-slate-600 mx-auto mb-2" />
+                      <p className="text-sm text-slate-400">No stop sequence assigned yet</p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="text-center py-8 space-y-3">
-                  <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
-                    <Bus className="h-7 w-7 text-white" />
+                  <div className="mx-auto w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                    <Bus className="h-6 w-6" />
                   </div>
                   <div>
-                    <h4 className="text-base font-bold text-gray-900 dark:text-white">Ready for Departure</h4>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">
-                      Any driver can start any bus. Select an available bus to begin your route.
+                    <h4 className="text-base font-bold text-white">Ready for Departure</h4>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                      Select an available bus and start your authorized transit route.
                     </p>
                   </div>
                   <Button
                     onClick={() => router.push('/driver/live-tracking?initiate=true')}
-                    className="mt-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold rounded-xl px-6 py-2.5 shadow-lg"
+                    className="mt-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl px-5 py-2 shadow-lg"
                   >
                     <PlayCircle className="h-4 w-4 mr-2" />
                     Select Bus & Start Trip
@@ -780,176 +750,13 @@ export default function DriverDashboard() {
           </Card>
         </div>
 
-        {/* Premium Quick Actions - 2x3 Grid Layout */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          <Link href="/driver/live-tracking" className="group relative block">
-            {/* Glow effect */}
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500 to-purple-600 opacity-0 group-hover:opacity-10 blur-xl transition-all duration-300 rounded-3xl" />
-
-            <Card className="relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-gray-700/30">
-              {/* Gradient overlay */}
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 via-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-              {/* Decorative corner accent */}
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-purple-400 to-purple-600 opacity-5 rounded-bl-full" />
-
-              <CardContent className="relative p-3 sm:p-6">
-                <div className="flex items-start gap-2 sm:gap-4">
-                  {/* Icon with glow */}
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl blur-lg opacity-0 group-hover:opacity-30 transition-all duration-300" />
-                    <div className="relative p-2 sm:p-4 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 shadow-2xl group-hover:scale-105 transition-all duration-300">
-                      <Navigation className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">Live Location</h4>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium">Start/end trips</p>
-
-                    {/* Arrow indicator */}
-                    <div className="mt-1 sm:mt-3 flex items-center gap-1 text-purple-600 dark:text-purple-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-[10px] sm:text-xs font-bold">Open</span>
-                      <ArrowRight className="h-2 w-2 sm:h-3 sm:w-3 group-hover:translate-x-1 transition-transform duration-300" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/driver/scan-pass" className="group relative block">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-cyan-600 opacity-0 group-hover:opacity-10 blur-xl transition-all duration-300 rounded-3xl" />
-
-            <Card className="relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-gray-700/30">
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 via-cyan-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-blue-400 to-cyan-600 opacity-5 rounded-bl-full" />
-
-              <CardContent className="relative p-3 sm:p-6">
-                <div className="flex items-start gap-2 sm:gap-4">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl blur-lg opacity-0 group-hover:opacity-30 transition-all duration-300" />
-                    <div className="relative p-2 sm:p-4 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 shadow-2xl group-hover:scale-105 transition-all duration-300">
-                      <QrCode className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">Scan Pass</h4>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium">Verify students</p>
-
-                    <div className="mt-1 sm:mt-3 flex items-center gap-1 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-[10px] sm:text-xs font-bold">Open</span>
-                      <ArrowRight className="h-2 w-2 sm:h-3 sm:w-3 group-hover:translate-x-1 transition-transform duration-300" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/driver/students" className="group relative block">
-            <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-600 opacity-0 group-hover:opacity-10 blur-xl transition-all duration-300 rounded-3xl" />
-
-            <Card className="relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-gray-700/30">
-              <div className="absolute inset-0 bg-gradient-to-br from-green-500/10 via-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-green-400 to-emerald-600 opacity-5 rounded-bl-full" />
-
-              <CardContent className="relative p-3 sm:p-6">
-                <div className="flex items-start gap-2 sm:gap-4">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl blur-lg opacity-0 group-hover:opacity-30 transition-all duration-300" />
-                    <div className="relative p-2 sm:p-4 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 shadow-2xl group-hover:scale-105 transition-all duration-300">
-                      <Users className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors">Students</h4>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium">View assigned</p>
-
-                    <div className="mt-1 sm:mt-3 flex items-center gap-1 text-green-600 dark:text-green-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-[10px] sm:text-xs font-bold">Open</span>
-                      <ArrowRight className="h-2 w-2 sm:h-3 sm:w-3 group-hover:translate-x-1 transition-transform duration-300" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/driver/notifications" className="group relative block">
-            <div className="absolute inset-0 bg-gradient-to-br from-rose-500 to-pink-600 opacity-0 group-hover:opacity-10 blur-xl transition-all duration-300 rounded-3xl" />
-
-            <Card className="relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-gray-700/30">
-              <div className="absolute inset-0 bg-gradient-to-br from-rose-500/10 via-pink-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-rose-400 to-pink-600 opacity-5 rounded-bl-full" />
-
-              <CardContent className="relative p-3 sm:p-6">
-                <div className="flex items-start gap-2 sm:gap-4">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-rose-500 to-pink-600 rounded-xl blur-lg opacity-0 group-hover:opacity-30 transition-all duration-300" />
-                    <div className="relative p-2 sm:p-4 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 shadow-2xl group-hover:scale-105 transition-all duration-300">
-                      <Bell className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">Notifications</h4>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium">View updates</p>
-
-                    <div className="mt-1 sm:mt-3 flex items-center gap-1 text-rose-600 dark:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-[10px] sm:text-xs font-bold">Open</span>
-                      <ArrowRight className="h-2 w-2 sm:h-3 sm:w-3 group-hover:translate-x-1 transition-transform duration-300" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/driver/profile" className="group relative block">
-            <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-rose-600 opacity-0 group-hover:opacity-10 blur-xl transition-all duration-300 rounded-3xl" />
-
-            <Card className="relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-gray-700/30">
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/10 via-rose-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-red-400 to-rose-600 opacity-5 rounded-bl-full" />
-
-              <CardContent className="relative p-3 sm:p-6">
-                <div className="flex items-start gap-2 sm:gap-4">
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-rose-600 rounded-xl blur-lg opacity-0 group-hover:opacity-30 transition-all duration-300" />
-                    <div className="relative p-2 sm:p-4 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 shadow-2xl group-hover:scale-105 transition-all duration-300">
-                      <User className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">Profile</h4>
-                    <p className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 font-medium">View profile</p>
-
-                    <div className="mt-1 sm:mt-3 flex items-center gap-1 text-red-600 dark:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-[10px] sm:text-xs font-bold">Open</span>
-                      <ArrowRight className="h-2 w-2 sm:h-3 sm:w-3 group-hover:translate-x-1 transition-transform duration-300" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
-
-        {/* Additional Quick Cards - Performance and Tips */}
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* Driver Performance Card */}
-          <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-gradient-to-br from-white to-green-50/30 dark:from-gray-800 dark:to-green-950/30 border-2 border-green-100 dark:border-green-800/50">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-500 to-emerald-500" />
-            <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-full blur-3xl opacity-50 group-hover:opacity-70 transition-opacity duration-500" />
-
+        {/* Driver Performance Metrics */}
+        <div className="w-full">
+          <Card className="rounded-2xl border border-gray-200/60 dark:border-white/10 bg-white/70 dark:bg-[#12141c]/80 backdrop-blur-md shadow-sm overflow-hidden">
             <CardHeader className="relative pb-2 sm:pb-3 pt-3 sm:pt-6 px-3 sm:px-6">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                  <Award className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
+                <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                  <Award className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">Performance Metrics</h3>
@@ -958,40 +765,38 @@ export default function DriverDashboard() {
               </div>
             </CardHeader>
 
-            <CardContent className="relative pt-0">
-              <div className="grid grid-cols-2 gap-2 sm:gap-4">
+            <CardContent className="relative pt-0 px-3 sm:px-6 pb-4 sm:pb-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
 
                 {/* Employee ID Card */}
-                <div className="p-3 sm:p-4 bg-gradient-to-br from-emerald-50/80 to-teal-50/80 dark:from-emerald-950/40 dark:to-teal-950/40 rounded-xl border border-gray-100 dark:border-white/10 flex flex-col justify-between h-32 sm:h-40 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="p-3 sm:p-4 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl border border-emerald-100/80 dark:border-emerald-900/30 flex flex-col justify-between h-32 sm:h-36">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="p-1.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20">
+                      <div className="p-1 rounded-md bg-emerald-100 dark:bg-emerald-500/20">
                         <Hash className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-emerald-900 dark:text-emerald-100 uppercase tracking-wider">Employee ID</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">Employee ID</p>
                     </div>
-                    <p className="text-lg sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 break-all mt-2 tracking-tight">
+                    <p className="text-base sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 break-all mt-1">
                       {driverData?.driverId || driverData?.employeeId || 'N/A'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-1 h-1 rounded-full bg-emerald-400"></div>
-                    <p className="text-[10px] sm:text-xs font-medium text-emerald-600 dark:text-emerald-300 opacity-80">Official ID</p>
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
+                    <p className="text-[10px] sm:text-xs font-medium text-emerald-700 dark:text-emerald-300/80">Official ID</p>
                   </div>
                 </div>
 
                 {/* Experience Card */}
-                <div className="p-3 sm:p-4 bg-gradient-to-br from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 rounded-xl border border-gray-100 dark:border-white/10 flex flex-col justify-between h-32 sm:h-40 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="p-3 sm:p-4 bg-blue-50/60 dark:bg-blue-950/20 rounded-xl border border-blue-100/80 dark:border-blue-900/30 flex flex-col justify-between h-32 sm:h-36">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="p-1.5 rounded-full bg-blue-100 dark:bg-blue-500/20">
+                      <div className="p-1 rounded-md bg-blue-100 dark:bg-blue-500/20">
                         <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                       </div>
-                      <span className="bg-transparent pr-3 text-[10px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Route Details
-                      </span>
+                      <p className="text-[10px] sm:text-xs font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider">Experience</p>
                     </div>
-                    <p className="text-base sm:text-xl font-black text-blue-700 dark:text-blue-400 leading-tight mt-2 tracking-tight">
+                    <p className="text-base sm:text-xl font-bold text-blue-700 dark:text-blue-400 leading-tight mt-1">
                       {(() => {
                         if (!driverData?.joiningDate) return 'N/A';
                         const now = new Date();
@@ -1009,71 +814,69 @@ export default function DriverDashboard() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-1 h-1 rounded-full bg-blue-400"></div>
-                    <p className="text-[10px] sm:text-xs font-medium text-blue-600 dark:text-blue-300 opacity-80">Total service</p>
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                    <p className="text-[10px] sm:text-xs font-medium text-blue-700 dark:text-blue-300/80">Total service</p>
                   </div>
                 </div>
 
                 {/* License Number Card */}
-                <div className="p-3 sm:p-4 bg-gradient-to-br from-purple-50/80 to-pink-50/80 dark:from-purple-950/40 dark:to-pink-950/40 rounded-xl border border-gray-100 dark:border-white/10 flex flex-col justify-between h-32 sm:h-40 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="p-3 sm:p-4 bg-slate-50/80 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-700/50 flex flex-col justify-between h-32 sm:h-36">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="p-1.5 rounded-full bg-purple-100 dark:bg-purple-500/20">
-                        <CreditCard className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                      <div className="p-1 rounded-md bg-slate-200 dark:bg-slate-700">
+                        <CreditCard className="h-3.5 w-3.5 text-slate-700 dark:text-slate-300" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-purple-900 dark:text-purple-100 uppercase tracking-wider">License ID</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">License ID</p>
                     </div>
-                    <p className="text-sm sm:text-xl font-black text-purple-700 dark:text-purple-400 mt-2 tracking-tight break-all" title={licenseNumber}>
+                    <p className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 mt-1 break-all" title={licenseNumber}>
                       {licenseNumber}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-1 h-1 rounded-full bg-purple-400"></div>
-                    <p className="text-[10px] sm:text-xs font-medium text-purple-600 dark:text-purple-300 opacity-80">Official Document</p>
+                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
+                    <p className="text-[10px] sm:text-xs font-medium text-slate-600 dark:text-slate-400">Official Document</p>
                   </div>
                 </div>
 
                 {/* Seats Left Card */}
-                <div className="p-3 sm:p-4 bg-gradient-to-br from-amber-50/80 to-orange-50/80 dark:from-amber-950/40 dark:to-orange-950/40 rounded-xl border border-gray-100 dark:border-white/10 flex flex-col justify-between h-32 sm:h-40 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="p-3 sm:p-4 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-100/80 dark:border-amber-900/30 flex flex-col justify-between h-32 sm:h-36">
                   <div>
-                    <div className="flex items-center gap-2 mb-1.5 sm:mb-3">
-                      <div className="p-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <div className="p-1 rounded-md bg-amber-100 dark:bg-amber-500/20">
                         <Users className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-amber-900 dark:text-amber-100 uppercase tracking-wider">Seats Left</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">Seats Left</p>
                     </div>
 
-                    <div className="space-y-1 sm:space-y-2.5">
+                    <div className="space-y-1">
                       {!busData ? (
-                        <div className="flex justify-between items-center text-xs sm:text-sm">
-                          <span className="text-amber-700 dark:text-amber-300/80 font-medium italic opacity-60">Status</span>
-                          <span className="font-black text-amber-700 dark:text-amber-400 text-sm sm:text-base uppercase tracking-tighter">Reserved</span>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-amber-700 dark:text-amber-300/80 font-medium">Status</span>
+                          <span className="font-bold text-amber-700 dark:text-amber-400 text-xs uppercase">Reserved</span>
                         </div>
                       ) : (
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full pt-1">
+                        <div className="flex flex-col gap-1 w-full pt-0.5">
                           {(busData?.shift === 'Morning' || busData?.shift === 'Both' || !busData?.shift) && (
-                            <div className="flex items-center justify-between sm:justify-start gap-1.5 text-xs sm:text-[11px] lg:text-xs">
+                            <div className="flex items-center justify-between text-xs">
                               <span className="text-amber-700 dark:text-amber-300/80 font-medium">Morning:</span>
-                              <span className="font-black text-amber-700 dark:text-amber-400 text-sm">
+                              <span className="font-bold text-amber-800 dark:text-amber-300">
                                 {Math.max(0, (busData?.capacity || 50) - (busData?.load?.morningCount || 0))}
                               </span>
                             </div>
                           )}
 
-                          {busData?.shift && busData.shift !== 'Morning' && <div className="hidden sm:block w-px h-3 bg-amber-300 dark:bg-amber-600 opacity-30"></div>}
-
                           {(busData?.shift === 'Evening' || busData?.shift === 'Both') ? (
-                            <div className="flex items-center justify-between sm:justify-start gap-1.5 text-xs sm:text-[11px] lg:text-xs">
+                            <div className="flex items-center justify-between text-xs">
                               <span className="text-amber-700 dark:text-amber-300/80 font-medium">Evening:</span>
-                              <span className="font-black text-amber-700 dark:text-amber-400 text-sm">
+                              <span className="font-bold text-amber-800 dark:text-amber-300">
                                 {Math.max(0, (busData?.capacity || 50) - (busData?.load?.eveningCount || 0))}
                               </span>
                             </div>
                           ) : (
                             (busData?.shift === 'Morning') && (
-                              <div className="flex items-center justify-between sm:justify-start gap-1.5 text-xs sm:text-[11px] lg:text-xs">
-                                <span className="text-amber-700 dark:text-amber-300/80 font-medium">Eve:</span>
-                                <span className="font-bold text-amber-600/50 dark:text-amber-400/50 text-[10px] uppercase">None</span>
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-amber-700 dark:text-amber-300/80 font-medium">Evening:</span>
+                                <span className="font-medium text-amber-600/50 dark:text-amber-400/50 text-[10px] uppercase">None</span>
                               </div>
                             )
                           )}
@@ -1081,71 +884,11 @@ export default function DriverDashboard() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 pt-1.5 sm:pt-2 border-t border-amber-200/50 dark:border-amber-500/10">
+                  <div className="flex items-center gap-1.5 pt-1.5 border-t border-amber-200/50 dark:border-amber-500/10">
                     <span className="text-[10px] sm:text-xs font-medium text-amber-600 dark:text-amber-300 opacity-80">
                       Capacity: <span className="font-bold">{busData?.capacity || 50}</span>
                     </span>
                   </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Quick Tips Card */}
-          <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-gradient-to-br from-white to-indigo-50/30 dark:from-gray-800 dark:to-indigo-950/30 border-2 border-indigo-100 dark:border-indigo-800/50">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-purple-500" />
-            <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-indigo-500/10 to-purple-500/10 rounded-full blur-3xl opacity-50 group-hover:opacity-70 transition-opacity duration-500" />
-
-            <CardHeader className="relative pb-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg group-hover:scale-110 transition-transform duration-300">
-                  <Sparkles className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white">Quick Tips</h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Best practices for drivers</p>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="relative space-y-3">
-              <div className="flex items-start gap-3 p-3 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-lg border border-indigo-200 dark:border-indigo-700/50">
-                <div className="p-1.5 rounded-full bg-indigo-500 mt-0.5">
-                  <CheckCircle className="h-3 w-3 text-white" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-indigo-900 dark:text-indigo-100">Always verify student IDs</p>
-                  <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">Scan QR codes before boarding</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/30 dark:to-cyan-900/30 rounded-lg border border-blue-200 dark:border-blue-700/50">
-                <div className="p-1.5 rounded-full bg-blue-500 mt-0.5">
-                  <Shield className="h-3 w-3 text-white" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-blue-900 dark:text-blue-100">Follow route schedule</p>
-                  <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">Stick to assigned stops and timings</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/30 dark:to-emerald-900/30 rounded-lg border border-green-200 dark:border-green-700/50">
-                <div className="p-1.5 rounded-full bg-green-500 mt-0.5">
-                  <Bell className="h-3 w-3 text-white" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-green-900 dark:text-green-100">Check notifications regularly</p>
-                  <p className="text-xs text-green-700 dark:text-green-300 mt-0.5">Stay updated with important alerts</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gradient-to-br from-orange-50 to-red-50 dark:from-orange-900/30 dark:to-red-900/30 rounded-lg border border-orange-200 dark:border-orange-700/50">
-                <div className="p-1.5 rounded-full bg-orange-500 mt-0.5">
-                  <Monitor className="h-3 w-3 text-white" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-orange-900 dark:text-orange-100">Use Chrome Browser</p>
-                  <p className="text-xs text-orange-700 dark:text-orange-300 mt-0.5">For smooth experience and best performance</p>
                 </div>
               </div>
             </CardContent>

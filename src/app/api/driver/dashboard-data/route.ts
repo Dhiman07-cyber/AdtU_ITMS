@@ -103,7 +103,7 @@ export const GET = withSecurity(
         // 3. Fetch Bus details, Route details, Student counts, Active Waiting Flags, and Fleet Summary
         const now = new Date().toISOString();
         const busVariations = busId ? getBusIdVariations(busId) : [];
-        const [busResult, routeResult, totalStudentsRes, morningStudentsRes, eveningStudentsRes, waitingFlagsRes, allBusesRes, allActiveTripsRes] = await Promise.all([
+        const [busResult, routeResult, totalStudentsRes, morningStudentsRes, eveningStudentsRes, waitingFlagsRes, allBusesRes, allActiveTripsRes, activeRosterRes] = await Promise.all([
             busId
                 ? supabase.from('buses').select('id, bus_number, status, current_members, capacity, route_id, morning_load, evening_load').in('id', busVariations).maybeSingle()
                 : Promise.resolve({ data: null, error: null }),
@@ -125,6 +125,10 @@ export const GET = withSecurity(
             // Fleet overview for available buses
             supabase.from('buses').select('id, bus_number, status').neq('status', 'inactive'),
             supabase.from('active_trips').select('bus_id').eq('status', 'active').gt('expires_at', now),
+            // Offline roster fallback cache for dead-zone boarding (Fix Blind Spot 3)
+            busVariations.length > 0
+                ? supabase.from('student_profiles').select('uid, full_name, enrollment_id, stop_name, shift, status, valid_until, profile_photo_url').in('bus_id', busVariations).eq('status', 'active')
+                : Promise.resolve({ data: [] }),
         ]);
 
         const bus = busResult.data || null;
@@ -180,6 +184,17 @@ export const GET = withSecurity(
             totalStops: Array.isArray(route.stops) ? route.stops.length : (route?.total_stops || 0)
         } : null;
 
+        const activeRoster = ((activeRosterRes as any)?.data || []).map((s: any) => ({
+            uid: s.uid,
+            fullName: s.full_name || 'Student',
+            enrollmentId: s.enrollment_id || '',
+            stopName: s.stop_name || '',
+            shift: s.shift || 'Morning',
+            status: s.status || 'active',
+            validUntil: s.valid_until || null,
+            profilePhotoUrl: s.profile_photo_url || null,
+        }));
+
         return NextResponse.json({
             driver: {
                 ...driverProfile,
@@ -200,6 +215,7 @@ export const GET = withSecurity(
                 totalBusesCount,
             },
             waitingFlags,
+            activeRoster,
             tripData: activeTrip ? {
                 tripId: activeTrip.trip_id,
                 busId: activeTrip.bus_id,

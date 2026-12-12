@@ -57,6 +57,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       }
     }
 
+    const supabase = getSupabaseServer();
+
+    // Query latest payment record for this student from authoritative payments table
+    let latestPayment: any = null;
+    try {
+      const studentUid = student.uid || student.id || cleanId;
+      const { data: paymentRecord } = await supabase
+        .from('payments')
+        .select('amount, status, created_at, transaction_date')
+        .eq('student_uid', studentUid)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      latestPayment = paymentRecord;
+    } catch (payErr) {
+      console.warn('Failed to query payment for student profile:', payErr);
+    }
+
     // Mapped response matching the expected interface exactly
     const responseData = {
       id: student.id || student.uid,
@@ -94,6 +112,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       approvedAt: student.approvedAt || (student as any).approved_at || null,
       profilePhotoUrl: student.profilePhotoUrl || '',
       createdAt: student.createdAt || (student as any).created_at || '',
+      paymentAmount: latestPayment?.amount ? Number(latestPayment.amount) : 0,
+      paid_on: latestPayment?.transaction_date || latestPayment?.created_at || null,
+      paymentStatus: latestPayment?.status || 'Approved',
     };
 
     return NextResponse.json(responseData);

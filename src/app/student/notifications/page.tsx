@@ -95,150 +95,136 @@ export default function StudentNotificationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/20 to-purple-50/20 dark:from-gray-950 dark:via-gray-950 dark:to-gray-950 h-screen">
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 lg:px-6 pt-20 pb-4 md:pt-24 md:pb-6 min-h-screen">
-        {/* Compact Header with Gradient */}
-        <div className="relative overflow-hidden rounded-xl md:rounded-2xl mb-4 md:mb-6 shadow-lg">
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 opacity-90"></div>
-            <div className="itms-page-header-container">
-              <div className="itms-page-header">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2 md:p-2.5 rounded-xl bg-white/20 backdrop-blur-sm flex-shrink-0">
-                    <Bell className="h-5 w-5 md:h-6 md:w-6 text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="text-xl md:text-2xl font-bold text-white truncate">
-                      Notifications
-                    </h1>
-                    <p className="text-[11px] md:text-sm text-blue-100 mt-0.5 font-medium truncate">
-                      Stay updated with announcements and alerts
-                    </p>
-                  </div>
-                </div>
-                <div className="itms-page-header-actions">
-                  <Button
-                    size="sm"
-                    onClick={handleRefresh}
-                    disabled={isRefreshing}
-                    className="group h-8 px-3 md:px-4 bg-zinc-100 hover:bg-zinc-200/80 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-300/80 dark:border-zinc-700 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-500/50 font-bold text-[9px] md:text-[10px] uppercase tracking-wider md:tracking-widest rounded-lg transition-all duration-300 active:scale-95 whitespace-nowrap cursor-pointer"
-                  >
-                    <RefreshCw className={`mr-1.5 md:mr-2 h-3 w-3 md:h-3.5 md:w-3.5 transition-transform duration-500 ${isRefreshing ? 'animate-spin' : 'group-hover:rotate-180'}`} />
-                    Refresh
-                  </Button>
-                </div>
+    <div className="flex-1 w-full max-w-full min-w-0 min-h-screen flex flex-col bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white transition-colors duration-200">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-16 sm:pt-20 pb-16 sm:pb-24 space-y-4 sm:space-y-6 w-full min-w-0">
+        {/* Enhanced Header with Responsive Spacing & WCAG Contrast */}
+        <div className="relative overflow-hidden rounded-2xl md:rounded-3xl p-4 sm:p-6 shadow-xl border border-rose-200/80 dark:border-white/10 bg-gradient-to-r from-rose-500 via-purple-600 to-indigo-600 dark:from-blue-600 dark:via-indigo-600 dark:to-purple-700 text-white">
+          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 backdrop-blur-md flex-shrink-0 shadow-inner">
+                <Bell className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
+                  Notifications
+                </h1>
+                <p className="text-xs sm:text-sm text-white/90 mt-0.5 font-medium">
+                  Stay updated with announcements, schedule changes and transit alerts
+                </p>
               </div>
             </div>
+            <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <Button
+                size="sm"
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="h-9 px-3.5 bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-md font-bold text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 whitespace-nowrap cursor-pointer shadow-sm"
+              >
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
+          </div>
         </div>
 
-        <Tabs defaultValue="all" value={activeTab} onValueChange={(value) => setActiveTab(value as TabType)} className="space-y-3 md:space-y-4">
-          {/* Compact Tab List */}
-          <TabsList className="grid w-full grid-cols-5 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border border-gray-200/50 dark:border-gray-800/50 rounded-xl p-2 sm:p-1 shadow-md min-h-[4rem] sm:min-h-[2.5rem]">
+        <Tabs defaultValue="all" value={activeTab} onValueChange={(value) => setActiveTab(value as TabType)} className="space-y-4">
+          {/* Responsive High-Contrast Tab List */}
+          <TabsList className="grid w-full grid-cols-5 gap-1 bg-white/95 dark:bg-gray-900/90 backdrop-blur-xl border border-rose-200/70 dark:border-white/10 rounded-2xl p-1.5 shadow-md h-auto">
             <TabsTrigger
               value="all"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-2 sm:px-1 rounded-lg transition-all"
-              style={activeTab === 'all' ? {
-                background: 'linear-gradient(to bottom right, #2563eb, #9333ea)',
-                color: 'white',
-                boxShadow: 'none'
-              } : {}}
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <Bell className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="text-[9px] sm:text-xs font-medium">All</span>
+              <Bell className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px] sm:text-xs">All</span>
               {getCountByType('all') > 0 && (
-                <span className="hidden sm:inline text-[10px]">({getCountByType('all')})</span>
+                <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 font-bold">
+                  {getCountByType('all')}
+                </span>
               )}
             </TabsTrigger>
             <TabsTrigger
               value="trip"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-2 sm:px-1 rounded-lg transition-all"
-              style={activeTab === 'trip' ? {
-                background: 'linear-gradient(to bottom right, #2563eb, #9333ea)',
-                color: 'white',
-                boxShadow: 'none'
-              } : {}}
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <Bus className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="text-[9px] sm:text-xs font-medium">Trip</span>
+              <Bus className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px] sm:text-xs">Trip</span>
               {getCountByType('trip') > 0 && (
-                <span className="hidden sm:inline text-[10px]">({getCountByType('trip')})</span>
+                <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 font-bold">
+                  {getCountByType('trip')}
+                </span>
               )}
             </TabsTrigger>
             <TabsTrigger
               value="notice"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-2 sm:px-1 rounded-lg transition-all"
-              style={activeTab === 'notice' ? {
-                background: 'linear-gradient(to bottom right, #2563eb, #9333ea)',
-                color: 'white',
-                boxShadow: 'none'
-              } : {}}
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <Info className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="text-[9px] sm:text-xs font-medium">Notice</span>
+              <Info className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px] sm:text-xs">Notice</span>
               {getCountByType('notice') > 0 && (
-                <span className="hidden sm:inline text-[10px]">({getCountByType('notice')})</span>
+                <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 font-bold">
+                  {getCountByType('notice')}
+                </span>
               )}
             </TabsTrigger>
             <TabsTrigger
               value="pickup"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-2 sm:px-1 rounded-lg transition-all"
-              style={activeTab === 'pickup' ? {
-                background: 'linear-gradient(to bottom right, #2563eb, #9333ea)',
-                color: 'white',
-                boxShadow: 'none'
-              } : {}}
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <MapPin className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="text-[9px] sm:text-xs font-medium">Pickup</span>
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px] sm:text-xs">Pickup</span>
               {getCountByType('pickup') > 0 && (
-                <span className="hidden sm:inline text-[10px]">({getCountByType('pickup')})</span>
+                <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 font-bold">
+                  {getCountByType('pickup')}
+                </span>
               )}
             </TabsTrigger>
             <TabsTrigger
               value="dropoff"
-              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-2 sm:px-1 rounded-lg transition-all"
-              style={activeTab === 'dropoff' ? {
-                background: 'linear-gradient(to bottom right, #2563eb, #9333ea)',
-                color: 'white',
-                boxShadow: 'none'
-              } : {}}
+              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             >
-              <Clock className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="text-[10px] sm:text-xs font-bold sm:font-medium">Drop</span>
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px] sm:text-xs">Drop</span>
               {getCountByType('dropoff') > 0 && (
-                <span className="hidden sm:inline text-[10px]">({getCountByType('dropoff')})</span>
+                <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 font-bold">
+                  {getCountByType('dropoff')}
+                </span>
               )}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="space-y-2 md:space-y-3">
+          <TabsContent value={activeTab} className="space-y-3">
             {loading ? (
               <div className="space-y-3 md:space-y-4">
                 {[1, 2, 3].map((i) => (
-                  <Card key={i} className="animate-pulse border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 p-4">
+                  <Card key={i} className="animate-pulse border-rose-100 dark:border-white/10 bg-white/80 dark:bg-gray-900/80 p-4 rounded-2xl">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 shrink-0" />
+                      <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-gray-800 shrink-0" />
                       <div className="space-y-2 flex-1">
-                        <div className="h-4 w-48 bg-gray-200 dark:bg-gray-800 rounded" />
-                        <div className="h-3 w-full bg-gray-100 dark:bg-gray-900 rounded" />
+                        <div className="h-4 w-48 bg-rose-100 dark:bg-gray-800 rounded" />
+                        <div className="h-3 w-full bg-rose-50 dark:bg-gray-900 rounded" />
                       </div>
                     </div>
                   </Card>
                 ))}
               </div>
             ) : filteredNotifications.length === 0 ? (
-              <Card className="border-gray-100 dark:border-gray-800 shadow-sm bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl">
-                <CardContent className="py-12 md:py-16 text-center">
-                  <div className="inline-flex p-3 md:p-4 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-700 rounded-2xl mb-3 md:mb-4">
-                    <div className="text-gray-600 dark:text-gray-400">
+              <Card className="border border-rose-200/70 dark:border-white/10 shadow-lg shadow-rose-950/5 dark:shadow-xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl md:rounded-3xl overflow-hidden">
+                <CardContent className="py-14 sm:py-20 text-center space-y-4">
+                  <div className="inline-flex p-4 sm:p-5 bg-gradient-to-br from-rose-50 to-purple-50 dark:from-white/5 dark:to-white/10 rounded-3xl border border-rose-100 dark:border-white/10 shadow-sm">
+                    <div className="text-rose-500 dark:text-blue-400">
                       {getTabIcon(activeTab)}
                     </div>
                   </div>
-                  <p className="text-xs md:text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    {activeTab === 'all' ? 'No notifications' : `No ${activeTab} notifications`}
-                  </p>
-                  <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-500">
-                    {activeTab === 'all' ? 'You\'ll see all notifications here when available' : `You'll see ${activeTab} updates here when available`}
-                  </p>
+                  <div className="space-y-1">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                      {activeTab === 'all' ? 'No notifications' : `No ${activeTab} notifications`}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                      {activeTab === 'all'
+                        ? "You're all caught up! You'll receive real-time alerts about your bus schedule and corridor here."
+                        : `You'll see ${activeTab} updates here as soon as they are announced.`}
+                    </p>
+                  </div>
                 </CardContent>
               </Card>
             ) : (
@@ -257,7 +243,6 @@ export default function StudentNotificationsPage() {
           </TabsContent>
         </Tabs>
       </div>
-
     </div>
   );
 }

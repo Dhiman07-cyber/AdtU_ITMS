@@ -74,11 +74,12 @@ export default function AdminViewUserProfile() {
 
       try {
         setLoading(true);
+        const token = await currentUser?.getIdToken();
         
         // Try to fetch from all collections
         let data: Profile | null = null;
         for (const role of ['student', 'driver', 'moderator', 'admin'] as UserRole[]) {
-          data = await getUserProfile(uid, role);
+          data = await getUserProfile(uid, role, token);
           if (data) break;
         }
         

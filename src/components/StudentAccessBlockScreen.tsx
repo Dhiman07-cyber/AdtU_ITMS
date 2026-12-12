@@ -125,7 +125,7 @@ export default function StudentAccessBlockScreen({
 
   return (
     <div className="fixed inset-0 z-[1000] bg-background/90 backdrop-blur-sm flex items-start justify-center overflow-y-auto overscroll-contain pt-20 pb-8 px-4">
-      <Card className={`max-w-lg w-full ${cardBorderClass} border-2 shadow-2xl flex flex-col bg-zinc-900`}>
+      <Card className={`max-w-lg w-full ${cardBorderClass} border-2 shadow-2xl flex flex-col bg-white dark:bg-zinc-900 text-slate-900 dark:text-white`}>
         <CardHeader className={`${headerBgClass} border-b py-4`}>
           <div className="flex items-center gap-3">
             <div className={`p-2 rounded-full ${isUpcoming ? 'bg-indigo-600' : isQueue ? 'bg-amber-600' : isSubmitted ? 'bg-blue-600' : 'bg-red-500'}`}>
@@ -143,7 +143,7 @@ export default function StudentAccessBlockScreen({
               <CardTitle className={`text-xl ${headerTitleClass}`}>
                 {headlineTitle}
               </CardTitle>
-              <CardDescription className="text-zinc-300 mt-1">
+              <CardDescription className="text-slate-600 dark:text-zinc-300 mt-1">
                 {isUpcoming
                   ? 'Application Approved • Awaiting Session Start'
                   : isQueue

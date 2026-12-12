@@ -149,12 +149,38 @@ function calculateYearsOfService(joiningDate: Date | null): string {
 }
 
 /**
+ * Helper to acquire authorization headers for internal API calls.
+ * Checks customToken first, then falls back to client Firebase Auth instance.
+ */
+async function getAuthHeaders(customToken?: string): Promise<Record<string, string>> {
+  if (customToken) {
+    return { Authorization: `Bearer ${customToken}` };
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const { getAuth } = await import('firebase/auth');
+      const auth = getAuth();
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        const token = await currentUser.getIdToken();
+        if (token) {
+          return { Authorization: `Bearer ${token}` };
+        }
+      }
+    } catch (err) {
+      console.warn('Could not retrieve auth token for profile service:', err);
+    }
+  }
+  return {};
+}
+
+/**
  * Resolve Bus document by ID with in-memory caching
  */
 const busCache = new Map<string, { data: any, timestamp: number }>();
 const CACHE_TTL = 60 * 1000; // 1 minute
 
-async function resolveBus(busId: string): Promise<any | null> {
+async function resolveBus(busId: string, token?: string): Promise<any | null> {
   if (!busId) return null;
   
   const now = Date.now();
@@ -164,6 +190,7 @@ async function resolveBus(busId: string): Promise<any | null> {
   }
 
   try {
+    const headers = await getAuthHeaders(token);
     // Clean up busId - handle different formats
     let cleanBusId = busId;
     
@@ -179,7 +206,7 @@ async function resolveBus(busId: string): Promise<any | null> {
     }
     
     // Try to fetch the bus via API
-    const res = await fetch(`/api/buses/${encodeURIComponent(cleanBusId)}`);
+    const res = await fetch(`/api/buses/${encodeURIComponent(cleanBusId)}`, { headers });
     if (res.ok) {
       const busData = await res.json();
       const result = { id: busData.id || cleanBusId, ...busData };
@@ -189,7 +216,7 @@ async function resolveBus(busId: string): Promise<any | null> {
     
     // If not found, try with the original busId
     if (cleanBusId !== busId) {
-      const originalRes = await fetch(`/api/buses/${encodeURIComponent(busId)}`);
+      const originalRes = await fetch(`/api/buses/${encodeURIComponent(busId)}`, { headers });
       if (originalRes.ok) {
         const busData = await originalRes.json();
         const result = { id: busData.id || busId, ...busData };
@@ -220,9 +247,10 @@ export function clearRouteCache(routeId?: string): void {
   }
 }
 
-async function fetchRouteById(id: string): Promise<any> {
+async function fetchRouteById(id: string, token?: string): Promise<any> {
   try {
-    const res = await fetch(`/api/routes/${encodeURIComponent(id)}`);
+    const headers = await getAuthHeaders(token);
+    const res = await fetch(`/api/routes/${encodeURIComponent(id)}`, { headers });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -230,7 +258,7 @@ async function fetchRouteById(id: string): Promise<any> {
   }
 }
 
-async function resolveRoute(routeId: string): Promise<any | null> {
+async function resolveRoute(routeId: string, token?: string): Promise<any | null> {
   if (!routeId) return null;
 
   const now = Date.now();
@@ -250,7 +278,7 @@ async function resolveRoute(routeId: string): Promise<any | null> {
     }
     
     // Try to fetch the route document via HTTP API (client-safe)
-    const routeData = await fetchRouteById(cleanRouteId);
+    const routeData = await fetchRouteById(cleanRouteId, token);
     if (routeData) {
       routeCache.set(routeId, { data: routeData, timestamp: now });
       return routeData;
@@ -258,7 +286,7 @@ async function resolveRoute(routeId: string): Promise<any | null> {
     
     // If not found, try with the original routeId
     if (cleanRouteId !== routeId) {
-      const originalData = await fetchRouteById(routeId);
+      const originalData = await fetchRouteById(routeId, token);
       if (originalData) {
         routeCache.set(routeId, { data: originalData, timestamp: now });
         return originalData;
@@ -299,12 +327,13 @@ async function getRecentActions(uid: string, limit: number = 10): Promise<Action
  * (student_profiles table via D3 Student domain).
  * Bus/route references still resolved from Firestore (separate domains).
  */
-async function fetchStudentProfile(uid: string): Promise<StudentProfile | null> {
+async function fetchStudentProfile(uid: string, token?: string): Promise<StudentProfile | null> {
   try {
     let student: any = null;
 
     if (typeof window !== 'undefined') {
-      const res = await fetch(`/api/students/${uid}`);
+      const headers = await getAuthHeaders(token);
+      const res = await fetch(`/api/students/${uid}`, { headers });
       if (!res.ok) return null;
       student = await res.json();
       student.fullName = student.name;
@@ -318,9 +347,9 @@ async function fetchStudentProfile(uid: string): Promise<StudentProfile | null> 
     // Resolve bus reference (bus domain still in Firestore)
     let busNumber: string | undefined;
     let busCapacity: string | undefined;
-    const targetBusId = student.busId || student.busId;
+    const targetBusId = student.busId || student.bus_id;
     if (targetBusId) {
-      const bus = await resolveBus(targetBusId);
+      const bus = await resolveBus(targetBusId, token);
       if (bus) {
         busNumber = bus.busNumber || bus.id;
         if (bus.capacity) {
@@ -332,9 +361,9 @@ async function fetchStudentProfile(uid: string): Promise<StudentProfile | null> 
     // Resolve route reference (route domain still in Firestore)
     let routeName: string | undefined;
     let route_stops: string[] | undefined;
-    const targetRouteId = student.routeId || student.routeId;
+    const targetRouteId = student.routeId || student.route_id;
     if (targetRouteId) {
-      const route = await resolveRoute(targetRouteId);
+      const route = await resolveRoute(targetRouteId, token);
       if (route) {
         routeName = route.routeName || route.routeNumber || route.id;
         route_stops = route.stops || [];
@@ -365,11 +394,11 @@ async function fetchStudentProfile(uid: string): Promise<StudentProfile | null> 
       parentName: student.parentName,
       parentPhone: student.parentPhone,
       address: student.address,
-      routeId: student.routeId || student.routeId,
+      routeId: student.routeId || student.route_id,
       routeName,
       route_stops,
       stop_name: student.stop_name || student.stop_name,
-      busId: student.busId || student.busId,
+      busId: student.busId || student.bus_id,
       busNumber,
       busCapacity,
       assignedShift: student.shift,
@@ -394,18 +423,27 @@ async function fetchStudentProfile(uid: string): Promise<StudentProfile | null> 
 /**
  * Fetch Driver Profile with all references resolved
  */
-async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
+async function fetchDriverProfile(uid: string, token?: string): Promise<DriverProfile | null> {
   try {
-    const res = await fetch(`/api/drivers/${uid}`);
-    if (!res.ok) return null;
+    let data: any = null;
 
-    const { driver: data } = await res.json();
+    if (typeof window !== 'undefined') {
+      const headers = await getAuthHeaders(token);
+      const res = await fetch(`/api/drivers/${uid}`, { headers });
+      if (!res.ok) {
+        console.error(`Failed to fetch driver profile for ${uid}: HTTP ${res.status}`);
+        return null;
+      }
+
+      const json = await res.json();
+      data = json.driver;
+    } else {
+      const { getDriverById } = await import('@/domains/identity');
+      data = await getDriverById(uid);
+    }
+
     if (!data) return null;
     
-    // Debug log to see what data is being fetched
-    console.log('Driver profile data from API:', data);
-    console.log('Approved by field:', data.approvedBy);
-
     // Resolve bus references - handle multiple fields but deduplicate
     const busIds: string[] = [];
     
@@ -416,8 +454,8 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
     if (data.busId && !busIds.includes(data.busId)) {
       busIds.push(data.busId);
     }
-    if (data.busId && !busIds.includes(data.busId)) {
-      busIds.push(data.busId);
+    if (data.bus_id && !busIds.includes(data.bus_id)) {
+      busIds.push(data.bus_id);
     }
     
     // Resolve bus numbers from bus documents and deduplicate
@@ -425,7 +463,7 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
     const processedBusNumbers = new Set<string>();
     
     for (const busId of busIds) {
-      const bus = await resolveBus(busId);
+      const bus = await resolveBus(busId, token);
       if (bus) {
         const busNumber = bus.busNumber || bus.id;
         // Extract actual bus number if it's in format "Bus-X (AS-01-FC-7132)"
@@ -457,8 +495,8 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
     if (data.routeId && !routeIds.includes(data.routeId)) {
       routeIds.push(data.routeId);
     }
-    if (data.routeId && !routeIds.includes(data.routeId)) {
-      routeIds.push(data.routeId);
+    if (data.route_id && !routeIds.includes(data.route_id)) {
+      routeIds.push(data.route_id);
     }
 
     // Resolve route names from route documents and deduplicate
@@ -466,7 +504,7 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
     const processedRouteNames = new Set<string>();
     
     for (const routeId of routeIds) {
-      const route = await resolveRoute(routeId);
+      const route = await resolveRoute(routeId, token);
       if (route) {
         const routeName = route.routeName || route.routeNumber || route.id;
         if (!processedRouteNames.has(routeName)) {
@@ -479,7 +517,7 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
     // Also check if bus has embedded route data
     if (busNumbers.length > 0) {
       for (const busId of busIds) {
-        const bus = await resolveBus(busId);
+        const bus = await resolveBus(busId, token);
         if (bus?.route?.routeName && !routeNames.includes(bus.route.routeName)) {
           routeNames.push(bus.route.routeName);
         }
@@ -524,14 +562,22 @@ async function fetchDriverProfile(uid: string): Promise<DriverProfile | null> {
 /**
  * Fetch Moderator Profile
  */
-async function fetchModeratorProfile(uid: string): Promise<ModeratorProfile | null> {
+async function fetchModeratorProfile(uid: string, token?: string): Promise<ModeratorProfile | null> {
   try {
-    const res = await fetch(`/api/moderators/${uid}`);
-    if (!res.ok) return null;
+    let data: any = null;
 
-    const data = await res.json();
+    if (typeof window !== 'undefined') {
+      const headers = await getAuthHeaders(token);
+      const res = await fetch(`/api/moderators/${uid}`, { headers });
+      if (!res.ok) return null;
+      data = await res.json();
+    } else {
+      const { getModeratorById } = await import('@/domains/identity');
+      data = await getModeratorById(uid);
+    }
+
     if (!data) return null;
-    const joiningDate = toDate(data.joiningDate);
+    const joiningDate = toDate(data.joiningDate || data.joining_date || data.joinDate);
     const yearsOfService = calculateYearsOfService(joiningDate);
     const recentActions = await getRecentActions(uid);
 
@@ -542,13 +588,13 @@ async function fetchModeratorProfile(uid: string): Promise<ModeratorProfile | nu
       email: data.email || '',
       phone: data.phoneNumber || data.phone || '',
       profilePhotoUrl: data.profilePhotoUrl || data.profilePicture,
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
-      employeeId: data.employeeId,
+      createdAt: toDate(data.createdAt || data.created_at),
+      updatedAt: toDate(data.updatedAt || data.updated_at),
+      employeeId: data.employeeId || data.employee_id,
       joiningDate,
       assignedFaculty: data.assignedFaculty || data.faculty,
       yearsOfService,
-      altPhone: data.altPhone || data.alternatePhone,
+      altPhone: data.altPhone || data.alternatePhone || data.alt_phone,
       dob: toDate(data.dob),
       recentActions,
     };
@@ -561,14 +607,15 @@ async function fetchModeratorProfile(uid: string): Promise<ModeratorProfile | nu
 /**
  * Fetch Admin Profile
  */
-async function fetchAdminProfile(uid: string): Promise<AdminProfile | null> {
+async function fetchAdminProfile(uid: string, token?: string): Promise<AdminProfile | null> {
   try {
-    const res = await fetch('/api/auth/user');
+    const headers = await getAuthHeaders(token);
+    const res = await fetch('/api/auth/user', { headers });
     if (!res.ok) return null;
     const json = await res.json();
     const data = json?.user;
     if (!data) return null;
-    const joiningDate = toDate(data.joiningDate);
+    const joiningDate = toDate(data.joiningDate || data.joining_date || data.joinDate);
     const yearsOfService = calculateYearsOfService(joiningDate);
     const recentActions = await getRecentActions(uid);
 
@@ -579,13 +626,13 @@ async function fetchAdminProfile(uid: string): Promise<AdminProfile | null> {
       email: data.email || '',
       phone: data.phoneNumber || data.phone || '',
       profilePhotoUrl: data.profilePhotoUrl || data.profilePicture,
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
-      employeeId: data.employeeId,
+      createdAt: toDate(data.createdAt || data.created_at),
+      updatedAt: toDate(data.updatedAt || data.updated_at),
+      employeeId: data.employeeId || data.employee_id,
       joiningDate,
       assignedFaculty: data.assignedFaculty || data.faculty,
       yearsOfService,
-      altPhone: data.altPhone || data.alternatePhone,
+      altPhone: data.altPhone || data.alternatePhone || data.alt_phone,
       dob: toDate(data.dob),
       recentActions,
     };
@@ -598,16 +645,16 @@ async function fetchAdminProfile(uid: string): Promise<AdminProfile | null> {
 /**
  * Main function to get user profile by UID and role
  */
-export async function getUserProfile(uid: string, role: UserRole): Promise<Profile | null> {
+export async function getUserProfile(uid: string, role: UserRole, token?: string): Promise<Profile | null> {
   switch (role) {
     case 'student':
-      return fetchStudentProfile(uid);
+      return fetchStudentProfile(uid, token);
     case 'driver':
-      return fetchDriverProfile(uid);
+      return fetchDriverProfile(uid, token);
     case 'moderator':
-      return fetchModeratorProfile(uid);
+      return fetchModeratorProfile(uid, token);
     case 'admin':
-      return fetchAdminProfile(uid);
+      return fetchAdminProfile(uid, token);
     default:
       return null;
   }

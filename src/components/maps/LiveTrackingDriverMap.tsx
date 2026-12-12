@@ -25,6 +25,7 @@ export type LiveTrackingDriverMapProps = {
     onPrimaryAction?: () => void;
     primaryActionColor?: "red" | "blue" | "green";
     onQrScan?: () => void;
+    onSwitchToCockpit?: () => void;
 };
 
 /**
@@ -33,9 +34,11 @@ export type LiveTrackingDriverMapProps = {
 export default function LiveTrackingDriverMap(props: LiveTrackingDriverMapProps) {
     return (
         <MapErrorBoundary>
-            <GuwahatiDriverMap
-                {...props}
-            />
+            <div className="w-full h-full flex-1 flex flex-col min-h-0 relative">
+                <GuwahatiDriverMap
+                    {...props}
+                />
+            </div>
         </MapErrorBoundary>
     );
 }

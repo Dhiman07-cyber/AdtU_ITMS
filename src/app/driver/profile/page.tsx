@@ -55,7 +55,8 @@ export default function DriverProfilePage() {
 
       try {
         setLoading(true);
-        const data = await getUserProfile(currentUser.uid, 'driver');
+        const token = await currentUser.getIdToken();
+        const data = await getUserProfile(currentUser.uid, 'driver', token);
 
         startTransition(() => {
           if (!data) {

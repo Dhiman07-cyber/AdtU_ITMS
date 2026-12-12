@@ -2,6 +2,7 @@
 
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { MapPin,Maximize2,Minimize2,Moon,QrCode,Sun } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
 import GuwahatiMap,{ type MapPoint } from "./GuwahatiMap";
@@ -65,8 +66,23 @@ export default function GuwahatiBusMap({
 }: GuwahatiBusMapProps) {
   const [fatal, setFatal] = useState(false);
   const [fatalMsg, setFatalMsg] = useState<string | null>(null);
-  const [mapTheme, setMapTheme] = useState<"light" | "dark">("dark");
   const { theme: globalTheme } = useTheme();
+  const [mapTheme, setMapTheme] = useState<"light" | "dark">(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("itms-theme") as "light" | "dark" | null;
+        if (stored === "light" || stored === "dark") return stored;
+        if (document.documentElement.classList.contains("light")) return "light";
+      } catch {}
+    }
+    return globalTheme === "light" ? "light" : "dark";
+  });
+
+  useEffect(() => {
+    if (globalTheme === "light" || globalTheme === "dark") {
+      setMapTheme(globalTheme);
+    }
+  }, [globalTheme]);
 
   const mapRef = useRef<any>(null);
 
@@ -111,7 +127,12 @@ export default function GuwahatiBusMap({
 
   if (!journeyActive) {
     return (
-      <div className="dark w-full h-full bg-[#0a0f1e] rounded-3xl flex items-center justify-center relative overflow-hidden border border-white/5 group">
+      <div className={cn(
+        "w-full h-full rounded-3xl flex items-center justify-center relative overflow-hidden border group backdrop-blur-xl transition-colors",
+        mapTheme === "dark"
+          ? "bg-[#0a0f1e] border-white/5 text-white"
+          : "bg-white/80 border-rose-100/70 shadow-lg text-slate-800"
+      )}>
         {/* Animated Background Gradients */}
         <div className="absolute -top-[20%] -left-[10%] w-[60%] h-[60%] bg-blue-500/10 rounded-full blur-[120px] animate-pulse" />
         <div className="absolute -bottom-[20%] -right-[10%] w-[60%] h-[60%] bg-indigo-500/10 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '2s' }} />
@@ -128,16 +149,19 @@ export default function GuwahatiBusMap({
             </div>
           </div>
 
-          <h3 className="text-xl font-black text-white mb-2 tracking-tight">
+          <h3 className={cn("text-xl font-black mb-2 tracking-tight", mapTheme === "dark" ? "text-white" : "text-rose-950")}>
             No Active Journey
           </h3>
-          <p className="text-slate-400 text-xs font-medium leading-relaxed">
+          <p className={cn("text-xs font-medium leading-relaxed", mapTheme === "dark" ? "text-slate-400" : "text-slate-600")}>
             Live tracking will automatically begin once the bus starts its trip and goes en-route.
           </p>
 
-          <div className="mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10">
-            <div className="w-1 h-1 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">System Inactive</span>
+          <div className={cn(
+            "mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-full border",
+            mapTheme === "dark" ? "bg-white/5 border-white/10" : "bg-rose-50 border-rose-200/60"
+          )}>
+            <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className={cn("text-[9px] font-black uppercase tracking-widest", mapTheme === "dark" ? "text-slate-400" : "text-slate-600")}>System Inactive</span>
           </div>
         </div>
       </div>
@@ -146,7 +170,7 @@ export default function GuwahatiBusMap({
 
   if (fatal) {
     return (
-      <div className="dark relative w-full h-full rounded-3xl overflow-hidden min-h-[400px] bg-slate-950">
+      <div className={cn("relative w-full h-full rounded-3xl overflow-hidden min-h-[400px]", mapTheme === "dark" ? "bg-slate-950 text-white" : "bg-[#FCF6F0]")}>
 
         <MapFallbackUI onRetry={() => window.location.reload()} message={fatalMsg ?? undefined} />
       </div>
@@ -154,7 +178,10 @@ export default function GuwahatiBusMap({
   }
 
   return (
-    <div className="dark relative w-full h-full rounded-3xl overflow-hidden shadow-2xl bg-slate-900 border border-white/5 flex flex-col">
+    <div className={cn(
+      "relative w-full h-full rounded-3xl overflow-hidden shadow-2xl flex flex-col border transition-colors",
+      mapTheme === "dark" ? "bg-slate-900 border-white/5 text-white" : "bg-[#FCF6F0] border-rose-100/70 text-slate-800"
+    )}>
 
       {/* Absolute positioning so overlay UI floats perfectly */}
       <div className="absolute inset-0 z-0">
@@ -187,7 +214,7 @@ export default function GuwahatiBusMap({
           {/* Full Screen Layout - Student */}
           <div className="absolute top-4 left-4 right-4 z-20 flex justify-between items-start pointer-events-none gap-4">
             {/* Left: Bus Details Card */}
-            <div className="pointer-events-auto flex-1 bg-[#1a2236]/95 backdrop-blur-2xl rounded-[1.5rem] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/20 min-h-[168px] flex flex-col justify-between transition-all">
+            <div className="pointer-events-auto flex-1 bg-white/95 dark:bg-[#1a2236]/95 backdrop-blur-2xl rounded-[1.5rem] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.2)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-rose-200/80 dark:border-white/20 min-h-[168px] flex flex-col justify-between transition-all">
 
 
               <div className="border-b border-black/5 dark:border-white/20 pb-3">

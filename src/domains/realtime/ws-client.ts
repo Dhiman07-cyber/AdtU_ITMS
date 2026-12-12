@@ -78,6 +78,7 @@ export class WebSocketClient {
 
   connect(): void {
     if (this.destroyed) return;
+    if (this.isConnected() || this.ws?.readyState === WebSocket.CONNECTING) return;
     this.connectInternal();
     this.watchVisibility();
   }
@@ -154,7 +155,6 @@ export class WebSocketClient {
       if (this.destroyed) { this.close(); return; }
       this.reconnectAttempts = 0;
       this.confirmedSubscriptions.clear();
-      this.emitStatus('connected');
       this.startPing();
 
       // Fix 11: Refresh token before auth frame on connect/reconnect so 24h trips never send expired JWT
@@ -180,6 +180,10 @@ export class WebSocketClient {
       if (this.currentPresence) {
         this.send({ type: 'presence', ...this.currentPresence });
       }
+
+      // Emit connected status after auth & presence frames are queued
+      this.emitStatus('connected');
+
       // Resend ALL active channel subscriptions registered in handlers
       for (const ch of this.handlers.keys()) {
         this.send({ type: 'subscribe', channel: ch });
@@ -285,6 +289,10 @@ export class WebSocketClient {
     if (!this.isConnected()) {
       this.pendingSubscriptions.add(channel);
     } else {
+      // Ensure presence is sent before subscribing to bus-scoped channels if presence data is available
+      if (this.currentPresence && /^(?:bus:|bus_location_|trip-status-|waiting_flags_|driver_wait_request_)/.test(channel)) {
+        this.send({ type: 'presence', ...this.currentPresence });
+      }
       this.send({ type: 'subscribe', channel });
     }
     return () => {

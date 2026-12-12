@@ -1,5 +1,4 @@
-﻿import { getById,update } from '@/domains/student';
-import { db as adminDb } from '@/lib/firebase-admin';
+import { getById, update } from '@/domains/student';
 import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
 import { RequestProfileUpdateSchema } from '@/lib/security/validation-schemas';
@@ -8,7 +7,8 @@ import { NextResponse } from 'next/server';
 /**
  * POST /api/student/request-profile-update
  * 
- * Creates a profile update request from a student, to be approved by their bus driver.
+ * Creates a profile update request from a student, stored 100% in PostgreSQL public.student_profiles.
+ * Zero Firestore usage (Fix Blind Spot 4).
  */
 export const POST = withSecurity(
     async (request, { auth, body }) => {
@@ -26,7 +26,7 @@ export const POST = withSecurity(
 
         const currentImageUrl = student.profilePhotoUrl || '';
         const currentName = student.fullName || student.name || '';
-        const busId = student.busId || student.busId || null;
+        const busId = student.busId || null;
 
         // Create a profile update request document
         const requestId = `profile_update_${studentUid}_${Date.now()}`;
@@ -38,22 +38,18 @@ export const POST = withSecurity(
             newImageUrl,
             currentName,
             newName: fullName || currentName,
-            busId, // Store the bus ID so drivers can filter requests
+            busId, // Store the bus ID so drivers/moderators can filter requests
             status: 'pending',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
 
-        // Save review request to Firestore (driver approval queue belongs to Driver domain)
-        const requestRef = adminDb.collection('profile_update_requests').doc(requestId);
-        await requestRef.set(requestData);
-
-        // Update the student profile's pending flag in PostgreSQL
+        // Update the student profile's pending flag in PostgreSQL as JSON (Zero Firestore reads or writes)
         await update(studentUid, {
-            pendingProfileUpdate: requestId,
+            pendingProfileUpdate: JSON.stringify(requestData),
         });
 
-        console.log(`Profile update request created for student ${studentUid}: ${requestId}`);
+        console.log(`Profile update request created in PostgreSQL for student ${studentUid}: ${requestId}`);
 
         return NextResponse.json({
             success: true,

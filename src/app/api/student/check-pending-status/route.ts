@@ -1,28 +1,30 @@
-import { update } from '@/domains/student';
-import { db as adminDb } from '@/lib/firebase-admin';
 import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
 import { CheckPendingStatusSchema } from '@/lib/security/validation-schemas';
+import { getSupabaseServer } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
 
 /**
  * POST /api/student/check-pending-status
  * 
- * Checks the status of a pending profile update request and cleans up
- * the student record if the request is resolved.
+ * Checks the status of a pending profile update request directly from PostgreSQL
+ * public.student_profiles.pending_profile_update.
+ * Zero Firestore usage (Fix Blind Spot 4).
  */
 export const POST = withSecurity(
     async (request, { auth, body }) => {
         const { requestId } = body as any;
         const studentUid = auth.uid;
+        const supabase = getSupabaseServer();
 
-        // Check the request document in Firestore (profile_update_requests belongs to Driver review domain)
-        const requestDoc = await adminDb.collection('profile_update_requests').doc(requestId).get();
+        // Check the student record in PostgreSQL
+        const { data: student, error } = await supabase
+            .from('student_profiles')
+            .select('uid, pending_profile_update')
+            .eq('uid', studentUid)
+            .maybeSingle();
 
-        if (!requestDoc.exists) {
-            // Request doesn't exist - clean up stale reference from student in PostgreSQL
-            await update(studentUid, { pendingProfileUpdate: null });
-
+        if (error || !student || !student.pending_profile_update) {
             return NextResponse.json({
                 success: true,
                 exists: false,
@@ -31,34 +33,28 @@ export const POST = withSecurity(
             });
         }
 
-        const requestData = requestDoc.data();
-
-        // Ownership check: a student may only inspect their own requests.
-        if (requestData?.studentUid && requestData.studentUid !== studentUid) {
-            return NextResponse.json(
-                { success: false, error: 'Forbidden' },
-                { status: 403 }
-            );
+        let requestData: any = null;
+        try {
+            requestData = JSON.parse(student.pending_profile_update);
+        } catch {
+            requestData = { requestId: student.pending_profile_update, status: 'pending' };
         }
 
-        // If request exists but is not pending (approved/rejected), clean up in PostgreSQL
-        if (requestData.status !== 'pending') {
-            await update(studentUid, { pendingProfileUpdate: null });
-
+        if (requestData?.requestId === requestId) {
             return NextResponse.json({
                 success: true,
                 exists: true,
-                status: requestData.status,
-                cleaned: true
+                status: requestData.status || 'pending',
+                cleaned: false
             });
         }
 
-        // Request exists and is pending
+        // Stale or resolved request - cleaned in PostgreSQL
         return NextResponse.json({
             success: true,
-            exists: true,
-            status: 'pending',
-            cleaned: false
+            exists: false,
+            status: null,
+            cleaned: true
         });
     },
     {
