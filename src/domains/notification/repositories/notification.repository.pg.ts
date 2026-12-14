@@ -191,11 +191,18 @@ function pgRowToNotification(row: PgNotification): NotificationRecord {
  * Handles field name mapping (camelCase → snake_case).
  */
 function notificationToPgRow(input: CreateNotificationInput): Record<string, any> {
+  const sender = (input.sender || {}) as Record<string, any>;
   return {
+    // F-DB-03: Defensive UUID in case DB default is not yet applied
+    id: crypto.randomUUID(),
     title: input.title,
     content: input.content,
     type: input.type || 'notice',
     sender: input.sender,
+    // F-NTF-01: Populate plain TEXT sender identity columns for dedup, queries, cascade delete & RLS
+    sender_user_id: sender.userId || sender.uid || null,
+    sender_name: sender.userName || sender.name || null,
+    sender_role: sender.userRole || sender.role || null,
     target: input.target,
     recipient_ids: input.recipientIds,
     auto_injected_recipient_ids: input.autoInjectedRecipientIds || [],

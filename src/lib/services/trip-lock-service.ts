@@ -307,15 +307,16 @@ export class TripLockService {
             );
 
             let needDirectCleanup = isStillMissingRpc;
-            if (!needDirectCleanup && !rpcError && busId) {
-                const busVariations = getBusIdVariations(busId);
+            if (!needDirectCleanup && !rpcError && tripId) {
+                // F-TRP-01: Match strictly by trip_id (never OR bus_id, which can match a handed-over driver's new trip)
                 let checkQuery: any = this.supabase
                     .from('active_trips')
-                    .select('trip_id');
-                if (typeof checkQuery?.or === 'function' && busVariations.length > 0) {
-                    checkQuery = checkQuery.or(`trip_id.eq.${tripId},bus_id.in.(${busVariations.join(',')})`);
-                } else if (typeof checkQuery?.eq === 'function') {
+                    .select('trip_id, driver_id');
+                if (typeof checkQuery?.eq === 'function') {
                     checkQuery = checkQuery.eq('trip_id', tripId);
+                    if (driverId) {
+                        checkQuery = checkQuery.eq('driver_id', driverId);
+                    }
                 }
                 if (typeof checkQuery?.limit === 'function') {
                     checkQuery = checkQuery.limit(1);
@@ -335,26 +336,31 @@ export class TripLockService {
 
             if (needDirectCleanup) {
                 appLogger.warn('trip-lock', 'end_trip_fallback_direct_cleanup', { tripId, driverId, busId, rpcError: rpcError?.message });
-                const busVariations = busId ? getBusIdVariations(busId) : [];
 
-                // Query active_trips matching trip_id = tripId OR bus_id IN busVariations
+                // F-TRP-01: Query active_trips strictly by trip_id (and driver_id when supplied) — NEVER OR bus_id
                 let activeRowQuery: any = this.supabase
                     .from('active_trips')
                     .select('*');
-                if (typeof activeRowQuery?.or === 'function' && busVariations.length > 0) {
-                    activeRowQuery = activeRowQuery.or(`trip_id.eq.${tripId},bus_id.in.(${busVariations.join(',')})`);
-                } else if (typeof activeRowQuery?.eq === 'function') {
+                if (typeof activeRowQuery?.eq === 'function') {
                     activeRowQuery = activeRowQuery.eq('trip_id', tripId);
+                    if (driverId) {
+                        activeRowQuery = activeRowQuery.eq('driver_id', driverId);
+                    }
                 }
                 const { data: activeRows } = typeof activeRowQuery?.then === 'function' ? await activeRowQuery : { data: null };
                 const activeRow = (activeRows && activeRows.length > 0) ? activeRows[0] : null;
 
-                // Delete the row from active_trips by trip_id and .in('bus_id', busVariations)
+                if (!activeRow) {
+                    return { success: true, alreadyEnded: true };
+                }
+
+                // Delete strictly by matched trip_id (and driver_id when supplied)
                 let deleteQuery: any = this.supabase.from('active_trips').delete();
-                if (typeof deleteQuery?.or === 'function' && busVariations.length > 0) {
-                    deleteQuery = deleteQuery.or(`trip_id.eq.${tripId},bus_id.in.(${busVariations.join(',')})`);
-                } else if (typeof deleteQuery?.eq === 'function') {
-                    deleteQuery = deleteQuery.eq('trip_id', tripId);
+                if (typeof deleteQuery?.eq === 'function') {
+                    deleteQuery = deleteQuery.eq('trip_id', activeRow.trip_id);
+                    if (driverId) {
+                        deleteQuery = deleteQuery.eq('driver_id', driverId);
+                    }
                 }
                 if (typeof deleteQuery?.then === 'function') await deleteQuery;
 
@@ -373,12 +379,10 @@ export class TripLockService {
                     }
                 }
 
-                // Delete all rows from waiting_flags where .in('bus_id', busVariations) or .eq('trip_id', tripId)
+                // Delete waiting_flags strictly for this trip_id
                 let flagDelete: any = this.supabase.from('waiting_flags').delete();
-                if (typeof flagDelete?.or === 'function' && busVariations.length > 0) {
-                    flagDelete = flagDelete.or(`trip_id.eq.${tripId},bus_id.in.(${busVariations.join(',')})`);
-                } else if (typeof flagDelete?.eq === 'function') {
-                    flagDelete = flagDelete.eq('trip_id', tripId);
+                if (typeof flagDelete?.eq === 'function') {
+                    flagDelete = flagDelete.eq('trip_id', activeRow.trip_id);
                 }
                 if (typeof flagDelete?.then === 'function') await flagDelete;
 

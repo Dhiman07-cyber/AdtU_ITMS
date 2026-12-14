@@ -30,6 +30,7 @@
  */
 
 import { adminAuth } from '@/lib/firebase-admin';
+import { isDriverActive } from '@/lib/security/driver-status';
 import { isModeratorActive } from '@/lib/security/moderator-permissions';
 import { applyRateLimit,createRateLimitId,RateLimits } from '@/lib/security/rate-limiter';
 import { resolveUserRole } from '@/lib/security/role-cache';
@@ -379,6 +380,18 @@ export function withSecurity<T = any>(
                         console.warn(`[${requestId}] Suspended/inactive moderator blocked: ${auth.uid.substring(0,8)}... on ${url}`);
                         return NextResponse.json(
                             { success: false, error: 'Account suspended or inactive', requestId },
+                            { status: 403 }
+                        );
+                    }
+                }
+
+                // ── 3b. Suspended/inactive driver gate (F-DRV-01) ──────────
+                if (auth.role === 'driver' && auth.uid) {
+                    const active = await isDriverActive(auth.uid);
+                    if (!active) {
+                        console.warn(`[${requestId}] Suspended/inactive driver blocked: ${auth.uid.substring(0,8)}... on ${url}`);
+                        return NextResponse.json(
+                            { success: false, error: 'Driver account suspended or inactive', requestId },
                             { status: 403 }
                         );
                     }

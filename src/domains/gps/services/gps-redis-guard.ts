@@ -619,9 +619,15 @@ export async function atomicGpsGuardAndUpdate(
     }
   }
 
-  // Fallback to process-local memoryGuard to preserve bus telemetry continuity under transient Redis blips
-  // memoryGuard enforces the exact same monotonic clock, jump, and speed math in process memory.
-  console.warn('[gps-redis] Redis coordination unavailable or blip during atomicGpsGuardAndUpdate. Falling back to memoryGuard.');
+  // F-GPS-01: In production, fail closed when Redis coordination is unavailable so multi-instance
+  // containers never diverge on jump/speed/monotonic checks. Fallback to process-local memoryGuard
+  // is permitted ONLY in non-production environments.
+  if (process.env.NODE_ENV === 'production') {
+    console.error('[gps-redis] Redis coordination unavailable in production during atomicGpsGuardAndUpdate; failing closed.');
+    return 'redis_unavailable';
+  }
+
+  console.warn('[gps-redis] Redis coordination unavailable in non-production. Falling back to memoryGuard.');
   return memoryGuard(busId, newLat, newLng, newTs, newRawTs, speed, heading, accuracy);
 }
 

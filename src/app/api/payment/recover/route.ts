@@ -266,7 +266,7 @@ export const GET = withSecurity(
                     if (orderData && orderData.id) {
                         if (orderData.status === 'paid') {
                             if (!resolvedPaymentId) {
-                                const supabaseRec = await paymentsSupabaseService.getPaymentByRazorpayId(orderData.id);
+                                const supabaseRec = await paymentsSupabaseService.getPaymentByRazorpayOrderId(orderData.id);
                                 if (supabaseRec) {
                                     resolvedPaymentId = supabaseRec.razorpay_payment_id || supabaseRec.payment_id;
                                     console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: mapped orderId to resolvedPaymentId:`, resolvedPaymentId);
@@ -289,21 +289,43 @@ export const GET = withSecurity(
                 console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Razorpay payment status:`, status);
 
                 if (status === 'captured') {
-                    // Scenario A: Captured -> process it canonical style
-                    let mergedNotes = { ...(razorpayPayment.notes || {}) };
-                    if ((!mergedNotes.sessionStartYear || !mergedNotes.userId) && (resolvedOrderId || razorpayPayment.order_id)) {
+                    // Scenario A: Captured -> validate currency/amount against authoritative order and prioritize server order notes
+                    if (razorpayPayment.currency && String(razorpayPayment.currency).toUpperCase() !== 'INR') {
+                        return NextResponse.json(
+                            { success: false, error: 'Unsupported payment currency' },
+                            { status: 400 }
+                        );
+                    }
+
+                    const effectiveOrderId = resolvedOrderId || razorpayPayment.order_id;
+                    let orderInfo: any = null;
+                    if (effectiveOrderId) {
                         try {
-                            const orderInfo = await withTimeout(fetchOrderDetails(resolvedOrderId || razorpayPayment.order_id), RAZORPAY_TIMEOUT_MS);
-                            if (orderInfo?.notes) {
-                                mergedNotes = { ...orderInfo.notes, ...mergedNotes };
-                            }
+                            orderInfo = await withTimeout(fetchOrderDetails(effectiveOrderId), RAZORPAY_TIMEOUT_MS);
                         } catch (e) {
-                            console.warn('[recover] Order notes fetch warning:', e);
+                            console.warn('[recover] Order details fetch warning:', e);
                         }
                     }
-                    if (matchedPendingOnline?.metadata) {
-                        mergedNotes = { ...(matchedPendingOnline.metadata as any), ...mergedNotes };
+
+                    if (orderInfo?.currency && String(orderInfo.currency).toUpperCase() !== 'INR') {
+                        return NextResponse.json(
+                            { success: false, error: 'Unsupported order currency' },
+                            { status: 400 }
+                        );
                     }
+                    if (orderInfo?.amount != null && Number(razorpayPayment.amount) !== Number(orderInfo.amount)) {
+                        return NextResponse.json(
+                            { success: false, error: 'Captured payment amount does not match order amount' },
+                            { status: 400 }
+                        );
+                    }
+
+                    // Trusted server-generated orderInfo.notes must override untrusted razorpayPayment.notes
+                    const mergedNotes: Record<string, any> = {
+                        ...(razorpayPayment.notes || {}),
+                        ...((matchedPendingOnline?.metadata as any) || {}),
+                        ...(orderInfo?.notes || {}),
+                    };
                     console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: captured. Invoking processCapturedPayment...`);
                     const completion = await processCapturedPayment({
                         paymentId: resolvedPaymentId,

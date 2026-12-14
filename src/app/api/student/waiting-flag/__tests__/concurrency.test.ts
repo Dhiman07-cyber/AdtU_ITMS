@@ -33,6 +33,18 @@ vi.mock('@/lib/security/role-cache', () => ({
   resolveUserRole: vi.fn().mockResolvedValue({ role: 'student', name: 'Student' }),
 }));
 
+vi.mock('@/domains/gps/services/gps-redis-guard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/domains/gps/services/gps-redis-guard')>();
+  return {
+    ...actual,
+    getGpsStateFromRedis: vi.fn().mockResolvedValue({
+      lat: 26.1128,
+      lng: 91.6876,
+      timestamp: new Date().toISOString(),
+    }),
+  };
+});
+
 import { POST, DELETE } from '../route';
 import { clearStudentTripFlagCounts } from '@/domains/gps/services/gps-redis-guard';
 

@@ -40,8 +40,11 @@ export class WebSocketServer {
       }
 
       const socketId = crypto.randomUUID();
+      // F-WS-06: Extract rightmost proxy-appended IP from X-Forwarded-For (matching HTTP INV-AUTH-006)
       const xff = request.headers['x-forwarded-for'];
-      const clientIp = (Array.isArray(xff) ? xff[0] : xff)?.split(',')[0]?.trim();
+      const xffRaw = Array.isArray(xff) ? xff[xff.length - 1] : xff;
+      const xffParts = xffRaw ? xffRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const clientIp = xffParts.length > 0 ? xffParts[xffParts.length - 1] : undefined;
       const ip = clientIp || request.socket?.remoteAddress || 'unknown';
 
       ws.on('error', (err) => {

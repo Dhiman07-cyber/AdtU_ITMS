@@ -81,6 +81,9 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE OR REPLACE FUNCTION public.user_has_role(p_uid TEXT, p_role TEXT)
 RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public STABLE AS $$
 BEGIN
+    IF auth.role() <> 'service_role' AND (auth.uid() IS NULL OR p_uid <> auth.uid()::text) THEN
+        RETURN FALSE;
+    END IF;
     RETURN EXISTS (
         SELECT 1 FROM users WHERE uid = p_uid AND role = p_role
     );
@@ -521,6 +524,8 @@ CREATE TABLE IF NOT EXISTS public.active_trips (
   start_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   last_heartbeat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL,
+  fcm_start_sent BOOLEAN NOT NULL DEFAULT false,
+  fcm_end_sent BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -664,7 +669,7 @@ CREATE TABLE IF NOT EXISTS public.fcm_tokens (
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
-    id                          TEXT PRIMARY KEY,
+    id                          TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
     title                       TEXT NOT NULL,
     content                     TEXT NOT NULL,
     message                     TEXT,
@@ -765,7 +770,7 @@ CREATE TRIGGER update_payments_updated_at_trigger
 
 -- True Financial Immutability Protection: Prevent deletion or tampering of finalized payment records
 CREATE OR REPLACE FUNCTION protect_completed_payments()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
     -- 1. DELETE PROTECTION: Forbid deleting any finalized, duplicate, unresolved, refunded, refund-denied, or rejected payment record
     IF TG_OP = 'DELETE' THEN
@@ -949,7 +954,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 REVOKE EXECUTE ON FUNCTION public.get_payment_analytics_aggregates() FROM public;
 REVOKE EXECUTE ON FUNCTION public.get_payment_analytics_aggregates() FROM anon;
-GRANT EXECUTE ON FUNCTION public.get_payment_analytics_aggregates() TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.get_payment_analytics_aggregates() FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.get_payment_analytics_aggregates() TO service_role;
 
 
@@ -1567,7 +1572,7 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_cleaned INTEGER;
 BEGIN
     UPDATE applications SET processing_lock = NULL, processing_started_at = NULL,
-        processing_lease_expires_at = NULL, processing_result = 'expired', processing_completed_at = NOW()
+        processing_lease_expires_at = NULL, processing_result = to_jsonb('expired'::text), processing_completed_at = NOW()
     WHERE processing_lock IS NOT NULL AND processing_lease_expires_at < NOW() AND processing_completed_at IS NULL;
     GET DIAGNOSTICS v_cleaned = ROW_COUNT;
     RETURN jsonb_build_object('cleaned', v_cleaned);
@@ -1862,25 +1867,37 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.release_trip_lock(p_trip_id TEXT, p_bus_id TEXT, p_driver_id TEXT)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_updated INTEGER;
+DECLARE
+    v_updated INTEGER := 0;
+    v_is_valid_uuid BOOLEAN;
 BEGIN
+    v_is_valid_uuid := (p_trip_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    IF NOT v_is_valid_uuid THEN
+        RETURN jsonb_build_object('success', false, 'released', false, 'error', 'Invalid trip_id UUID');
+    END IF;
+
     -- DELETE (not status='ended'): active_trips has CHECK (status IN ('active')).
     DELETE FROM active_trips
-    WHERE trip_id = p_trip_id::uuid AND bus_id = p_bus_id AND driver_id = p_driver_id AND status = 'active';
+    WHERE trip_id = p_trip_id::uuid
+      AND bus_id IN (p_bus_id, REPLACE(p_bus_id, 'bus_', ''), 'bus_' || REPLACE(p_bus_id, 'bus_', ''))
+      AND driver_id = p_driver_id
+      AND status = 'active';
     GET DIAGNOSTICS v_updated = ROW_COUNT;
 
-    UPDATE driver_profiles
-    SET trip_active = false, active_trip_id = NULL, updated_at = NOW()
-    WHERE uid = p_driver_id;
+    IF v_updated > 0 THEN
+        UPDATE driver_profiles
+        SET trip_active = false, active_trip_id = NULL, updated_at = NOW()
+        WHERE uid = p_driver_id;
 
-    UPDATE public.buses
-    SET active_driver_id = NULL,
-        active_trip_id = NULL,
-        last_ended_at = NOW(),
-        updated_at = NOW()
-    WHERE id = p_bus_id
-       OR id = REPLACE(p_bus_id, 'bus_', '')
-       OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
+        UPDATE public.buses
+        SET active_driver_id = NULL,
+            active_trip_id = NULL,
+            last_ended_at = NOW(),
+            updated_at = NOW()
+        WHERE id = p_bus_id
+           OR id = REPLACE(p_bus_id, 'bus_', '')
+           OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
+    END IF;
 
     RETURN jsonb_build_object('success', true, 'released', v_updated > 0);
 END;
@@ -1931,6 +1948,17 @@ DECLARE
     v_bus_rec JSONB; v_driver_rec JSONB; v_is_reserved BOOLEAN;
     v_updated_buses TEXT[] := '{}'; v_updated_drivers TEXT[] := '{}';
 BEGIN
+    -- F-TRP-02: Lock buses and driver_profiles FOR UPDATE in deterministic order BEFORE checking active_trips
+    PERFORM id FROM buses
+    WHERE id IN (SELECT DISTINCT elem->>'bus_id' FROM jsonb_array_elements(p_bus_updates) AS elem WHERE elem->>'bus_id' IS NOT NULL)
+    ORDER BY id ASC
+    FOR UPDATE;
+
+    PERFORM uid FROM driver_profiles
+    WHERE uid IN (SELECT DISTINCT elem->>'driver_uid' FROM jsonb_array_elements(p_driver_updates) AS elem WHERE elem->>'driver_uid' IS NOT NULL)
+    ORDER BY uid ASC
+    FOR UPDATE;
+
     -- Active Trip Guard: check if any target bus is actively running a trip
     FOR v_bus_rec IN SELECT * FROM jsonb_array_elements(p_bus_updates) LOOP
         IF EXISTS (
@@ -2004,6 +2032,17 @@ CREATE OR REPLACE FUNCTION assign_routes_atomically(p_bus_updates JSONB)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_bus_rec JSONB; v_current TEXT; v_updated_buses TEXT[] := '{}';
 BEGIN
+    -- F-TRP-02: Lock buses and driver_profiles FOR UPDATE in deterministic order BEFORE checking active_trips
+    PERFORM id FROM buses
+    WHERE id IN (SELECT DISTINCT elem->>'bus_id' FROM jsonb_array_elements(p_bus_updates) AS elem WHERE elem->>'bus_id' IS NOT NULL)
+    ORDER BY id ASC
+    FOR UPDATE;
+
+    PERFORM uid FROM driver_profiles
+    WHERE uid IN (SELECT DISTINCT elem->>'driver_uid' FROM jsonb_array_elements(p_driver_updates) AS elem WHERE elem->>'driver_uid' IS NOT NULL)
+    ORDER BY uid ASC
+    FOR UPDATE;
+
     -- Active Trip Guard: check if any target bus is actively running a trip
     FOR v_bus_rec IN SELECT * FROM jsonb_array_elements(p_bus_updates) LOOP
         IF EXISTS (
@@ -2155,20 +2194,29 @@ DECLARE
 BEGIN
   v_is_valid_uuid := (p_trip_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
-  -- FIX 5: Match bus_id variations in lookup
-  SELECT * INTO v_trip FROM active_trips
-  WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
-     OR bus_id IN (
-         p_bus_id,
-         REPLACE(p_bus_id, 'bus_', ''),
-         'bus_' || REPLACE(p_bus_id, 'bus_', '')
-     )
-  ORDER BY (trip_id::text = p_trip_id) DESC
-  LIMIT 1
-  FOR UPDATE;
+  -- F-TRP-01: When p_trip_id is provided, match strictly by trip_id (never OR bus_id)
+  IF p_trip_id IS NOT NULL AND p_trip_id <> '' THEN
+    SELECT * INTO v_trip FROM active_trips
+    WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
+    LIMIT 1
+    FOR UPDATE;
+  ELSE
+    SELECT * INTO v_trip FROM active_trips
+    WHERE bus_id IN (
+        p_bus_id,
+        REPLACE(p_bus_id, 'bus_', ''),
+        'bus_' || REPLACE(p_bus_id, 'bus_', '')
+    )
+    LIMIT 1
+    FOR UPDATE;
+  END IF;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', true, 'alreadyEnded', true);
+  END IF;
+
+  IF p_driver_id IS NOT NULL AND p_driver_id <> '' AND v_trip.driver_id <> p_driver_id THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Forbidden: trip is owned by a different driver', 'status', 403);
   END IF;
 
   v_dur_sec := EXTRACT(EPOCH FROM (v_now - v_trip.start_time))::INTEGER;
@@ -2652,7 +2700,7 @@ BEGIN
         processing_lock             = NULL,
         processing_started_at       = NULL,
         processing_lease_expires_at = NULL,
-        processing_result           = 'success',
+        processing_result           = to_jsonb('success'::text),
         processing_completed_at     = NOW(),
         updated_at                  = NOW()
     WHERE application_id = p_application_id;
@@ -3049,8 +3097,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.mark_notification_read(TEXT, TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.mark_notification_read(TEXT, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.mark_notification_read(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mark_notification_read(TEXT, TEXT) TO service_role;
 
 
 -- ── 8.5.6 delete_route_cascade_v1 ───────────────────────────────────────────
@@ -3277,6 +3325,26 @@ BEGIN
     ORDER BY uid ASC
     FOR UPDATE;
 
+    PERFORM id
+    FROM buses
+    WHERE id IN (
+        SELECT DISTINCT COALESCE(plan->>'toBusId', plan->>'to_bus_id')
+        FROM jsonb_array_elements(p_plans) AS plan
+        WHERE COALESCE(plan->>'toBusId', plan->>'to_bus_id') IS NOT NULL
+          AND COALESCE(plan->>'toBusId', plan->>'to_bus_id') <> ''
+        UNION
+        SELECT DISTINCT bus_id
+        FROM public.student_profiles
+        WHERE uid IN (
+            SELECT DISTINCT COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id')
+            FROM jsonb_array_elements(p_plans) AS elem
+            WHERE COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id') IS NOT NULL
+        )
+        AND bus_id IS NOT NULL
+    )
+    ORDER BY id ASC
+    FOR UPDATE;
+
     SELECT ARRAY_AGG(id ORDER BY id ASC)
     INTO v_affected_buses
     FROM buses
@@ -3294,8 +3362,7 @@ BEGIN
             WHERE COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id') IS NOT NULL
         )
         AND bus_id IS NOT NULL
-    )
-    FOR UPDATE;
+    );
 
     FOR v_plan IN SELECT * FROM jsonb_array_elements(p_plans) LOOP
         v_student_id  := COALESCE(v_plan->>'studentId', v_plan->>'student_id');
@@ -3838,14 +3905,19 @@ DROP POLICY IF EXISTS "fcm_tokens_service_role" ON public.fcm_tokens;
 CREATE POLICY "fcm_tokens_service_role" ON public.fcm_tokens FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "notifications_select_own" ON public.notifications;
-CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT USING (
-    sender_user_id = auth.uid()::text
-    OR recipient_ids @> ARRAY[auth.uid()::text]
-    OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
-    OR target->>'type' IN ('all_users', 'all_role', 'route_based', 'shift_based')
-    OR public.user_has_role(auth.uid()::text, 'admin')
-    OR public.user_has_role(auth.uid()::text, 'moderator')
-    OR public.is_faculty()
+CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT TO authenticated USING (
+    COALESCE(is_deleted_globally, false) = false
+    AND COALESCE(is_deleted, false) = false
+    AND NOT (COALESCE(hidden_for_user_ids, '{}') @> ARRAY[auth.uid()::text])
+    AND (
+        sender_user_id = auth.uid()::text
+        OR recipient_ids @> ARRAY[auth.uid()::text]
+        OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
+        OR target->>'type' = 'all_users'
+        OR public.user_has_role(auth.uid()::text, 'admin')
+        OR public.user_has_role(auth.uid()::text, 'moderator')
+        OR public.is_faculty()
+    )
 );
 
 -- Bypass policies for service_role across all domains
@@ -3930,9 +4002,15 @@ BEGIN
   END LOOP;
 END $$;
 
--- Authorization helper used inside RLS policies: grant to authenticated and service_role
+-- Authorization helpers used inside RLS policies: grant to authenticated and service_role
 REVOKE ALL ON FUNCTION public.user_has_role(TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.user_has_role(TEXT, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_faculty() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_faculty() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.cleanup_old_reassignment_logs() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_old_reassignment_logs() TO service_role;
+REVOKE ALL ON FUNCTION public.recalculate_academic_lifecycle_dates(INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.recalculate_academic_lifecycle_dates(INTEGER, INTEGER) TO service_role;
 
 -- =============================================================================
 -- 10. REALTIME PUBLICATION SETUP

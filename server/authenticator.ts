@@ -100,22 +100,45 @@ export async function authenticateSocket(request: IncomingMessage): Promise<Auth
     const decoded = await verifyToken(token);
     const uid = decoded.uid;
 
-    // PostgreSQL is authoritative for role (same source as HTTP). The
-    // Firebase custom claim is only a fallback for accounts not yet
-    // provisioned in PG — never preferred, so a demoted user cannot ride
-    // a stale claim past their PG role.
+    // F-WS-01: PostgreSQL is the SOLE authoritative identity/role store.
+    // Fail closed on DB error or missing row — never fall back to Firebase custom claims.
     const supabase = getSupabaseServer();
 
-    const { data: userRow } = await supabase.from('users').select('role').eq('uid', uid).maybeSingle();
-    let authResult: AuthResult;
+    const { data: userRow, error: userErr } = await supabase
+      .from('users')
+      .select('role')
+      .eq('uid', uid)
+      .maybeSingle();
 
-    if (userRow?.role) {
-      authResult = { authenticated: true, uid, role: userRow.role };
-    } else if ((decoded as any).role) {
-      authResult = { authenticated: true, uid, role: (decoded as any).role };
-    } else {
-      return { authenticated: false, error: 'Unknown user' };
+    if (userErr || !userRow?.role) {
+      return { authenticated: false, error: userErr ? 'Identity verification unavailable' : 'Unknown user' };
     }
+
+    const role = String(userRow.role).toLowerCase();
+
+    // F-WS-01: Enforce active account status for moderators and drivers (parity with HTTP RBAC-11 / F-DRV-01)
+    if (role === 'moderator') {
+      const { data: modRow, error: modErr } = await supabase
+        .from('moderator_profiles')
+        .select('status')
+        .eq('uid', uid)
+        .maybeSingle();
+      if (modErr || !modRow || String(modRow.status || '').toLowerCase() !== 'active') {
+        return { authenticated: false, error: 'Moderator account suspended or inactive' };
+      }
+    } else if (role === 'driver') {
+      const { data: drvRow, error: drvErr } = await supabase
+        .from('driver_profiles')
+        .select('status')
+        .eq('uid', uid)
+        .maybeSingle();
+      const drvStatus = String(drvRow?.status || '').toLowerCase();
+      if (drvErr || !drvRow || (drvStatus !== 'active' && drvStatus !== 'reserved')) {
+        return { authenticated: false, error: 'Driver account suspended or inactive' };
+      }
+    }
+
+    const authResult: AuthResult = { authenticated: true, uid, role };
 
     if (tokenAuthCache.size >= 1000) {
       let checked = 0;

@@ -9,6 +9,7 @@ import { getTransportEntitlement } from '@/lib/entitlement/transport-entitlement
 import { verifyApiAuth } from '@/lib/security/api-auth';
 import { checkRateLimit,createRateLimitId,RateLimits } from '@/lib/security/rate-limiter';
 import {
+	resolveScannerBusId,
 	scannerBusMatchesStudent,
 	validateStudentScannerContext,
 } from '@/lib/security/scanner-auth';
@@ -48,6 +49,18 @@ export async function POST(request: NextRequest) {
         const scannerDenied = await validateStudentScannerContext(auth, scannerBusId);
         if (scannerDenied) return scannerDenied;
 
+        // F-SCN-02: Bind driver legacy UID verification to authoritative active trip, bus & shift
+        // while preserving admin/moderator desk checkpoint lookup and active-trip legacy ID cards.
+        const isDeskCheckpointMode = auth.role === 'admin' || auth.role === 'moderator';
+        const resolvedScanner = await resolveScannerBusId(
+            { uid: auth.uid, role: auth.role || 'driver' },
+            typeof scannerBusId === 'string' ? scannerBusId : null
+        );
+        const effectiveScannerBusId = resolvedScanner.scannerBusId;
+        const activeTripId = resolvedScanner.activeTripId;
+        const tripShift = resolvedScanner.tripShift;
+        const isTripStale = resolvedScanner.isTripStale;
+
         let studentData: any = null;
         try {
             studentData = await getByUid(studentUid.trim()) as Record<string, any> | null;
@@ -59,31 +72,6 @@ export async function POST(request: NextRequest) {
                 isAssigned: false,
                 sessionActive: false,
             }, { status: 400 });
-        }
-
-        // 1. D9: Fetch active trip from Supabase (authoritative source)
-        let activeTripId: string | null = null;
-        let isTripStale = false;
-        try {
-            const supabase = getSupabaseServer();
-            const { data: activeTrip } = await supabase
-                .from('active_trips')
-                .select('trip_id, status, created_at')
-                .eq('bus_id', scannerBusId)
-                .eq('status', 'active')
-                .maybeSingle();
-
-            if (activeTrip) {
-                const createdAt = new Date(activeTrip.created_at).getTime();
-                const isExpired = (Date.now() - createdAt) > 12 * 60 * 60 * 1000;
-                if (isExpired) {
-                    isTripStale = true;
-                } else {
-                    activeTripId = activeTrip.trip_id;
-                }
-            }
-        } catch (e) {
-            console.warn('Failed to verify active trip context:', e);
         }
 
         if (!studentData) {
@@ -99,21 +87,55 @@ export async function POST(request: NextRequest) {
 
         const validUntilDate = getValidUntilDate(studentData.validUntil);
         const busId = studentData.assignedBus || studentData.busId || studentData.currentBusId;
-        const busMatchesScanner = scannerBusMatchesStudent(scannerBusId, busId);
+        const busMatchesScanner = isDeskCheckpointMode
+            ? true
+            : Boolean(effectiveScannerBusId && scannerBusMatchesStudent(effectiveScannerBusId, busId));
 
-        // CANONICAL entitlement (Phase 3): a pass is valid for boarding ONLY while the
-        // student owns transport access. This is the SAME source of truth used by the
-        // dashboard, tracking, and QR display — soft-blocked / past-soft-block /
-        // renewal-applicant / future students are all denied here, regardless of a
-        // previously-saved (static) QR. Identity is still returned so the scanner can
-        // show who scanned and why boarding is denied.
+        // CANONICAL entitlement (Phase 3)
         const { entitled: accountValid, reason: entitlementReason } = getTransportEntitlement(studentData);
 
-        let status = accountValid ? 'success' : 'session_expired';
-        let message = accountValid ? 'Student verified' : 'Transport access inactive — boarding not permitted';
-        if (accountValid && !busMatchesScanner) {
+        const studentShiftRaw = String(studentData.assignedShift || studentData.shift || 'Morning');
+        const studentShift = studentShiftRaw.toLowerCase();
+        const tripShiftNorm = tripShift ? tripShift.toLowerCase() : null;
+        const isShiftMismatch = isDeskCheckpointMode
+            ? false
+            : Boolean(tripShiftNorm && studentShift !== 'both' && studentShift !== tripShiftNorm);
+
+        let rejectionCode: 'NO_ACTIVE_TRIP' | 'TRIP_STALE' | 'SOFT_BLOCKED' | 'EXPIRED_PASS' | 'WRONG_BUS' | 'SHIFT_MISMATCH' | null = null;
+        if (!isDeskCheckpointMode && isTripStale) {
+            rejectionCode = 'TRIP_STALE';
+        } else if (!isDeskCheckpointMode && !activeTripId) {
+            rejectionCode = 'NO_ACTIVE_TRIP';
+        } else if (studentData.status === 'soft_blocked' || entitlementReason === 'past_soft_block') {
+            rejectionCode = 'SOFT_BLOCKED';
+        } else if (studentData.status !== 'active' || (validUntilDate && validUntilDate.getTime() < Date.now()) || !accountValid) {
+            rejectionCode = 'EXPIRED_PASS';
+        } else if (!busMatchesScanner) {
+            rejectionCode = 'WRONG_BUS';
+        } else if (isShiftMismatch) {
+            rejectionCode = 'SHIFT_MISMATCH';
+        }
+
+        let status = 'success';
+        let message = 'Student verified';
+        if (rejectionCode === 'NO_ACTIVE_TRIP') {
+            status = 'no_active_trip';
+            message = 'Driver must have an active trip to verify boarding.';
+        } else if (rejectionCode === 'TRIP_STALE') {
+            status = 'trip_stale';
+            message = 'Active trip has expired or is stale. Restart trip before scanning.';
+        } else if (rejectionCode === 'SOFT_BLOCKED') {
+            status = 'soft_blocked';
+            message = 'Service expired — access restricted until renewal.';
+        } else if (rejectionCode === 'EXPIRED_PASS') {
+            status = 'session_expired';
+            message = 'Transport access inactive — boarding not permitted';
+        } else if (rejectionCode === 'WRONG_BUS') {
             status = 'bus_mismatch';
             message = 'Student is assigned to a different bus';
+        } else if (rejectionCode === 'SHIFT_MISMATCH') {
+            status = 'shift_mismatch';
+            message = `Student shift (${studentShiftRaw}) does not match active trip shift (${tripShift}).`;
         }
 
         // FIX 58: Log legacy scan and add warning to response
@@ -127,8 +149,8 @@ export async function POST(request: NextRequest) {
             target_id: studentUid.trim(),
             target_type: 'student',
             target_name: studentData.fullName || studentData.name || studentUid.trim(),
-            summary: `Static unencrypted QR code scanned for student ${studentUid.trim()} on bus ${scannerBusId}`,
-            metadata: { scannerBusId, studentBusId: busId },
+            summary: `Static unencrypted QR code scanned for student ${studentUid.trim()} on bus ${effectiveScannerBusId || 'desk'}`,
+            metadata: { scannerBusId: effectiveScannerBusId, studentBusId: busId, activeTripId },
         }).catch(() => {});
 
         return NextResponse.json({
@@ -152,8 +174,9 @@ export async function POST(request: NextRequest) {
             },
             isAssigned: Boolean(busId),
             matchesScannerBus: busMatchesScanner,
-            canBoard: accountValid && busMatchesScanner,
-            sessionActive: accountValid,
+            rejectionCode,
+            canBoard: !rejectionCode,
+            sessionActive: accountValid && !rejectionCode,
             entitlementReason,
             verifiedAt: new Date().toISOString(),
             verifiedBy: auth.uid,

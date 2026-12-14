@@ -40,16 +40,19 @@ async function getFromPg<T>(key: string): Promise<ConfigResult<T> | null> {
 
 async function saveToPg(key: string, value: Record<string, unknown>, updatedByUid?: string): Promise<void> {
   const supabase = getSupabase();
-  if (!supabase || !process.env.NEXT_PUBLIC_SUPABASE_URL) return;
-  try {
-    await supabase.from('system_settings').upsert({
-      key,
-      value,
-      updated_at: new Date().toISOString(),
-      updated_by: updatedByUid || null,
-    });
-  } catch (err) {
-    console.warn(`[config.service] Failed to persist ${key} to system_settings:`, err);
+  if (!supabase || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    throw new Error(`[config.service] Supabase unavailable; cannot persist ${key}`);
+  }
+  // F-ADM-01: Inspect Supabase { error } and fail visibly instead of silently returning 200
+  const { error } = await supabase.from('system_settings').upsert({
+    key,
+    value,
+    updated_at: new Date().toISOString(),
+    updated_by: updatedByUid || null,
+  });
+  if (error) {
+    console.error(`[config.service] Failed to persist ${key} to system_settings:`, error);
+    throw new Error(`Failed to persist ${key}: ${error.message}`);
   }
 }
 

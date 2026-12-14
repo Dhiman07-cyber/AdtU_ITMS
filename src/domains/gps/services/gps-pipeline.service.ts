@@ -226,10 +226,10 @@ export async function processLocationUpdate(raw: LocationUpdate): Promise<Pipeli
     return { accepted: false, reason: session.reason, errorClass, normalized };
   }
 
-  // Enrich authoritative tripId and routeId from session lock if omitted in raw packet (Fix 6)
-  normalized.tripId = normalized.tripId || session.tripId || '';
-  normalized.routeId = normalized.routeId || session.routeId || '';
-  normalized.shift = normalized.shift || session.shift || '';
+  // F-GPS-03: Authoritative active_trips session values MUST take precedence over client body fields
+  normalized.tripId = session.tripId || normalized.tripId || '';
+  normalized.routeId = session.routeId || normalized.routeId || '';
+  normalized.shift = session.shift || normalized.shift || '';
 
   // ── Multi-instance-safe jump/replay guard ──────────────────────────────────
   // atomicGpsGuardAndUpdate executes a Lua script in Redis that atomically
@@ -292,7 +292,7 @@ export async function processLocationUpdate(raw: LocationUpdate): Promise<Pipeli
     routeId: normalized.routeId,
     lat: normalized.lat,
     lng: normalized.lng,
-    shift: (raw as any).shift || session.shift,
+    shift: session.shift || normalized.shift,
   }).catch(() => {});
 
   appLogger.debug('gps', 'location_accepted', { ...logCtx, lat: normalized.lat, lng: normalized.lng, latencyMs: Date.now() - start });

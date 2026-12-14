@@ -284,6 +284,7 @@ class PaymentsSupabaseService {
 
                 // ENCRYPTED PII FIELDS - stored in existing columns
                 student_name: input.studentName ? encryptData(input.studentName) : null,
+                student_id: input.studentId ? encryptData(input.studentId) : null,
                 // Plaintext offline transaction reference to support unique index enforcement (idx_payments_unique_offline_tx_id)
                 offline_transaction_id: input.offlineTransactionId ? input.offlineTransactionId.trim() : null,
 
@@ -495,15 +496,22 @@ class PaymentsSupabaseService {
                 try {
                     const { data: pendingRow } = await this.supabase
                         .from('payments')
-                        .select('payment_id, status')
+                        .select('payment_id, status, metadata')
                         .or(`razorpay_order_id.eq.${input.razorpayOrderId},payment_id.eq.${input.razorpayOrderId}`)
                         .eq('status', 'Pending')
                         .maybeSingle();
 
                     if (pendingRow) {
+                        const mergedRecord = {
+                            ...record,
+                            metadata: {
+                                ...((pendingRow as any).metadata || {}),
+                                ...((record.metadata as Record<string, unknown>) || {}),
+                            },
+                        };
                         const { data: updated, error: updateErr } = await this.supabase
                             .from('payments')
-                            .update(record)
+                            .update(mergedRecord)
                             .eq('payment_id', pendingRow.payment_id)
                             .eq('status', 'Pending')
                             .select('payment_id')

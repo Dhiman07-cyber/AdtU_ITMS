@@ -208,8 +208,8 @@ export const POST = withSecurity(
             }, { status: 429 });
         }
 
-        // FIX 38: Remove silent route_1 fallback
-        const targetRouteId = routeId || studentData.route_id || studentData.routeId || activeTripRes.data?.route_id;
+        // F-GPS-03: Authoritative active trip / student profile route takes precedence over client body routeId
+        const targetRouteId = activeTripRes.data?.route_id || studentData.route_id || studentData.routeId || routeId;
         if (!targetRouteId) {
             return NextResponse.json(
                 { error: 'Unable to resolve assigned route for waiting flag verification.', code: 'ROUTE_UNRESOLVED' },
@@ -234,40 +234,50 @@ export const POST = withSecurity(
             }, { status: 403 });
         }
 
-        // Lock 2 — Directional & Approaching Bus Window (Zero DB Reads — Uses Redis gps:last:<busId>)
+        // Lock 2 — Directional & Approaching Bus Window (F-GPS-02: fail closed when bus location absent or stale > 120s)
         const tripShift = activeTripRes.data?.shift || 'Morning';
-        const busLoc = await getGpsStateFromRedis(busId);
-        if (busLoc && Number.isFinite(busLoc.lat) && Number.isFinite(busLoc.lng)) {
-            const busCorridor = projectPointToRouteCorridor(
-                { lat: busLoc.lat, lng: busLoc.lng },
-                targetRouteId
-            );
-            const busProgressMeters = busCorridor.routeProgressMeters;
-            const studentProgressMeters = studentCorridor.routeProgressMeters;
+        const effectiveBusId = activeTripRes.data?.bus_id || busId;
+        const busLoc = (await getGpsStateFromRedis(effectiveBusId)) || (effectiveBusId !== busId ? await getGpsStateFromRedis(busId) : null);
+        const MAX_BUS_LOC_AGE_MS = 120 * 1000;
+        const busLocAgeMs = busLoc?.timestamp ? Date.now() - new Date(busLoc.timestamp).getTime() : Infinity;
 
-            const windowCheck = checkApproachingBusWindow(
-                busProgressMeters,
-                studentProgressMeters,
-                tripShift
-            );
+        if (!busLoc || !Number.isFinite(busLoc.lat) || !Number.isFinite(busLoc.lng) || busLocAgeMs > MAX_BUS_LOC_AGE_MS) {
+            return NextResponse.json({
+                success: false,
+                error: 'Live bus GPS location is currently unavailable or stale. Please try again once the bus reports a fresh location.',
+                code: 'BUS_LOCATION_UNAVAILABLE',
+            }, { status: 409 });
+        }
 
-            if (windowCheck.alreadyPassed) {
-                return NextResponse.json({
-                    success: false,
-                    error: 'Your bus has already passed your location on the route.',
-                    code: 'BUS_ALREADY_PASSED',
-                    busDeltaMeters: windowCheck.busDeltaMeters,
-                }, { status: 409 });
-            }
+        const busCorridor = projectPointToRouteCorridor(
+            { lat: busLoc.lat, lng: busLoc.lng },
+            targetRouteId
+        );
+        const busProgressMeters = busCorridor.routeProgressMeters;
+        const studentProgressMeters = studentCorridor.routeProgressMeters;
 
-            if (windowCheck.tooFarUpstream) {
-                return NextResponse.json({
-                    success: false,
-                    error: 'You can raise your waiting flag once the bus is within 4 km of your location.',
-                    code: 'BUS_TOO_FAR_UPSTREAM',
-                    upstreamDistanceMeters: windowCheck.signedAheadMeters,
-                }, { status: 400 });
-            }
+        const windowCheck = checkApproachingBusWindow(
+            busProgressMeters,
+            studentProgressMeters,
+            tripShift
+        );
+
+        if (windowCheck.alreadyPassed) {
+            return NextResponse.json({
+                success: false,
+                error: 'Your bus has already passed your location on the route.',
+                code: 'BUS_ALREADY_PASSED',
+                busDeltaMeters: windowCheck.busDeltaMeters,
+            }, { status: 409 });
+        }
+
+        if (windowCheck.tooFarUpstream) {
+            return NextResponse.json({
+                success: false,
+                error: 'You can raise your waiting flag once the bus is within 4 km of your location.',
+                code: 'BUS_TOO_FAR_UPSTREAM',
+                upstreamDistanceMeters: windowCheck.signedAheadMeters,
+            }, { status: 400 });
         }
 
         // 6. Prepare flag data with exact roadside pickup coordinates

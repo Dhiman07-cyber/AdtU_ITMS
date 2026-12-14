@@ -76,6 +76,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // F-PAY-02: Disabled unsafe legacy ledgerless bulk renewal endpoint (0 UI callers).
+    // All renewals must go through the canonical transactional, ledger-backed flow
+    // at POST /api/renewal-requests/approve-v2 (backed by approve_renewal_with_seat RPC).
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          'Legacy /api/renew-services endpoint is disabled to enforce double-entry ledger integrity. Use /api/renewal-requests/approve-v2.',
+        code: 'LEGACY_ENDPOINT_DISABLED',
+      },
+      { status: 410 }
+    );
+
     const body = await request.json();
     const { renewals, paymentMode, transactionId } = body;
     const actorUid = decodedToken.uid; // Always use authenticated token UID instead of untrusted body parameter

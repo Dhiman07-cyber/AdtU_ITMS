@@ -97,7 +97,7 @@ export const GET = withSecurity(
     const busVariations = getBusIdVariations(busId);
     const { data: studentRows, error: studentErr } = await supabase
       .from('student_profiles')
-      .select('uid, full_name, email, phone, stop_name, shift, profile_photo_url, enrollment_id, faculty, department, status')
+      .select('uid, full_name, stop_name, shift, profile_photo_url, enrollment_id, status')
       .in('bus_id', busVariations)
       .eq('status', 'active');
 
@@ -105,21 +105,18 @@ export const GET = withSecurity(
       return NextResponse.json({ error: `Failed to fetch students: ${studentErr.message}` }, { status: 500 });
     }
 
+    // F-PRV-01: Privacy-minimal student roster for drivers (no email, phone, or personal records)
     let students = (studentRows || []).map((s: any) => ({
       id: s.uid,
       uid: s.uid,
       studentId: s.uid,
       name: s.full_name || 'Student',
       fullName: s.full_name || 'Student',
-      email: s.email,
-      phone: s.phone,
       pickupPoint: s.stop_name || 'Assigned Stop',
       stop_name: s.stop_name,
       shift: s.shift || 'Both',
       profilePhotoUrl: s.profile_photo_url,
       enrollmentId: s.enrollment_id,
-      faculty: s.faculty,
-      department: s.department,
       status: s.status,
     }));
 

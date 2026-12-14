@@ -153,12 +153,12 @@ describe('Master Security Boundaries & Invariant Suite', () => {
       }
     });
 
-    it('falls back to memoryGuard to preserve bus telemetry continuity when Redis is unreachable (Fix 5)', async () => {
+    it('fails closed returning redis_unavailable in production when Redis is unreachable (F-GPS-01)', async () => {
       (process.env as any).NODE_ENV = 'production';
       process.env.REDIS_URL = 'redis://invalid-nonexistent-redis-host:6379';
 
       const result = await atomicGpsGuardAndUpdate('BUS_TEST_FAILCLOSED', 26.1, 91.8, Date.now(), Date.now());
-      expect(result).toBe('ok');
+      expect(result).toBe('redis_unavailable');
     });
   });
 

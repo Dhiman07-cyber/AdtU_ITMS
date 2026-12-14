@@ -132,14 +132,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_fcm_tokens_user_token_hash
 
 -- ── 3. Notifications RLS Policy Update (Fix 11) ──────────────────────────────
 DROP POLICY IF EXISTS "notifications_select_own" ON public.notifications;
-CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT USING (
-    sender_user_id = auth.uid()::text
-    OR recipient_ids @> ARRAY[auth.uid()::text]
-    OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
-    OR target->>'type' IN ('all_users', 'all_role', 'route_based', 'shift_based')
-    OR public.user_has_role(auth.uid()::text, 'admin')
-    OR public.user_has_role(auth.uid()::text, 'moderator')
-    OR public.is_faculty()
+CREATE POLICY "notifications_select_own" ON public.notifications FOR SELECT TO authenticated USING (
+    COALESCE(is_deleted_globally, false) = false
+    AND COALESCE(is_deleted, false) = false
+    AND NOT (COALESCE(hidden_for_user_ids, '{}') @> ARRAY[auth.uid()::text])
+    AND (
+        sender_user_id = auth.uid()::text
+        OR recipient_ids @> ARRAY[auth.uid()::text]
+        OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
+        OR target->>'type' = 'all_users'
+        OR public.user_has_role(auth.uid()::text, 'admin')
+        OR public.user_has_role(auth.uid()::text, 'moderator')
+        OR public.is_faculty()
+    )
 );
 
 -- ── 4. Trip Lock & Lifecycle Functions (Fixes 1, 2, 3, 4, 5, 8, 15) ──────────
@@ -167,20 +172,29 @@ DECLARE
 BEGIN
     v_is_valid_uuid := (p_trip_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
-    -- FIX 5: Match bus_id variations in lookup
-    SELECT * INTO v_trip FROM active_trips
-    WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
-       OR bus_id IN (
-           p_bus_id,
-           REPLACE(p_bus_id, 'bus_', ''),
-           'bus_' || REPLACE(p_bus_id, 'bus_', '')
-       )
-    ORDER BY (trip_id::text = p_trip_id) DESC
-    LIMIT 1
-    FOR UPDATE;
+    -- F-TRP-01: When p_trip_id is provided, match strictly by trip_id (never OR bus_id)
+    IF p_trip_id IS NOT NULL AND p_trip_id <> '' THEN
+        SELECT * INTO v_trip FROM active_trips
+        WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
+        LIMIT 1
+        FOR UPDATE;
+    ELSE
+        SELECT * INTO v_trip FROM active_trips
+        WHERE bus_id IN (
+            p_bus_id,
+            REPLACE(p_bus_id, 'bus_', ''),
+            'bus_' || REPLACE(p_bus_id, 'bus_', '')
+        )
+        LIMIT 1
+        FOR UPDATE;
+    END IF;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', true, 'alreadyEnded', true);
+    END IF;
+
+    IF p_driver_id IS NOT NULL AND p_driver_id <> '' AND v_trip.driver_id <> p_driver_id THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Forbidden: trip is owned by a different driver', 'status', 403);
     END IF;
 
     v_dur_sec := EXTRACT(EPOCH FROM (v_now - v_trip.start_time))::INTEGER;
@@ -546,6 +560,26 @@ BEGIN
     FOR UPDATE;
 
     -- 2. Lock all affected buses in deterministic ascending id order second
+    PERFORM id
+    FROM buses
+    WHERE id IN (
+        SELECT DISTINCT COALESCE(plan->>'toBusId', plan->>'to_bus_id')
+        FROM jsonb_array_elements(p_plans) AS plan
+        WHERE COALESCE(plan->>'toBusId', plan->>'to_bus_id') IS NOT NULL
+          AND COALESCE(plan->>'toBusId', plan->>'to_bus_id') <> ''
+        UNION
+        SELECT DISTINCT bus_id
+        FROM public.student_profiles
+        WHERE uid IN (
+            SELECT DISTINCT COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id')
+            FROM jsonb_array_elements(p_plans) AS elem
+            WHERE COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id') IS NOT NULL
+        )
+        AND bus_id IS NOT NULL
+    )
+    ORDER BY id ASC
+    FOR UPDATE;
+
     SELECT ARRAY_AGG(id ORDER BY id ASC)
     INTO v_affected_buses
     FROM buses
@@ -563,8 +597,7 @@ BEGIN
             WHERE COALESCE(elem->>'studentUid', elem->>'studentId', elem->>'student_id') IS NOT NULL
         )
         AND bus_id IS NOT NULL
-    )
-    FOR UPDATE;
+    );
 
     FOR v_plan IN SELECT * FROM jsonb_array_elements(p_plans) LOOP
         v_student_id  := COALESCE(v_plan->>'studentUid', v_plan->>'studentId', v_plan->>'student_id');
@@ -943,7 +976,7 @@ BEGIN
         processing_lock             = NULL,
         processing_started_at       = NULL,
         processing_lease_expires_at = NULL,
-        processing_result           = 'success',
+        processing_result           = to_jsonb('success'::text),
         processing_completed_at     = NOW(),
         updated_at                  = NOW()
     WHERE application_id = p_application_id;
@@ -1307,6 +1340,31 @@ REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, 
 REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM authenticated;
 REVOKE EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.identity_activate_student_with_capacity(TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, BOOLEAN, TEXT) TO service_role;
+
+-- F-DB-01: Enforce least-privilege ACLs on ALL SECURITY DEFINER functions after DROP/CREATE
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN (
+        SELECT p.oid::regprocedure AS proc_name
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.prosecdef = true
+          AND p.proname NOT IN ('user_has_role', 'is_faculty')
+    ) LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', r.proc_name);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', r.proc_name);
+    END LOOP;
+END $$;
+
+REVOKE ALL ON FUNCTION public.user_has_role(TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.user_has_role(TEXT, TEXT) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_faculty() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_faculty() TO authenticated, service_role;
 
 -- ── 8. Schema Cache Invalidation (Fix 18) ────────────────────────────────────
 NOTIFY pgrst, 'reload schema';

@@ -61,6 +61,7 @@ function makeActiveTripQuery(tripData: any) {
   const chain: any = {};
   chain.eq = vi.fn(() => chain);
   chain.in = vi.fn(() => chain);
+  chain.gt = vi.fn(() => chain);
   chain.maybeSingle = vi.fn().mockResolvedValue({ data: tripData, error: null });
   return {
     select: vi.fn(() => chain),

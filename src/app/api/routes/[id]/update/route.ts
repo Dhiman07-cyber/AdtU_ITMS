@@ -27,11 +27,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       }
     }
 
-    const updated = {
+    // F-FE-02: Only recompute totalStops when stops array is explicitly supplied on partial update
+    const updated: Record<string, any> = {
       ...updatedRouteData,
-      totalStops: Array.isArray(updatedRouteData.stops) ? updatedRouteData.stops.length : 0,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
+    if (Array.isArray(updatedRouteData.stops)) {
+      updated.totalStops = updatedRouteData.stops.length;
+    }
 
     const success = await routeService.update(id, updated);
 

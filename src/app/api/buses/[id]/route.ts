@@ -60,6 +60,48 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       }
     }
 
+    // F-FLT-04: Enforce active-trip and capacity-floor safeguards (parity with PUT /api/buses/update)
+    const existingBus = await getBusById(id);
+    if (!existingBus) {
+      return NextResponse.json({ error: 'Bus not found' }, { status: 404 });
+    }
+
+    if (busData.capacity !== undefined) {
+      const requestedCap = Number(busData.capacity);
+      const minRequired = Math.max(
+        Number((existingBus as any).morningLoad ?? (existingBus as any).morning_load ?? 0),
+        Number((existingBus as any).eveningLoad ?? (existingBus as any).evening_load ?? 0)
+      );
+      if (!Number.isFinite(requestedCap) || requestedCap < minRequired) {
+        return NextResponse.json(
+          { error: `Capacity cannot be reduced below current shift load (${minRequired}).` },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (
+      (busData.status && ['inactive', 'maintenance', 'under-maintenance'].includes(String(busData.status).toLowerCase())) ||
+      (busData.routeId && busData.routeId !== (existingBus as any).routeId && busData.routeId !== (existingBus as any).route_id)
+    ) {
+      const { getSupabaseServer } = await import('@/lib/supabase-server');
+      const { getBusIdVariations } = await import('@/lib/utils');
+      const supabase = getSupabaseServer();
+      const { data: activeTrip } = await supabase
+        .from('active_trips')
+        .select('trip_id')
+        .in('bus_id', getBusIdVariations(id))
+        .eq('status', 'active')
+        .gt('expires_at', new Date().toISOString())
+        .maybeSingle();
+      if (activeTrip) {
+        return NextResponse.json(
+          { error: 'Cannot disable or reroute a bus while an active trip is in progress.' },
+          { status: 409 }
+        );
+      }
+    }
+
     const ok = await updateBus(id, busData);
     if (!ok) return NextResponse.json({ error: 'Failed to update bus' }, { status: 500 });
 

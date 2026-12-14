@@ -1,7 +1,12 @@
 import { getDriverById, updateDriver } from '@/domains/identity';
+import { invalidateActiveTripCache } from '@/domains/gps/services/gps-persistence.service';
+import { adminAuth } from '@/lib/firebase-admin';
 import { withSecurity } from '@/lib/security/api-security';
+import { invalidateDriverStatusCache } from '@/lib/security/driver-status';
 import { invalidateCachedRole } from '@/lib/security/role-cache';
+import { invalidateCachedDeviceSession } from '@/lib/services/device-session-cache';
 import { UIDSchema, validateInput } from '@/lib/security/validation-schemas';
+import { getSupabaseServer } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -44,6 +49,41 @@ export const PATCH = withSecurity(
       });
 
       invalidateCachedRole(id);
+      invalidateDriverStatusCache(id);
+
+      // F-DRV-01: On suspension/deactivation, immediately revoke sessions, active trips & caches
+      if (status === 'suspended' || status === 'inactive') {
+        const supabase = getSupabaseServer();
+        try {
+          const { data: activeTrip } = await supabase
+            .from('active_trips')
+            .select('trip_id, bus_id')
+            .eq('driver_id', id)
+            .eq('status', 'active')
+            .maybeSingle();
+
+          if (activeTrip?.trip_id) {
+            await supabase.rpc('end_trip_atomically', {
+              p_trip_id: activeTrip.trip_id,
+              p_bus_id: activeTrip.bus_id,
+              p_driver_id: id,
+              p_min_duration_seconds: 0,
+              p_ended_reason: `driver_${status}`,
+            });
+            invalidateActiveTripCache(activeTrip.bus_id, id);
+          }
+          await supabase.from('device_sessions').delete().eq('user_id', id);
+          invalidateCachedDeviceSession(id);
+        } catch (cleanupErr) {
+          console.error(`[drivers/${id}/status] Active trip/session revocation warning:`, cleanupErr);
+        }
+
+        if (adminAuth) {
+          await adminAuth.revokeRefreshTokens(id).catch((err) => {
+            console.warn(`[drivers/${id}/status] Failed to revoke Firebase refresh tokens:`, err);
+          });
+        }
+      }
 
       console.log(`Driver ${id} status updated to ${status} by admin ${auth.uid}`);
 

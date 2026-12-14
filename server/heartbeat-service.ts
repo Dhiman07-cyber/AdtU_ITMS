@@ -76,7 +76,11 @@ export class HeartbeatService {
             revokeReason = 'Student profile not found';
           } else if (profile.status !== 'active') {
             revokeReason = `Student status changed to ${profile.status}`;
-          } else if (session.busId && profile.bus_id !== session.busId) {
+          } else if (
+            session.busId &&
+            String(profile.bus_id || '').toLowerCase().replace(/^bus_/, '') !==
+              String(session.busId).toLowerCase().replace(/^bus_/, '')
+          ) {
             revokeReason = `Assigned bus changed from ${session.busId} to ${profile.bus_id}`;
           } else if (profile.soft_block && new Date(profile.soft_block) <= now) {
             revokeReason = 'Student soft-block period reached';
@@ -103,19 +107,34 @@ export class HeartbeatService {
       }
     }
 
-    // 2. Revalidate non-student roles (moderator, driver, admin) against users table
+    // 2. Revalidate non-student roles (moderator, driver, admin) against users + profile status tables (F-WS-01)
     if (nonStudentSessions.length > 0) {
       const uids = Array.from(new Set(nonStudentSessions.map((s) => s.uid)));
-      const { data: users, error } = await supabase
-        .from('users')
-        .select('uid, role')
-        .in('uid', uids);
+      const modUids = Array.from(new Set(nonStudentSessions.filter((s) => s.role === 'moderator').map((s) => s.uid)));
+      const drvUids = Array.from(new Set(nonStudentSessions.filter((s) => s.role === 'driver').map((s) => s.uid)));
 
-      if (!error && users) {
-        const userMap = new Map(users.map((u) => [u.uid, u.role]));
+      const [usersRes, modsRes, drvsRes] = await Promise.all([
+        supabase.from('users').select('uid, role').in('uid', uids),
+        modUids.length > 0
+          ? supabase.from('moderator_profiles').select('uid, status').in('uid', modUids)
+          : Promise.resolve({ data: [], error: null }),
+        drvUids.length > 0
+          ? supabase.from('driver_profiles').select('uid, status').in('uid', drvUids)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (!usersRes.error && usersRes.data) {
+        const userMap = new Map(usersRes.data.map((u: any) => [u.uid, u.role]));
+        const modStatusMap = new Map((modsRes.data || []).map((m: any) => [m.uid, String(m.status || '').toLowerCase()]));
+        const drvStatusMap = new Map((drvsRes.data || []).map((d: any) => [d.uid, String(d.status || '').toLowerCase()]));
+
         for (const session of nonStudentSessions) {
           const currentRole = userMap.get(session.uid);
-          if (!currentRole || currentRole !== session.role) {
+          const modInactive = session.role === 'moderator' && !modsRes.error && modStatusMap.get(session.uid) !== 'active';
+          const drvStatus = drvStatusMap.get(session.uid);
+          const drvInactive = session.role === 'driver' && !drvsRes.error && drvStatus !== 'active' && drvStatus !== 'reserved';
+
+          if (!currentRole || currentRole !== session.role || modInactive || drvInactive) {
             const entry = connectionRegistry.get(session.socketId);
             if (entry) {
               logger.warn('ws_role_revoked_by_revalidation', {
@@ -123,9 +142,11 @@ export class HeartbeatService {
                 socketId: session.socketId,
                 oldRole: session.role,
                 newRole: currentRole || 'deleted',
+                modInactive,
+                drvInactive,
               });
               try {
-                entry.ws.close(4401, 'Role revoked or modified - please re-authenticate');
+                entry.ws.close(4401, 'Account suspended or role revoked - please re-authenticate');
               } catch {}
               connectionRegistry.unregister(session.socketId);
             }

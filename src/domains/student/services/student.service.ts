@@ -159,18 +159,34 @@ export async function update(id: string, data: Partial<Student>): Promise<void> 
       const newShift = data.shift;
 
       if (newBusId && oldBusId && newBusId !== oldBusId) {
-        // Bus transfer: decrement old bus, increment new bus
-        await decrementBusCapacity(oldBusId, oldShift || undefined).catch(() => {});
-        await incrementBusCapacity(newBusId, newShift || oldShift || undefined).catch(() => {});
+        // F-FLT-06: Claim target bus capacity FIRST (fail closed if full) before releasing old bus
+        await incrementBusCapacity(newBusId, newShift || oldShift || undefined);
+        try {
+          await decrementBusCapacity(oldBusId, oldShift || undefined);
+          await studentRepository.update(id, data);
+        } catch (err) {
+          await decrementBusCapacity(newBusId, newShift || oldShift || undefined).catch(() => {});
+          throw err;
+        }
         const { invalidateBusTripSnapshot } = await import('@/lib/services/trip-snapshot-cache');
         invalidateBusTripSnapshot(oldBusId);
         invalidateBusTripSnapshot(newBusId);
+        invalidateStudentAssignment(id).catch(() => {});
+        return;
       } else if (newShift && oldShift && newShift !== oldShift && oldBusId) {
-        // Shift change on same bus: decrement old shift, increment new shift
-        await decrementBusCapacity(oldBusId, oldShift).catch(() => {});
-        await incrementBusCapacity(oldBusId, newShift).catch(() => {});
+        // F-FLT-06: Claim target shift capacity FIRST (fail closed if full) before releasing old shift
+        await incrementBusCapacity(oldBusId, newShift);
+        try {
+          await decrementBusCapacity(oldBusId, oldShift);
+          await studentRepository.update(id, data);
+        } catch (err) {
+          await decrementBusCapacity(oldBusId, newShift).catch(() => {});
+          throw err;
+        }
         const { invalidateBusTripSnapshot } = await import('@/lib/services/trip-snapshot-cache');
         invalidateBusTripSnapshot(oldBusId);
+        invalidateStudentAssignment(id).catch(() => {});
+        return;
       }
     }
   }

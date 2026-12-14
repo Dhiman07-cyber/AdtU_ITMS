@@ -11,6 +11,8 @@
  */
 
 import { adminAuth } from '@/lib/firebase-admin';
+import { isDriverActive } from '@/lib/security/driver-status';
+import { isModeratorActive } from '@/lib/security/moderator-permissions';
 import { resolveUserRole } from '@/lib/security/role-cache';
 import crypto from 'crypto';
 import { NextRequest,NextResponse } from 'next/server';
@@ -128,6 +130,31 @@ export async function verifyApiAuth(
                     authenticated: false,
                     response: NextResponse.json(
                         { success: false, error: 'Insufficient permissions' },
+                        { status: 403 }
+                    ),
+                };
+            }
+        }
+
+        // 4a. Enforce account active status for moderators (F-ADM-05) and drivers (F-DRV-01)
+        if (role === 'moderator') {
+            const active = await isModeratorActive(uid);
+            if (!active) {
+                return {
+                    authenticated: false,
+                    response: NextResponse.json(
+                        { success: false, error: 'Account suspended or inactive' },
+                        { status: 403 }
+                    ),
+                };
+            }
+        } else if (role === 'driver') {
+            const active = await isDriverActive(uid);
+            if (!active) {
+                return {
+                    authenticated: false,
+                    response: NextResponse.json(
+                        { success: false, error: 'Driver account suspended or inactive' },
                         { status: 403 }
                     ),
                 };

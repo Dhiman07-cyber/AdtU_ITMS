@@ -106,9 +106,19 @@ service cloud.firestore {
     }
 
     match /feedbacks/{feedbackId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
+      // F-DB-09: Enforce strict user ownership on client reads and creates
+      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.keys().hasAll(['user_id', 'message'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 5000;
       allow update, delete: if false;
+    }
+
+    // F-P3-05: Explicit catch-all deny for any unlisted collection
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

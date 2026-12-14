@@ -22,10 +22,19 @@ export const POST = withSecurity(
         return NextResponse.json({ success: true, count: 0 }, { status: 200 });
       }
 
-      await Notification.markMultipleAsRead(notificationIds, auth.uid);
+      // F-NTF-02: Prevent IDOR — filter requested IDs to only notifications visible to this user
+      const visibleNotifications = await Notification.findByUser(auth.uid, 200);
+      const visibleSet = new Set(visibleNotifications.map((n: any) => n.id));
+      const authorizedIds = auth.role === 'admin'
+        ? notificationIds
+        : notificationIds.filter((id) => visibleSet.has(id));
+
+      if (authorizedIds.length > 0) {
+        await Notification.markMultipleAsRead(authorizedIds, auth.uid);
+      }
 
       return NextResponse.json(
-        { success: true, count: notificationIds.length },
+        { success: true, count: authorizedIds.length },
         { status: 200 }
       );
     } catch (error: any) {

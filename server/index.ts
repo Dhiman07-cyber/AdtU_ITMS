@@ -54,20 +54,32 @@ async function main() {
       res.end(JSON.stringify(status));
       return;
     }
-    if (rawUrl === '/metrics') {
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.writeHead(200);
-      res.end(metricsService.prometheus());
-      return;
-    }
-    if (rawUrl === '/metrics/json') {
+    if (rawUrl === '/metrics' || rawUrl === '/metrics/json') {
+      // F-WS-05: Protect /metrics endpoints on public WS_PORT with bearer token auth
+      const expectedToken = process.env.METRICS_TOKEN || process.env.WS_PRIVILEGED_TOKEN || '';
+      const authHeader = String(req.headers.authorization || '');
+      const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!expectedToken || !provided || provided !== expectedToken) {
+        res.setHeader('Content-Type', 'application/json');
+        res.writeHead(401);
+        res.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      if (rawUrl === '/metrics') {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.writeHead(200);
+        res.end(metricsService.prometheus());
+        return;
+      }
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Access-Control-Allow-Origin', '*');
       res.writeHead(200);
       res.end(JSON.stringify(metricsService.snapshot()));
       return;
     }
+    // F-WS-05: Always terminate unmatched HTTP requests instead of hanging
+    res.setHeader('Content-Type', 'application/json');
+    res.writeHead(404);
+    res.end(JSON.stringify({ error: 'Not Found' }));
   });
   wsServer.start(server);
 

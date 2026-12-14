@@ -30,17 +30,22 @@ export const POST = withSecurity(
       }
     }
     if (activeLock && activeLock.driverId === driverUid) {
+      if (requestDeviceId && activeLock.deviceId && activeLock.deviceId !== requestDeviceId) {
+        // F-GPS-04: Reject unhanded-over device conflict instead of silently overwriting device_id
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Another device is currently active for this trip. Complete a device handover before broadcasting GPS.',
+            code: 'DEVICE_SESSION_CONFLICT',
+            requestId,
+          },
+          { status: 409 }
+        );
+      }
       sessionVerified = true;
       if (requestDeviceId) {
-        if (activeLock.deviceId !== requestDeviceId) {
-          // Same driver logged in on new device (phone swap/spare device) -> update session cleanly
+        if (!activeLock.deviceId) {
           activeLock.deviceId = requestDeviceId;
-          writePromises.push(
-            (async () => {
-              await supabase.from('buses').update({ driver_device_session: requestDeviceId }).eq('id', busId);
-              await supabase.from('active_trips').update({ device_id: requestDeviceId }).eq('bus_id', busId).eq('driver_id', driverUid).eq('status', 'active');
-            })()
-          );
         }
         setCachedDeviceSession(driverUid, requestDeviceId, Date.now());
       }
@@ -50,26 +55,35 @@ export const POST = withSecurity(
       // Check buses table directly
       const { data: busRow } = await supabase.from('buses').select('driver_device_session, driver_uid').eq('id', busId).maybeSingle();
       if (busRow && (busRow.driver_uid === driverUid || !busRow.driver_uid)) {
-        sessionVerified = true;
-        if (requestDeviceId && busRow.driver_device_session !== requestDeviceId) {
-          writePromises.push(
-            (async () => {
-              await supabase.from('buses').update({ driver_device_session: requestDeviceId, driver_uid: driverUid }).eq('id', busId);
-              await supabase.from('active_trips').update({ device_id: requestDeviceId }).eq('bus_id', busId).eq('driver_id', driverUid).eq('status', 'active');
-            })()
+        if (requestDeviceId && busRow.driver_device_session && busRow.driver_device_session !== requestDeviceId) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'Another device holds the active GPS session for this bus.',
+              code: 'DEVICE_SESSION_CONFLICT',
+              requestId,
+            },
+            { status: 409 }
           );
         }
+        sessionVerified = true;
         if (requestDeviceId) {
           setCachedDeviceSession(driverUid, requestDeviceId, Date.now());
         }
-      } else {
-        let sessionData = getCachedDeviceSession(driverUid);
-        if (sessionData && requestDeviceId && sessionData.deviceId !== requestDeviceId) {
-          // Same driver switching devices -> auto-update without error
-          setCachedDeviceSession(driverUid, requestDeviceId, Date.now());
-          sessionVerified = true;
-        }
       }
+    }
+
+    // F-GPS-04: Enforce sessionVerified gate when requestDeviceId is supplied
+    if (requestDeviceId && !sessionVerified) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Device session could not be verified for this bus.',
+          code: 'DEVICE_SESSION_UNVERIFIED',
+          requestId,
+        },
+        { status: 403 }
+      );
     }
 
     const numLat = Number(lat);
@@ -103,21 +117,21 @@ export const POST = withSecurity(
       return NextResponse.json({ error: result.reason }, { status: isUnavailable ? 503 : 400 });
     }
 
-    // Non-blocking broadcast via WebSocket.
-    // Use pipeline-normalized values (not raw body) so the broadcast is consistent
-    // with what was validated and persisted by the GPS pipeline.
+    // F-GPS-05: Track WS broadcast inside writePromises so serverless runtimes do not freeze before emission
     const norm = result.normalized;
-    emitEvent(`bus_location_${busId}`, 'bus_location_update', {
-      busId,
-      driverUid,
-      lat: norm?.lat ?? numLat,
-      lng: norm?.lng ?? numLng,
-      accuracy: norm?.accuracy ?? accuracy,
-      speed: norm?.speed ?? speed,
-      heading: norm?.heading ?? heading ?? 0,
-      tripId: norm?.tripId || tripId || undefined,
-      timestamp: norm?.timestamp?.toISOString() || (timestamp ? String(timestamp) : new Date().toISOString()),
-    }).catch((err: Error) => console.warn('Location broadcast failed:', err));
+    writePromises.push(
+      emitEvent(`bus_location_${busId}`, 'bus_location_update', {
+        busId,
+        driverUid,
+        lat: norm?.lat ?? numLat,
+        lng: norm?.lng ?? numLng,
+        accuracy: norm?.accuracy ?? accuracy,
+        speed: norm?.speed ?? speed,
+        heading: norm?.heading ?? heading ?? 0,
+        tripId: norm?.tripId || tripId || undefined,
+        timestamp: norm?.timestamp?.toISOString() || (timestamp ? String(timestamp) : new Date().toISOString()),
+      }).catch((err: Error) => console.warn('Location broadcast failed:', err))
+    );
 
 
     // Persist heartbeat to PostgreSQL active_trips (throttled to 1 write/bus/45s).
@@ -127,12 +141,13 @@ export const POST = withSecurity(
     if (shouldWriteHeartbeat(busId, nowMs)) {
       const extendedExpiresAt = new Date(nowMs + 7200 * 1000).toISOString();
       const currentLock = getPositiveTripLock(driverUid, busId);
+      // F-GPS-03: Never let client routeId/shift override authoritative pipeline/lock metadata
       setActiveTripCache(busId, {
-        tripId: norm?.tripId || tripId || currentLock?.tripId || 'unknown_trip',
+        tripId: norm?.tripId || currentLock?.tripId || tripId || 'unknown_trip',
         driverId: driverUid,
-        routeId: routeId || currentLock?.routeId || norm?.routeId,
-        shift: (body as any).shift || norm?.shift || currentLock?.shift,
-        deviceId: requestDeviceId || currentLock?.deviceId || undefined,
+        routeId: norm?.routeId || currentLock?.routeId || routeId,
+        shift: norm?.shift || currentLock?.shift || (body as any).shift,
+        deviceId: currentLock?.deviceId || requestDeviceId || undefined,
         expiresAtMs: nowMs + 7200 * 1000,
       });
       writePromises.push(

@@ -69,7 +69,8 @@ export const POST = withSecurity(
         }
       }
 
-      await Notification.markAsRead(auth.uid, id);
+      // F-NTF-02: Pass canonical argument order (notificationId, userId)
+      await Notification.markAsRead(id, auth.uid);
 
       return NextResponse.json({ success: true }, { status: 200 });
     } catch (error: any) {

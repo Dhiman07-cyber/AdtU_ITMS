@@ -48,6 +48,7 @@ export const POST = withSecurity(
       .eq('driver_id', driverUid)
       .in('bus_id', getBusIdVariations(flagData.bus_id))
       .eq('status', 'active')
+      .gt('expires_at', new Date().toISOString())
       .maybeSingle();
 
     if (!activeTrip) {

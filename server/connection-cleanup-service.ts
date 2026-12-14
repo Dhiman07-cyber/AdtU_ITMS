@@ -6,11 +6,12 @@ import { heartbeatService } from './heartbeat-service';
 export class ConnectionCleanupService {
   cleanup(socketId: string): void {
     const session = sessionManager.get(socketId);
+    // F-WS-03: Snapshot session.subscriptions into disconnectedSessions BEFORE unsubscribeAll() clears the Set
+    sessionManager.delete(socketId);
     if (session) {
       subscriptionManager.unsubscribeAll(socketId, session);
     }
     heartbeatService.cleanup(socketId);
-    sessionManager.delete(socketId);
     connectionRegistry.unregister(socketId);
   }
 

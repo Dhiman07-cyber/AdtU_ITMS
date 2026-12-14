@@ -1,5 +1,7 @@
-import { getDriverById,deleteDriver as removeDriver,updateDriver } from '@/domains/identity';
+import { getDriverById,updateDriver } from '@/domains/identity';
+import { deleteUserAndData } from '@/lib/cleanup-helpers';
 import { verifyApiAuth } from '@/lib/security/api-auth';
+import { invalidateDriverStatusCache } from '@/lib/security/driver-status';
 import { requireModeratorPermission } from '@/lib/security/moderator-permissions';
 import { NextResponse } from 'next/server';
 
@@ -82,7 +84,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { id } = await params;
     if (!id) return NextResponse.json({ error: 'Driver ID is required' }, { status: 400 });
 
-    await removeDriver(id);
+    // F-DRV-02: Delegate to canonical atomic deletion (PG driver_profiles + users + bus unassign + Firebase Auth)
+    const result = await deleteUserAndData(id, 'driver');
+    invalidateDriverStatusCache(id);
+    if (!result.success) {
+      return NextResponse.json({ error: result.error || 'Failed to delete driver' }, { status: 500 });
+    }
 
     return NextResponse.json({ success: true, message: 'Driver deleted successfully' });
   } catch (error) {

@@ -62,18 +62,33 @@ export async function tripStartPreflight(driverId: string, busId: string): Promi
     return { authorized: false, reason: `Bus is currently ${busData.status} and cannot start a trip`, conflict: false };
   }
 
-  // Check driver assignment (compare using normalized bus IDs)
+  // Check driver account status and bus assignment (F-DRV-01)
   const driverProfile = driverProfileResult?.data;
-  if (driverProfile) {
-    const driverBusId = driverProfile.assigned_bus_id || driverProfile.bus_id;
-    if (driverBusId && !driverProfile.is_reserved && normalizeBusId(driverBusId) !== normalizeBusId(busId)) {
-      return {
-        authorized: false,
-        reason: `You are assigned to bus ${driverBusId}, but attempting to start a trip on bus ${busId}`,
-        busData,
-        conflict: false,
-      };
-    }
+  if (!driverProfile) {
+    return {
+      authorized: false,
+      reason: 'Driver profile not found',
+      busData,
+      conflict: false,
+    };
+  }
+  const driverStatus = String(driverProfile.status || '').toLowerCase().trim();
+  if (driverStatus !== 'active' && driverStatus !== 'reserved') {
+    return {
+      authorized: false,
+      reason: `Driver account is currently ${driverStatus || 'inactive'} and cannot start a trip`,
+      busData,
+      conflict: false,
+    };
+  }
+  const driverBusId = driverProfile.assigned_bus_id || driverProfile.bus_id;
+  if (driverBusId && !driverProfile.is_reserved && normalizeBusId(driverBusId) !== normalizeBusId(busId)) {
+    return {
+      authorized: false,
+      reason: `You are assigned to bus ${driverBusId}, but attempting to start a trip on bus ${busId}`,
+      busData,
+      conflict: false,
+    };
   }
 
   // 1. Check if the driver is already participating in an active trip on another vehicle (Invariant 1)

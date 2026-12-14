@@ -189,7 +189,7 @@ export function useModeratorPermissions(): UseModeratorPermissionsReturn {
             isMounted = false;
             if (pollInterval) clearInterval(pollInterval);
         };
-    }, [currentUser?.uid, userData?.role]);
+    }, [currentUser?.uid, userData?.role, userData?.status]);
 
     return {
         permissions,

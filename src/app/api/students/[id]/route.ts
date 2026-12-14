@@ -1,6 +1,7 @@
 import { getById } from '@/domains/student';
 import { verifyApiAuth } from '@/lib/security/api-auth';
 import { requireModeratorPermission } from '@/lib/security/moderator-permissions';
+import { getBusIdVariations } from '@/lib/utils';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
 
@@ -28,23 +29,43 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
 
     // Driver access check: drivers may only view students assigned to a bus
-    // on which they currently hold an active trip (e.g. QR-scan verification).
+    // on which they currently hold a non-expired active trip (F-PRV-01).
     if (auth.role === 'driver') {
       const studentBusId = student.busId || (student as any).bus_id;
       if (!studentBusId) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
       const supabase = getSupabaseServer();
+      const busVariations = getBusIdVariations(studentBusId);
       const { data: activeTrip } = await supabase
         .from('active_trips')
         .select('trip_id')
         .eq('driver_id', auth.uid)
-        .eq('bus_id', studentBusId)
+        .in('bus_id', busVariations)
         .eq('status', 'active')
+        .gt('expires_at', new Date().toISOString())
         .maybeSingle();
       if (!activeTrip) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+
+      // F-PRV-01: Privacy-minimal boarding payload for drivers (no phone, email, DOB, bloodGroup, address, parentPhone, or payments)
+      return NextResponse.json({
+        id: student.id || student.uid,
+        uid: student.uid || student.id,
+        name: student.fullName || student.name || '',
+        fullName: student.fullName || student.name || '',
+        enrollmentId: student.enrollmentId || '',
+        gender: student.gender || '',
+        busId: studentBusId,
+        routeId: student.routeId || (student as any).route_id || '',
+        shift: student.shift || '',
+        stop_name: student.stop_name || (student as any).pickupPoint || '',
+        pickupPoint: student.stop_name || (student as any).pickupPoint || '',
+        status: student.status || 'active',
+        validUntil: student.validUntil || (student as any).valid_until || null,
+        profilePhotoUrl: student.profilePhotoUrl || '',
+      });
     }
 
     // Format the date of birth to ensure it's in YYYY-MM-DD format (if present)

@@ -1,9 +1,55 @@
 import { verifyCronAuth } from '@/lib/security/cron-auth';
+import { decryptData } from '@/lib/security/encryption.service';
 import { paymentsSupabaseService } from '@/lib/services/payments-supabase';
-import { fetchOrderPayments } from '@/lib/payment/razorpay.service';
+import { fetchOrderDetails, fetchOrderPayments } from '@/lib/payment/razorpay.service';
 import { processCapturedPayment, recoverPaymentEntitlement } from '@/lib/payment/payment.service';
 import { createAuditEvent } from '@/domains/audit';
 import { NextRequest, NextResponse } from 'next/server';
+
+function extractCapturedPayment(providerPayments: any): any | undefined {
+  const items = Array.isArray(providerPayments)
+    ? providerPayments
+    : Array.isArray(providerPayments?.items)
+      ? providerPayments.items
+      : [];
+  return items.find((p: any) => p?.status === 'captured');
+}
+
+async function validateAndBuildTrustedReconciliationNotes(
+  captured: any,
+  record: any,
+  orderId: string,
+  source: string
+): Promise<{ valid: true; notes: Record<string, any> } | { valid: false; reason: string }> {
+  const orderInfo = await fetchOrderDetails(orderId);
+  if (captured.currency && String(captured.currency).toUpperCase() !== 'INR') {
+    return { valid: false, reason: `Non-INR currency rejected: ${captured.currency}` };
+  }
+  if (orderInfo?.currency && String(orderInfo.currency).toUpperCase() !== 'INR') {
+    return { valid: false, reason: `Non-INR order currency rejected: ${orderInfo.currency}` };
+  }
+  if (orderInfo?.amount != null && Number(captured.amount) !== Number(orderInfo.amount)) {
+    return {
+      valid: false,
+      reason: `Captured amount (${captured.amount}) does not match authoritative order amount (${orderInfo.amount})`,
+    };
+  }
+
+  const decryptedStudentId = record.student_id ? decryptData(record.student_id) : undefined;
+  const trustedOrderNotes = (orderInfo?.notes || {}) as Record<string, any>;
+  const paymentNotes = (captured.notes || {}) as Record<string, any>;
+
+  return {
+    valid: true,
+    notes: {
+      ...paymentNotes,
+      ...trustedOrderNotes,
+      userId: record.student_uid || trustedOrderNotes.userId || paymentNotes.userId,
+      studentId: decryptedStudentId || trustedOrderNotes.studentId || paymentNotes.studentId,
+      source,
+    },
+  };
+}
 
 /**
  * Concurrency guard for background reconciliation sweep.
@@ -74,21 +120,27 @@ export async function GET(request: NextRequest) {
 
         try {
           const providerPayments = await fetchOrderPayments(orderId);
-          const captured = providerPayments.find((p: any) => p.status === 'captured');
+          const captured = extractCapturedPayment(providerPayments);
 
           if (captured) {
+            const validated = await validateAndBuildTrustedReconciliationNotes(
+              captured,
+              record,
+              orderId,
+              'automated_cron_reconciliation_sweep'
+            );
+            if ('reason' in validated) {
+              console.warn(`[PaymentReconciliationCron] Skipping recent order ${orderId}: ${validated.reason}`);
+              failedCount++;
+              continue;
+            }
             console.log(`[PaymentReconciliationCron] Reconciling recent captured payment ${captured.id} for order ${orderId}...`);
             const result = await processCapturedPayment({
               paymentId: captured.id,
               orderId: orderId,
               amount: captured.amount / 100,
               method: 'Online',
-              notes: {
-                ...(captured.notes || {}),
-                userId: record.student_uid || (captured.notes?.userId),
-                studentId: record.student_id || (captured.notes?.studentId),
-                source: 'automated_cron_reconciliation_sweep',
-              },
+              notes: validated.notes,
             });
 
             if (result.status === 'success') {
@@ -136,21 +188,27 @@ export async function GET(request: NextRequest) {
 
         try {
           const providerPayments = await fetchOrderPayments(orderId);
-          const captured = providerPayments.find((p: any) => p.status === 'captured');
+          const captured = extractCapturedPayment(providerPayments);
 
           if (captured) {
+            const validated = await validateAndBuildTrustedReconciliationNotes(
+              captured,
+              record,
+              orderId,
+              'automated_cron_reconciliation_sweep_stale'
+            );
+            if ('reason' in validated) {
+              console.warn(`[PaymentReconciliationCron] Skipping stale order ${orderId}: ${validated.reason}`);
+              failedCount++;
+              continue;
+            }
             console.log(`[PaymentReconciliationCron] Reconciling STALE captured payment ${captured.id} for order ${orderId}...`);
             const result = await processCapturedPayment({
               paymentId: captured.id,
               orderId: orderId,
               amount: captured.amount / 100,
               method: 'Online',
-              notes: {
-                ...(captured.notes || {}),
-                userId: record.student_uid || (captured.notes?.userId),
-                studentId: record.student_id || (captured.notes?.studentId),
-                source: 'automated_cron_reconciliation_sweep_stale',
-              },
+              notes: validated.notes,
             });
 
             if (result.status === 'success') {

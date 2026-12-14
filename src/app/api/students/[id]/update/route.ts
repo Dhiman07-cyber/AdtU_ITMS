@@ -35,6 +35,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       }
       if (ALLOWED_FIELDS.has(key)) {
         if (key === 'shift') {
+          // F-FLT-06: Shift is a capacity-sensitive field restricted to admins (parity with admin/update-user)
+          if (auth.role !== 'admin') {
+            return NextResponse.json(
+              { error: 'Forbidden: Only administrators can modify student shift assignments.' },
+              { status: 403 }
+            );
+          }
           // Students may ONLY have 'Morning' or 'Evening' - use canonical validation
           const normalized = normalizeShift(value as string);
           if (normalized !== 'Morning' && normalized !== 'Evening') {

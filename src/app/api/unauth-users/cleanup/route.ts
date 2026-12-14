@@ -103,6 +103,23 @@ export async function POST(request: NextRequest) {
 
       // Check if user should be deleted (rejected applications)
       if (userData.status === 'rejected') {
+        // F-ADM-04: Never delete a rejected unauth_user who has an unconsumed/active payment
+        const { data: payments } = await supabase
+          .from('payments')
+          .select('payment_id')
+          .eq('student_uid', userId)
+          .in('status', ['Completed', 'Pending', 'Captured_Pending_Review', 'Duplicate_Pending_Refund'])
+          .limit(1);
+
+        if (payments && payments.length > 0) {
+          cleanupResults.push({
+            userId,
+            action: 'skipped',
+            reason: 'protected_active_or_unconsumed_payment',
+          });
+          continue;
+        }
+
         try {
           await adminAuth.deleteUser(userId);
         } catch (authError: any) {
@@ -143,5 +160,11 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export const GET = POST;
+// F-ADM-04: Do not expose destructive user deletion on HTTP GET
+export async function GET() {
+  return NextResponse.json(
+    { error: 'Method Not Allowed. Use POST for unauth-users cleanup.' },
+    { status: 405 }
+  );
+}
 

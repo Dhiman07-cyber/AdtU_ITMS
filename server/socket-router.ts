@@ -407,8 +407,8 @@ handle('presence', async (ws, session, payload) => {
           const supabase = getSupabaseServer();
           const { data: tripRow } = await supabase
             .from('active_trips')
-            .select('id, shift')
-            .eq('id', tripId)
+            .select('trip_id, shift')
+            .eq('trip_id', tripId)
             .maybeSingle();
 
           if (tripRow?.shift && !areShiftsCompatible(studentShift, tripRow.shift)) {

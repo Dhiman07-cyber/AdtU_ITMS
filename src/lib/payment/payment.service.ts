@@ -1857,38 +1857,30 @@ export async function getPaymentDetails(paymentId: string): Promise<PaymentDetai
  * Check if a payment has already been processed (idempotency check).
  * Canonical implementation — used by webhook and verify-payment routes.
  */
+const TERMINAL_PROCESSED_STATUSES = new Set([
+    'Completed',
+    'Duplicate_Pending_Refund',
+    'Captured_Pending_Review',
+    'Refunded',
+    'Refund_Denied',
+]);
+
 export async function isPaymentProcessed(paymentId: string): Promise<boolean> {
     const isRazorpayId = paymentId.startsWith('pay_') && !paymentId.startsWith('pay_online_');
     if (isRazorpayId) {
         const paymentByRazorpay = await paymentsSupabaseService.getPaymentByRazorpayId(paymentId);
-        if (
-            paymentByRazorpay?.status === 'Completed' ||
-            paymentByRazorpay?.status === 'Duplicate_Pending_Refund' ||
-            paymentByRazorpay?.status === 'Captured_Pending_Review'
-        ) return true;
+        if (paymentByRazorpay?.status && TERMINAL_PROCESSED_STATUSES.has(paymentByRazorpay.status)) return true;
         const payment = await paymentsSupabaseService.getPaymentById(paymentId);
-        return (
-            payment?.status === 'Completed' ||
-            payment?.status === 'Duplicate_Pending_Refund' ||
-            payment?.status === 'Captured_Pending_Review'
-        );
+        return Boolean(payment?.status && TERMINAL_PROCESSED_STATUSES.has(payment.status));
     }
 
     // 1. Check by Primary ID (Supabase)
     const payment = await paymentsSupabaseService.getPaymentById(paymentId);
-    if (
-        payment?.status === 'Completed' ||
-        payment?.status === 'Duplicate_Pending_Refund' ||
-        payment?.status === 'Captured_Pending_Review'
-    ) return true;
+    if (payment?.status && TERMINAL_PROCESSED_STATUSES.has(payment.status)) return true;
 
     // 2. Check by Razorpay ID (Supabase) - In case paymentId passed is a Razorpay ID
     const paymentByRazorpay = await paymentsSupabaseService.getPaymentByRazorpayId(paymentId);
-    if (
-        paymentByRazorpay?.status === 'Completed' ||
-        paymentByRazorpay?.status === 'Duplicate_Pending_Refund' ||
-        paymentByRazorpay?.status === 'Captured_Pending_Review'
-    ) return true;
+    if (paymentByRazorpay?.status && TERMINAL_PROCESSED_STATUSES.has(paymentByRazorpay.status)) return true;
 
     return false;
 }

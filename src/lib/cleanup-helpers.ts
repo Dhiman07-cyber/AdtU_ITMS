@@ -111,29 +111,17 @@ export async function deleteUserAndData(
       }
       console.log(`✅ PostgreSQL database cascade transaction committed for student: ${userId.substring(0,8)}...`);
     } else {
-      // Driver and Moderator - delete profile first, then user table
+      // F-FLT-05: Fail closed on primary PostgreSQL deletion errors instead of reporting false success
       if (userType === 'driver') {
-        try {
-          await deleteDriver(userId);
-          console.log(`Deleted driver profile from PostgreSQL:`, userId.substring(0,8)+'...');
-        } catch (pgDeleteError: any) {
-          console.warn(`Driver profile delete warning:`, pgDeleteError.message);
-        }
+        await deleteDriver(userId);
+        console.log(`Deleted driver profile from PostgreSQL:`, userId.substring(0,8)+'...');
       } else if (userType === 'moderator') {
-        try {
-          await deleteModerator(userId);
-          console.log(`Deleted moderator profile from PostgreSQL:`, userId.substring(0,8)+'...');
-        } catch (pgDeleteError: any) {
-          console.warn(`Moderator profile delete warning:`, pgDeleteError.message);
-        }
+        await deleteModerator(userId);
+        console.log(`Deleted moderator profile from PostgreSQL:`, userId.substring(0,8)+'...');
       }
 
-      try {
-        await deleteUser(userId);
-        console.log(`Deleted user from PostgreSQL:`, userId.substring(0,8)+'...');
-      } catch (pgDeleteError: any) {
-        console.warn(`User with ID ${userId.substring(0,8)}... user table delete warning:`, pgDeleteError.message);
-      }
+      await deleteUser(userId);
+      console.log(`Deleted user from PostgreSQL:`, userId.substring(0,8)+'...');
     }
 
     // Invalidate role cache and permissions immediately
@@ -332,8 +320,9 @@ export async function deleteBusAndData(
       const { invalidateCapacityRouteCache } = await import('@/app/api/buses/capacity/route');
       invalidateCapacityRouteCache();
       console.log('Deleted bus from PostgreSQL:', busId);
-    } catch (pgBusErr) {
+    } catch (pgBusErr: any) {
       console.error('Error deleting bus from PostgreSQL:', pgBusErr);
+      return { success: false, error: pgBusErr?.message || 'Failed to delete bus from PostgreSQL' };
     }
 
     return { success: true };

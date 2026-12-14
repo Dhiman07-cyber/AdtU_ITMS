@@ -224,6 +224,10 @@ export async function POST(request: NextRequest) {
         const now = new Date().toISOString();
 
         if (existingIdx >= 0) {
+          // F-PAY-01: Monotonic refund state guard — never downgrade a terminal 'processed' refund
+          if (currentRefunds[existingIdx]?.status === 'processed') {
+            return NextResponse.json({ status: 'refund_created_ignored_already_processed' }, { status: 200 });
+          }
           currentRefunds[existingIdx] = {
             ...currentRefunds[existingIdx],
             status: refundEntity.status || 'created',
@@ -279,6 +283,10 @@ export async function POST(request: NextRequest) {
         };
 
         if (existingIdx >= 0) {
+          // F-PAY-01: Monotonic refund state guard — never downgrade a terminal 'processed' refund
+          if (currentRefunds[existingIdx]?.status === 'processed') {
+            return NextResponse.json({ status: 'refund_failed_ignored_already_processed' }, { status: 200 });
+          }
           currentRefunds[existingIdx] = {
             ...currentRefunds[existingIdx],
             status: 'failed',

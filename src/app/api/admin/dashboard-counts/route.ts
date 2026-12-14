@@ -5,6 +5,7 @@ import { getDeadlineConfig } from '@/lib/deadline-config-service';
 import { adminDb } from '@/lib/firebase-admin';
 import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
+import { paymentsSupabaseService } from '@/lib/services/payments-supabase';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
 
@@ -44,7 +45,7 @@ export const GET = withSecurity(
         routesList,
         feedbackSnap,
         statusSnap,
-        paymentsSnap,
+        paymentStats,
         systemConfigResult,
         deadlineConfig
       ] = await Promise.all([
@@ -55,7 +56,7 @@ export const GET = withSecurity(
         safeQuery(routeService.getAll(), []),
         adminDb ? safeQuery(adminDb.collection('feedback').where('created_at', '>=', sevenDaysAgo.toISOString()).count().get().then(snap => ({ data: () => ({ count: snap.data().count }) })), { data: () => ({ count: 0 }) }) : Promise.resolve({ data: () => ({ count: 0 }) }),
         safeQuery(supabase.from('active_trips').select('trip_id, bus_id, route_id, driver_id, start_time').eq('status', 'active').gt('expires_at', new Date().toISOString()), fallbackList),
-        safeQuery(supabase.from('payments').select('amount, payment_method, method'), fallbackList),
+        safeQuery<any>(paymentsSupabaseService.getPaymentStats(), { totalRevenue: 0, onlinePayments: 0, offlinePayments: 0 }),
         safeQuery(getSystemConfig(), null),
         safeQuery<any>(getDeadlineConfig(), null)
       ]);
@@ -110,14 +111,10 @@ export const GET = withSecurity(
         };
       });
 
-      // ── 5. Process Payments (Supabase payments ledger) ──
-      let onlinePayments = 0, offlinePayments = 0, totalRevenue = 0;
-      (paymentsSnap.data || []).forEach((p: any) => {
-        const method = (p.payment_method || p.method || p.source || '').toLowerCase().trim();
-        if (method === 'online' || method === 'razorpay') onlinePayments++;
-        else offlinePayments++;
-        totalRevenue += Number(p.amount || 0);
-      });
+      // ── 5. Process Payments (Completed-only aggregation via getPaymentStats) ──
+      const onlinePayments = Number(paymentStats?.onlinePayments || 0);
+      const offlinePayments = Number(paymentStats?.offlinePayments || 0);
+      const totalRevenue = Number(paymentStats?.totalRevenue || 0);
 
       // ── 6. Config Dates ──
       const configDates = {

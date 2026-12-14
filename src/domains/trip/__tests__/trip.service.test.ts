@@ -38,6 +38,7 @@ vi.mock('@/lib/supabase-server', () => {
       from: vi.fn((table: string) => {
         if (table === 'buses') return makeQueryChain(busRow);
         if (table === 'routes') return makeQueryChain(routesRow);
+        if (table === 'driver_profiles') return makeQueryChain({ uid: 'd1', bus_id: 'b1', assigned_bus_id: 'b1', status: 'active', is_reserved: false });
         // active_trips and everything else: return null (no existing data)
         return makeQueryChain(null);
       }),

@@ -49,30 +49,30 @@ export default function ModeratorDashboard() {
     }
   }, [userData, router]);
 
-  // QUOTA-SAFE: One-time fetch on mount, no persistent channels.
-  // Moderator dashboard does not need real-time — data freshness on page load is sufficient.
+  // F-CLN-01: Fetch active trips via authenticated Next.js API instead of direct browser anon Supabase query
   useEffect(() => {
-    if (!supabase) return;
+    if (!currentUser) return;
 
     const fetchData = async () => {
       try {
-        const { data: activeTripsData, error: statusError } = await supabase
-          .from('active_trips')
-          .select('driver_id, bus_id, last_heartbeat, start_time')
-          .eq('status', 'active');
-
-        if (statusError) {
-          console.error('Error fetching active trips:', statusError);
+        const token = await currentUser.getIdToken();
+        const res = await fetch('/api/admin/dashboard-counts', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          console.error('Error fetching active trips:', res.status);
         } else {
-          setDriverStatuses((activeTripsData || []).map(t => ({
-            driver_uid: t.driver_id,
-            bus_id: t.bus_id,
+          const json = await res.json();
+          const activeTripList = json?.data?.activeTripData || [];
+          setDriverStatuses(activeTripList.map((t: any) => ({
+            driver_uid: t.driverUid,
+            bus_id: t.busId,
             status: 'on_trip',
-            last_updated: t.last_heartbeat || t.start_time || new Date().toISOString(),
+            last_updated: t.startTime || new Date().toISOString(),
           })));
         }
 
-        // Notifications are managed via Firestore (not Supabase).
+        // Notifications are managed via API routes.
         // The main /moderator page handles notifications properly.
         setNotifications([]);
       } catch (err) {

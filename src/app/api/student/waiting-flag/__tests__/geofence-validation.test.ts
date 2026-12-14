@@ -89,7 +89,12 @@ function makeRequest(bodyOverrides = {}) {
 describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoint', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetGpsState.mockResolvedValue(null);
+    // F-GPS-02: Default to a fresh approaching bus GPS fix at Six Mile (26.1348, 91.8062)
+    mockGetGpsState.mockResolvedValue({
+      lat: 26.1348,
+      lng: 91.8062,
+      timestamp: new Date().toISOString(),
+    });
     mockIncrementFlagCount.mockResolvedValue(1);
     mockGetFlagCount.mockResolvedValue(0);
     mockFrom.mockImplementation((table: string) => {

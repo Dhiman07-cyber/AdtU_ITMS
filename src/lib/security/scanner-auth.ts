@@ -70,39 +70,53 @@ export async function validateStudentScannerContext(
     );
   }
 
-  // Driver role — allow verification if valid scannerBusId string is provided or driver has assigned context
-  if (typeof scannerBusId === 'string' && scannerBusId.trim()) {
-    return null;
-  }
+  // F-SCN-01: Driver role MUST hold an active non-expired trip, and any supplied scannerBusId
+  // MUST match that active trip's bus_id (never blindly trust caller-supplied scannerBusId).
+  const normalizedInput = typeof scannerBusId === 'string' && scannerBusId.trim()
+    ? scannerBusId.trim()
+    : null;
 
-  const [driverData, userData] = await Promise.all([
-    getDriverById(auth.uid),
-    getUserById(auth.uid),
-  ]);
-
-  const assignedIds = new Set<string>([
-    ...collectAssignedBusIds(driverData as Record<string, unknown> | undefined),
-    ...collectAssignedBusIds(userData as Record<string, unknown> | undefined),
-  ]);
-
-  // Check active_trips in PostgreSQL for dynamic trip lock assignment
   try {
     const supabase = getSupabaseServer();
-    const { data: activeTrips } = await supabase
+    const { data: activeTrip, error } = await supabase
       .from('active_trips')
-      .select('bus_id')
-      .eq('driver_id', auth.uid);
+      .select('trip_id, bus_id, expires_at')
+      .eq('driver_id', auth.uid)
+      .eq('status', 'active')
+      .gt('expires_at', new Date().toISOString())
+      .limit(1)
+      .maybeSingle();
 
-    if (activeTrips && activeTrips.length > 0) {
-      activeTrips.forEach(t => {
-        if (t.bus_id) assignedIds.add(t.bus_id.trim());
-      });
+    if (error) {
+      console.error('[scanner-auth] Failed to query active_trips for driver scanner validation:', error);
+      return NextResponse.json(
+        { status: 'invalid', message: 'Unable to verify active trip for scanner authorization.' },
+        { status: 503 }
+      );
     }
-  } catch (err) {
-    console.warn('Failed to query active_trips for scanner validation:', err);
-  }
 
-  return null;
+    if (!activeTrip?.bus_id) {
+      return NextResponse.json(
+        { status: 'invalid', message: 'An active trip is required to scan student bus passes.' },
+        { status: 403 }
+      );
+    }
+
+    if (normalizedInput && !scannerBusMatchesStudent(normalizedInput, activeTrip.bus_id)) {
+      return NextResponse.json(
+        { status: 'invalid', message: 'Scanner bus does not match your active trip.' },
+        { status: 403 }
+      );
+    }
+
+    return null;
+  } catch (err) {
+    console.error('[scanner-auth] Unexpected error validating driver scanner context:', err);
+    return NextResponse.json(
+      { status: 'invalid', message: 'Unable to verify scanner authorization.' },
+      { status: 503 }
+    );
+  }
 }
 
 export interface ResolvedScannerContext {
@@ -161,8 +175,10 @@ export async function resolveScannerBusId(
     return cached.context;
   }
 
+  // F-SCN-01: Never default driver scannerBusId to untrusted caller input.
+  // Authoritative bus comes strictly from the driver's own non-expired active trip.
   const supabase = getSupabaseServer();
-  let scannerBusId: string | null = normalizedInput;
+  let scannerBusId: string | null = null;
   let activeTripId: string | null = null;
   let tripShift: string | null = null;
   let isTripStale = false;
@@ -189,30 +205,6 @@ export async function resolveScannerBusId(
     }
   } catch (e) {
     console.warn('Failed to resolve active trip for driver scanner:', e);
-  }
-
-  // Fallback: If no active trip, check primary bus
-  if (!scannerBusId) {
-    try {
-      const { data: driverBus } = await supabase
-        .from('buses')
-        .select('id')
-        .or(`primary_driver_uid.eq.${auth.uid},driver_uid.eq.${auth.uid}`)
-        .maybeSingle();
-
-      if (driverBus?.id) {
-        scannerBusId = driverBus.id;
-      } else {
-        const { data: driverProfile } = await supabase
-          .from('driver_profiles')
-          .select('bus_id, assigned_bus_id')
-          .eq('uid', auth.uid)
-          .maybeSingle();
-        scannerBusId = driverProfile?.bus_id || driverProfile?.assigned_bus_id || null;
-      }
-    } catch (e) {
-      console.warn('Failed to resolve driver primary bus fallback for scanner:', e);
-    }
   }
 
   const result: ResolvedScannerContext = {
