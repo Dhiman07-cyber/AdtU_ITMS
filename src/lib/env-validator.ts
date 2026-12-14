@@ -41,7 +41,7 @@ export const ENV_CATALOG: EnvClassification[] = [
     // --- Secrets ---
     { name: 'FIREBASE_CLIENT_EMAIL', category: 'secret', lifecycle: 'runtime', required: true, description: 'Firebase Admin Service Account Email' },
     { name: 'FIREBASE_PRIVATE_KEY', category: 'secret', lifecycle: 'runtime', required: true, description: 'Firebase Admin RSA Private Key' },
-    { name: 'SUPABASE_SERVICE_ROLE_KEY', category: 'secret', lifecycle: 'runtime', required: true, description: 'Supabase Admin Service Role Key' },
+    { name: 'SUPABASE_SECRET_KEY', category: 'secret', lifecycle: 'runtime', required: true, description: 'Supabase Admin Secret Key' },
     { name: 'RAZORPAY_KEY_ID', category: 'secret', lifecycle: 'runtime', required: true, description: 'Razorpay Key ID' },
     { name: 'RAZORPAY_KEY_SECRET', category: 'secret', lifecycle: 'runtime', required: true, description: 'Razorpay Secret Key' },
     { name: 'RAZORPAY_WEBHOOK_SECRET', category: 'secret', lifecycle: 'runtime', required: true, description: 'Razorpay Webhook Verification Secret' },
@@ -90,7 +90,11 @@ export function validateEnvironment(options?: { isWebSocketServer?: boolean }): 
         : ENV_CATALOG.filter(e => e.required).map(e => e.name);
 
     for (const item of ENV_CATALOG) {
-        const value = process.env[item.name];
+        const value = item.name === 'SUPABASE_SECRET_KEY'
+            ? (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
+            : item.name === 'NEXT_PUBLIC_SUPABASE_ANON_KEY'
+            ? (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+            : process.env[item.name];
         if (!value || value.trim() === '') {
             if (requiredKeys.includes(item.name)) {
                 missing.push(item.name);

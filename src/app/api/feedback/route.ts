@@ -217,35 +217,29 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Read feedback from Firestore
+    // Read feedback from Firestore (F-ADM-03: clamp page/limit, remove destructive GET cleanup, fix page >= 2 double-slice)
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '25');
+    const rawPage = Number.parseInt(searchParams.get('page') || '1', 10);
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '25', 10);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 100) : 25;
     const query = searchParams.get('q') || '';
     const from = searchParams.get('from');
     const to = searchParams.get('to');
 
-    // Use server-side pagination when no search/date filters
-    // This avoids loading all entries into memory
+    const hasFilters = Boolean(query || from || to);
     let entries: FeedbackEntry[];
     let total: number;
 
-    if (!query && !from && !to) {
-      // Server-side pagination - efficient for large datasets
+    if (!hasFilters) {
       const result = await readFeedbackPaginated(page, limit);
       entries = result.entries;
       total = result.total;
     } else {
-      // Filters present - fetch all and filter in memory
-      // (Firestore doesn't support full-text search or complex range filters easily)
       entries = await readFeedback();
       total = entries.length;
     }
 
-    // Trigger cleanup of expired feedback (lazy cleanup)
-    entries = await cleanupOldFeedback(entries);
-
-    // Filter by search query (in-memory since we may have fetched all)
     let filtered = entries;
     if (query) {
       const lowerQuery = query.toLowerCase();
@@ -257,32 +251,27 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Filter by date range
     if (from) {
       const fromDate = new Date(from);
       filtered = filtered.filter(entry => new Date(entry.created_at) >= fromDate);
     }
     if (to) {
       const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999); // End of day
+      toDate.setHours(23, 59, 59, 999);
       filtered = filtered.filter(entry => new Date(entry.created_at) <= toDate);
     }
 
-    // Sort by created_at descending (newest first)
     filtered.sort((a, b) =>
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 
-    // Paginate (if we used server-side pagination, this is a no-op for first page)
-    // But needed for filtered results
-    const filteredTotal = filtered.length;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + limit;
-    const paginatedEntries = filtered.slice(startIndex, endIndex);
+    const paginatedEntries = hasFilters
+      ? filtered.slice((page - 1) * limit, page * limit)
+      : filtered;
 
     return NextResponse.json({
       success: true,
-      total: query || from || to ? filteredTotal : total,
+      total: hasFilters ? filtered.length : total,
       page,
       limit,
       items: paginatedEntries

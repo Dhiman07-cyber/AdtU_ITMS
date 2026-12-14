@@ -4144,11 +4144,15 @@ BEGIN
     -- Extract existing refund history
     v_existing_history := COALESCE(v_payment.metadata->'refund_history', '[]'::JSONB);
 
-    -- Check for idempotent replay and accumulate other processed refunds
+    -- Check for idempotent replay, deduplicate prior non-processed entries for this refund_id (F-PAY-01),
+    -- and accumulate other processed refunds
     FOR v_elem IN SELECT * FROM jsonb_array_elements(v_existing_history)
     LOOP
         IF v_elem->>'refund_id' = v_trimmed_ref AND v_elem->>'status' = 'processed' THEN
             v_already_processed := TRUE;
+        ELSIF v_elem->>'refund_id' = v_trimmed_ref THEN
+            -- Replace earlier 'created'/'failed' entry with the canonical 'processed' entry below
+            CONTINUE;
         ELSE
             v_updated_history := v_updated_history || jsonb_build_array(v_elem);
             IF v_elem->>'status' = 'processed' THEN

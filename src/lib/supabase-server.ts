@@ -17,7 +17,7 @@ let _serverClient: SupabaseClient | null = null;
  */
 export function getSupabaseServer(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !key) {
     // Return a Proxy that throws only when code attempts to access its properties/methods at runtime.

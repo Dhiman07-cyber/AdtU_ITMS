@@ -21,6 +21,11 @@ export const GET = withSecurity(
                 return NextResponse.json({ error: 'Invalid moderator ID' }, { status: 400 });
             }
 
+            // Moderators may only read their own permissions; admins may read any
+            if (auth.role === 'moderator' && auth.uid !== id) {
+                return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+            }
+
             const modData = await getModeratorById(id);
 
             if (!modData) {
@@ -44,7 +49,7 @@ export const GET = withSecurity(
         }
     },
     {
-        requiredRoles: ['admin'],
+        requiredRoles: ['admin', 'moderator'],
     }
 );
 

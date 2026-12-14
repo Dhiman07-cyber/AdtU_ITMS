@@ -32,7 +32,7 @@ import { NextResponse } from 'next/server';
 // pause temporarily. 5 min was too aggressive and killed active trips.
 const HEARTBEAT_TIMEOUT_SECONDS = 600;
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export async function GET(request: Request) {
     // Verify cron auth

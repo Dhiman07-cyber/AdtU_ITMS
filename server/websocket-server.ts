@@ -286,14 +286,7 @@ export class WebSocketServer {
         logger.info('audit', { action: 'disconnected', uid: auth.uid!, role: auth.role || 'unknown', socketId, ip });
       });
 
-      ws.on('error', (err) => {
-        // Do NOT call cleanup here — the 'close' event always fires after 'error'
-        // and is the canonical cleanup owner. Calling cleanup twice would produce
-        // a duplicate 'disconnected' audit log and redundant index mutations.
-        metricsService.inc('errors');
-        logger.error('ws_socket_error', { uid: auth.uid!, socketId, error: (err as Error).message, errorClass: 'WEBSOCKET_SEND_FAILED' });
-      });
-
+      // F-P3-01: Removed duplicate ws.on('error') listener (already registered at connection entry)
       metricsService.inc('connectionsAccepted');
     });
 

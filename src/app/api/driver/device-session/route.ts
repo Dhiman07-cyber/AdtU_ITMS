@@ -12,7 +12,7 @@ export const POST = withSecurity(
         const userId = auth.uid;
 
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
         // Use service role key (bypasses RLS)
         if (!supabaseUrl || !supabaseKey) {
@@ -32,8 +32,16 @@ export const POST = withSecurity(
                     .limit(1)
                     .maybeSingle();
 
-                if (error || !data) {
-                    if (error) console.error('Error checking device session:', error);
+                // F-GPS-04: Fail closed on DB error (503) instead of falsely reporting no active session
+                if (error) {
+                    console.error('Error checking device session:', error);
+                    return NextResponse.json(
+                        { error: 'Unable to verify device session', serviceUnavailable: true },
+                        { status: 503 }
+                    );
+                }
+
+                if (!data) {
                     return NextResponse.json({ isCurrentDevice: true, hasActiveSession: false });
                 }
 

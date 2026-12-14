@@ -90,15 +90,10 @@ export const GET = withSecurity(
         let studentData = studentDataRes as Record<string, any> | null;
         const appRow = appRes?.data;
 
-        // FIX 19: Prioritize Active student_profiles Over Stale applications
-        // If student_profiles exists and is active (or has bus/route assigned), treat as active student.
-        // NEVER overwrite student.status with leftover applications.state!
+        // F-FE-01: Preserve authoritative student_profiles.status — never overwrite
+        // suspended, inactive, revoked, expired, or pending_deletion to 'active'.
         let renewalApplication: any = null;
         if (studentData) {
-            const hasActiveMarkers = studentData.status === 'active' || !!studentData.busId || !!studentData.bus_id;
-            if (hasActiveMarkers && studentData.status !== 'soft_blocked' && studentData.status !== 'hard_blocked') {
-                studentData.status = 'active';
-            }
             if (appRow && (appRow.application_type === 'renewal' || appRow.form_data?.isRenewal) &&
                 ['submitted', 'awaiting_verification', 'pending_seat_allocation'].includes(appRow.state)) {
                 renewalApplication = appRow;
@@ -235,9 +230,28 @@ export const GET = withSecurity(
             supabase.from('waiting_flags').select('id, student_uid, bus_id, status, trip_id, stop_name, created_at, expires_at').eq('student_uid', uid).in('status', ['raised', 'acknowledged', 'waiting']).limit(1)
         ]);
 
-        // Process Bus & Route
-        const bus = busData || null;
-        const route = dbRoute ? { ...dbRoute, active: dbRoute.status === 'active' } : null;
+        // Process Bus & Route (normalize snake_case PG columns to camelCase while preserving raw fields)
+        const bus = busData ? {
+            ...busData,
+            busId: busData.id || busData.busId,
+            busNumber: busData.bus_number || busData.busNumber,
+            routeId: busData.route_id || busData.routeId,
+            routeName: busData.route_name || busData.routeName,
+            totalCapacity: busData.capacity ?? busData.totalCapacity,
+            currentMembers: busData.current_members ?? busData.currentMembers ?? 0,
+            morningLoad: busData.morning_load ?? busData.morningLoad ?? 0,
+            eveningLoad: busData.evening_load ?? busData.eveningLoad ?? 0,
+            primaryDriverUid: busData.primary_driver_uid || busData.driver_uid || busData.assigned_driver_id || busData.primaryDriverUid,
+            driverName: busData.driver_name || busData.driverName,
+        } : null;
+        const route = dbRoute ? {
+            ...dbRoute,
+            routeId: dbRoute.id || dbRoute.routeId,
+            routeName: dbRoute.route_name || dbRoute.routeName,
+            stops: Array.isArray(dbRoute.stops) ? dbRoute.stops : [],
+            totalStops: Array.isArray(dbRoute.stops) ? dbRoute.stops.length : 0,
+            active: dbRoute.status ? dbRoute.status === 'active' : true,
+        } : null;
 
         // Process Trip Status (Match student shift strictly with trip shift)
         const studentShift = studentData.shift;
@@ -280,7 +294,22 @@ export const GET = withSecurity(
             }
         } else {
             // Bus is Off-Duty: resolve Primary Driver
-            const primaryDriverUid = bus?.primaryDriverUid || bus?.driverUID || bus?.primary_driver_uid || bus?.driver_uid;
+            let primaryDriverUid = bus?.primaryDriverUid || bus?.driverUID || bus?.primary_driver_uid || bus?.driver_uid || bus?.assigned_driver_id;
+
+            // Fallback: look up driver_profiles assigned to this bus if buses.primary_driver_uid is unset
+            if (!primaryDriverUid && canonicalBusId) {
+                const busVars = getBusIdVariations(canonicalBusId);
+                const { data: assignedDriver } = await supabase
+                    .from('driver_profiles')
+                    .select('uid')
+                    .or(`bus_id.in.(${busVars.join(',')}),assigned_bus_id.in.(${busVars.join(',')})`)
+                    .limit(1)
+                    .maybeSingle();
+                if (assignedDriver?.uid) {
+                    primaryDriverUid = assignedDriver.uid;
+                }
+            }
+
             if (primaryDriverUid) {
                 const primaryDriver = await getCachedDriverDisplay(primaryDriverUid, supabase);
 

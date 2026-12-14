@@ -268,14 +268,15 @@ export async function pgFindNotificationById(
  * Find expired notifications (where expires_at <= NOW()).
  * Used by cleanup cron (every 3 days).
  */
-export async function pgFindExpiredNotifications(): Promise<NotificationRecord[]> {
+export async function pgFindExpiredNotifications(limit = 500): Promise<NotificationRecord[]> {
   const db = getSupabaseServer();
 
   const { data, error } = await db
     .from('notifications')
     .select(PG_NOTIFICATION_COLUMNS)
     .not('expires_at', 'is', null)
-    .lte('expires_at', new Date().toISOString());
+    .lte('expires_at', new Date().toISOString())
+    .limit(limit);
 
   if (error) {
     throw new Error(`NotificationRepository (PG) findExpired failed: ${error.message}`);
@@ -396,7 +397,7 @@ export async function pgBulkDeleteNotifications(ids: string[]): Promise<number> 
 
   const { error, count } = await db
     .from('notifications')
-    .delete()
+    .delete({ count: 'exact' })
     .in('id', ids);
 
   if (error) {

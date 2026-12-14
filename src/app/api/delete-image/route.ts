@@ -62,7 +62,17 @@ export async function POST(request: NextRequest) {
     const { resolveUserRole } = await import('@/lib/security/role-cache');
     const userRole = await resolveUserRole(user.uid);
     if (!['admin', 'moderator'].includes(userRole.role)) {
-      if (!publicId.includes(user.uid)) {
+      // F-ADM-05: Enforce strict path-segment or boundary-delimited UID ownership instead of naive substring match
+      const segments = publicId.split('/');
+      const lastSegment = segments[segments.length - 1] || '';
+      const ownsAsset =
+        segments.includes(user.uid) ||
+        lastSegment === user.uid ||
+        lastSegment.startsWith(`${user.uid}_`) ||
+        lastSegment.startsWith(`${user.uid}-`) ||
+        lastSegment.endsWith(`_${user.uid}`) ||
+        lastSegment.endsWith(`-${user.uid}`);
+      if (!ownsAsset) {
         return NextResponse.json(
           { error: 'Forbidden: You can only delete your own uploaded images' },
           { status: 403 }

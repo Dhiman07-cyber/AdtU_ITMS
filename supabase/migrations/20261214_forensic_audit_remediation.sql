@@ -584,7 +584,37 @@ USING (
     OR public.user_has_role(auth.uid()::text, 'moderator')
 );
 
--- ── 8. Global SECURITY DEFINER ACL Lock-Down (F-DB-01, F-DB-07, F-DB-11) ────
+-- ── 8. Additional Trigger & Application Lock Hardening (F-DB-05, F-DB-11) ───
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'protect_completed_payments'
+    ) THEN
+        ALTER FUNCTION public.protect_completed_payments() SET search_path = public;
+    END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.cleanup_abandoned_application_locks()
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_cleaned INTEGER;
+BEGIN
+    UPDATE public.applications
+    SET processing_lock = NULL,
+        processing_started_at = NULL,
+        processing_lease_expires_at = NULL,
+        processing_result = to_jsonb('expired'::text),
+        processing_completed_at = NOW()
+    WHERE processing_lock IS NOT NULL
+      AND processing_lease_expires_at < NOW()
+      AND processing_completed_at IS NULL;
+    GET DIAGNOSTICS v_cleaned = ROW_COUNT;
+    RETURN jsonb_build_object('cleaned', v_cleaned);
+END;
+$$;
+
+-- ── 9. Global SECURITY DEFINER ACL Lock-Down (F-DB-01, F-DB-07, F-DB-11) ────
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 DO $$

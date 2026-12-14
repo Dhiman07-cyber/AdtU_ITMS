@@ -21,7 +21,7 @@ export const GET = withSecurity(
         const [profileQueryRes, activeTripRes] = await Promise.all([
             supabase
                 .from('driver_profiles')
-                .select('uid, full_name, license_number, employee_id, joining_date, status, bus_id, route_id')
+                .select('uid, full_name, license_number, employee_id, joining_date, status, bus_id, route_id, assigned_bus_id, assigned_route_id, shift, phone, profile_photo_url')
                 .eq('uid', uid)
                 .maybeSingle(),
             supabase
@@ -32,38 +32,14 @@ export const GET = withSecurity(
                 .maybeSingle()
         ]);
 
-        let driverProfile = profileQueryRes.data;
+        const driverProfile = profileQueryRes.data;
 
-        // Fallback: If driver_profiles row is missing, check users table and auto-create profile
+        // F-DRV-02: Never auto-provision/resurrect a deleted driver_profiles row on a read endpoint
         if (!driverProfile) {
-            const { data: userData } = await supabase
-                .from('users')
-                .select('uid, name, email, role')
-                .eq('uid', uid)
-                .maybeSingle();
-
-            const fallbackName = userData?.name || auth.name || 'Driver';
-            const fallbackEmail = userData?.email || auth.email || '';
-
-            const newProfile = {
-                uid,
-                email: fallbackEmail,
-                full_name: fallbackName,
-                license_number: 'N/A',
-                employee_id: 'N/A',
-                joining_date: new Date().toISOString(),
-                status: 'active',
-                bus_id: null,
-                route_id: null,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
-            };
-
-            await supabase
-                .from('driver_profiles')
-                .upsert(newProfile, { onConflict: 'uid' });
-
-            driverProfile = newProfile;
+            return NextResponse.json(
+                { error: 'Driver profile not found or account has been removed.' },
+                { status: 403 }
+            );
         }
 
         const activeTrip = activeTripRes.data;
@@ -105,10 +81,10 @@ export const GET = withSecurity(
         const busVariations = busId ? getBusIdVariations(busId) : [];
         const [busResult, routeResult, totalStudentsRes, morningStudentsRes, eveningStudentsRes, waitingFlagsRes, allBusesRes, allActiveTripsRes, activeRosterRes] = await Promise.all([
             busId
-                ? supabase.from('buses').select('id, bus_number, status, current_members, capacity, route_id, morning_load, evening_load').in('id', busVariations).maybeSingle()
+                ? supabase.from('buses').select('id, bus_number, status, current_members, capacity, route_id, morning_load, evening_load, shift').in('id', busVariations).maybeSingle()
                 : Promise.resolve({ data: null, error: null }),
             routeId
-                ? supabase.from('routes').select('id, route_name, stops, total_stops').eq('id', routeId).maybeSingle()
+                ? supabase.from('routes').select('id, route_name, stops').eq('id', routeId).maybeSingle()
                 : Promise.resolve({ data: null, error: null }),
             busVariations.length > 0
                 ? supabase.from('student_profiles').select('uid', { count: 'exact', head: true }).in('bus_id', busVariations).eq('status', 'active')
@@ -181,7 +157,7 @@ export const GET = withSecurity(
             routeId: route.id,
             routeName: route.route_name,
             stops: Array.isArray(route.stops) ? route.stops : [],
-            totalStops: Array.isArray(route.stops) ? route.stops.length : (route?.total_stops || 0)
+            totalStops: Array.isArray(route.stops) ? route.stops.length : 0
         } : null;
 
         const activeRoster = ((activeRosterRes as any)?.data || []).map((s: any) => ({
@@ -199,6 +175,13 @@ export const GET = withSecurity(
             driver: {
                 ...driverProfile,
                 fullName: driverProfile.full_name,
+                licenseNumber: driverProfile.license_number,
+                employeeId: driverProfile.employee_id,
+                driverId: driverProfile.employee_id,
+                joiningDate: driverProfile.joining_date,
+                shift: driverProfile.shift || bus?.shift || null,
+                phone: driverProfile.phone || null,
+                profilePhotoUrl: driverProfile.profile_photo_url || null,
                 busId,
                 routeId,
                 isPrimaryBus,
