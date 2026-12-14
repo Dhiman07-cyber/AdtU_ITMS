@@ -26,11 +26,10 @@ To prevent multiple physical phones from impersonating the same driver or broadc
 1. When a driver logs in, client transmits hardware device UUID and push token.
 2. The authentication service updates `device_sessions`:
    ```sql
-   INSERT INTO device_sessions (user_id, device_id, platform, push_token, last_active_at)
-   VALUES (p_user_id, p_device_id, p_platform, p_push_token, NOW())
-   ON CONFLICT (user_id) DO UPDATE SET
+   INSERT INTO device_sessions (user_id, device_id, feature, last_active_at)
+   VALUES (p_user_id, p_device_id, 'driver_trip', NOW())
+   ON CONFLICT (user_id, feature) DO UPDATE SET
      device_id = EXCLUDED.device_id,
-     push_token = EXCLUDED.push_token,
      last_active_at = NOW();
    ```
 3. Any prior active WebSocket connection for that user ID receives close code `4401: SESSION_SUPERSEDED`.

@@ -28,8 +28,8 @@ While this multi-cloud composition allowed rapid prototype iteration, **it is ar
    1. 200 Max Concurrent        1,500 Concurrent Students +              CRITICAL: 1,300+ students (87%) are instantly
       Client Connections        30 Active Drivers                        rejected with 503 / connection pool timeout.
   
-   2. 2,000,000 Realtime        6,480,000 Telemetry Messages             FATAL: Month's entire message quota is burned
-      Messages / Month          in ONE 2-hour morning commute            in 18.5 MINUTES. Broadcast is hard-throttled.
+   2. 2,000,000 Realtime        12,960,000 Telemetry Messages            FATAL: Month's entire message quota is burned
+      Messages / Month          in ONE 2-hour morning commute            in ~18.5 MINUTES. Broadcast is hard-throttled.
   
    3. 7-Day Inactivity          University Semester / Puja               CATASTROPHIC: Database is paused during break.
       Project Auto-Pause        Vacations (1–3 weeks of zero traffic)    First Monday morning class suffers 100% outage.

@@ -22,9 +22,9 @@ graph TD
     end
 
     subgraph Telemetry Collection & Scrape
-        PROM[Prometheus Server :9090] -->|Scrape /metrics every 5s| MS
+        PROM[Prometheus Server :9090] -->|Scrape :9090/metrics every 10s| MS
         PROM -->|Scrape /health/live & /ready| HS
-        PROM -->|Scrape /api/sre/metrics| API
+        PROM -->|Scrape /api/metrics| API
         PROM -->|Store Time-Series DB| TSDB[(Prometheus TSDB)]
     end
 

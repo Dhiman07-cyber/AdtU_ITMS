@@ -8,7 +8,7 @@ The ITMS platform manages fee configuration through `src/lib/bus-fee-service.ts`
 
 ```mermaid
 graph TD
-    ADMIN[SuperAdmin Portal / Fee Management] -->|PATCH /api/admin/settings/bus-fee| SVC[bus-fee-service.ts]
+    ADMIN[Admin Portal / Fee Management] -->|POST /api/settings/bus-fees| SVC[bus-fee-service.ts]
     SVC -->|Validate Integer & Amount > 0| SANITIZE[stripUnsafeObjectKeys]
     SANITIZE -->|Atomic Upsert| PG[(PostgreSQL system_settings: key='config')]
     SVC -->|System-Wide Announcement| NOTIF[pgInsertNotification: type='announcement']

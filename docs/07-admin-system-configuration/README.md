@@ -8,7 +8,7 @@ The **Admin System Configuration Domain** provides the central control plane for
 - Centralized configuration persistence in PostgreSQL `public.system_settings` (keys: `'config'`, `'deadline'`, `'landing'`, `'ui'`).
 - Complete elimination of legacy Firestore dual-writes and fallbacks.
 - Dynamic Academic Calendar Management: dynamic milestone projection via `deriveAcademicLifecycle` without static year drift.
-- Atomic Mid-Session Recalculation Cascade ([`recalculate_academic_lifecycle_dates`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/supabase/COMPLETE_SCHEMA.sql)): shifts expiration and soft-block dates across active students and upcoming applicants on calendar changes.
+- Atomic Mid-Session Recalculation Cascade ([`recalculate_academic_lifecycle_dates`](../../supabase/COMPLETE_SCHEMA.sql)): shifts expiration and soft-block dates across active students and upcoming applicants on calendar changes.
 - Zero-Redis-Load Multi-Node Cache Self-Healing: guarantees fee accuracy during checkout bursts without inter-node Redis overhead.
 - Automated Maintenance & Retention Crons: grace-period soft-blocking, seat release, and data-minimization hard deletion.
 
@@ -72,12 +72,12 @@ The **Admin System Configuration Domain** provides the central control plane for
 
 ## 3. Detailed Document Roadmap
 
-1. [**01-academic-calendar-and-deadlines.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/08-admin-system-configuration/01-academic-calendar-and-deadlines.md)
-   - Dynamic per-student year rule, 9 lifecycle milestones, automated retention crons, and seat release mechanics.
-2. [**02-bus-fees-and-pricing.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/08-admin-system-configuration/02-bus-fees-and-pricing.md)
+1. [**01-academic-calendar-and-deadlines.md**](./01-academic-calendar-and-deadlines.md)
+   - Dynamic per-student year rule, lifecycle milestones, automated retention crons, and seat release mechanics.
+2. [**02-bus-fees-and-pricing.md**](./02-bus-fees-and-pricing.md)
    - Official fee structure, versioned audit history, multi-year multiplier math, and zero-Redis self-healing.
-3. [**03-system-settings-and-maintenance.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/08-admin-system-configuration/03-system-settings-and-maintenance.md)
-   - Landing page assets, UI toggles, maintenance mode, and nightly integrity sweep orchestrators.
+3. [**03-system-settings-and-maintenance.md**](./03-system-settings-and-maintenance.md)
+   - Landing page assets, UI toggles, and maintenance mode references (`/api/sre/maintenance`).
 
 ---
 

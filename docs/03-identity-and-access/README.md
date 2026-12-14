@@ -5,13 +5,13 @@ EXECUTIVE SUMMARY & SYSTEM TOPOLOGY
 ================================================================================
 
 The **Identity & Access Domain** manages authentication, role resolution, granular permissions, device session concurrency, and boarding verification security across Assam down town University (ADTU ITMS).
-- Multi-role authorization spanning 5 roles (`student`, `driver`, `moderator`, `admin`, `superadmin`).
+- Multi-role authorization spanning 4 roles (`student`, `driver`, `moderator`, `admin`) enforced in `public.users` (`COMPLETE_SCHEMA.sql`).
 - Hybrid identity federation: Firebase Auth (OAuth2, JWT issuance, token revocation) + Supabase PostgreSQL 16 (authoritative role store, profile schemas, RLS).
-- Next.js 16 Edge Proxy ([`src/proxy.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/proxy.ts)) enforcing CSRF origin checking, global rate limiting, and bot mitigation.
-- Role cache with multi-tier invalidation ([`src/lib/security/role-cache.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/role-cache.ts)) preventing database query storms on high-frequency requests.
-- Single-device operator enforcement ([`src/lib/services/device-session-cache.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/services/device-session-cache.ts)) preventing multiple phones driving under the same identity.
-- Fast, zero-DB warm path QR scanner authentication ([`src/lib/security/scanner-auth.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/scanner-auth.ts)) with 15s L1 cache and driver active-trip binding.
-- Granular moderator permissions engine ([`src/lib/security/moderator-permissions.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/moderator-permissions.ts)) with least-privilege bitmasks.
+- Next.js 16 Edge Proxy ([`src/proxy.ts`](../../src/proxy.ts)) enforcing CSRF origin checking, global rate limiting, and bot mitigation.
+- Role cache with multi-tier invalidation ([`src/lib/security/role-cache.ts`](../../src/lib/security/role-cache.ts)) preventing database query storms on high-frequency requests.
+- Single-device operator enforcement ([`src/lib/services/device-session-cache.ts`](../../src/lib/services/device-session-cache.ts)) preventing multiple phones driving under the same identity.
+- Fast, zero-DB warm path QR scanner authentication ([`src/lib/security/scanner-auth.ts`](../../src/lib/security/scanner-auth.ts)) with 15s L1 cache and driver active-trip binding.
+- Granular moderator permissions engine ([`src/lib/security/moderator-permissions.ts`](../../src/lib/security/moderator-permissions.ts)) with least-privilege bitmasks (26 boolean flags).
 
 ```
                   [ CLIENT WEB / MOBILE APP ]
@@ -41,8 +41,8 @@ The **Identity & Access Domain** manages authentication, role resolution, granul
            │ - 5m TTL L1/Redis │   │ - public.users (role)     │
            │ - Invalidate Hook │   │ - public.student_profiles │
            └───────────────────┘   │ - public.driver_profiles  │
-                                   │ - public.device_sessions  │
-                                   │ - public.moderator_perms  │
+                                   │ - public.device_sessions    │
+                                   │ - public.moderator_profiles │
                                    └───────────────────────────┘
 ```
 
@@ -85,29 +85,23 @@ The **Identity & Access Domain** manages authentication, role resolution, granul
 
 ## 3. Detailed Document Roadmap
 
-1. [**01-auth-architecture.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/01-auth-architecture.md)
-   - Edge perimeter proxy (`proxy.ts`), anti-spoofing IP resolution, CSRF protection, dual identity spine, role resolution caches, and timing-safe first admin bootstrap.
-2. [**02-role-permissions-matrix.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/02-role-permissions-matrix.md)
-   - Granular 6-category moderator RBAC matrix, 60s LRU cache, instant session eviction (`4401`), and university audit log system.
-3. [**03-scanner-auth-and-device-sessions.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/03-scanner-auth-and-device-sessions.md)
-   - Digital student boarding pass lifecycle, 128-bit rotating QR tokens, single-device driver lock, and 4-gate scanner verification.
-4. [**04-moderator-permissions-and-cleanup.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/04-moderator-permissions-and-cleanup.md)
-   - Fleet, route & driver CRUD operations, in-flight trip mutation rejection triggers, driver phone verification, and cascading cleanup.
-5. [**05-operational-relief-pool-and-conductor.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/05-operational-relief-pool-and-conductor.md)
+1. [**01-auth-architecture.md**](./01-auth-architecture.md)
+   - Edge perimeter proxy (`src/proxy.ts`), anti-spoofing IP resolution, CSRF protection, dual identity spine, role resolution caches, and timing-safe first admin bootstrap.
+2. [**02-role-permissions-matrix.md**](./02-role-permissions-matrix.md)
+   - Granular 6-category moderator RBAC matrix (26 flags), 60s LRU cache, instant WebSocket eviction (`4401`), and university audit log system (`audit_events`).
+3. [**03-scanner-auth-and-device-sessions.md**](./03-scanner-auth-and-device-sessions.md)
+   - Digital student boarding pass lifecycle, AES-256-GCM 24h QR tokens, single-device driver lock (`device_sessions`), and 4-gate scanner verification.
+4. [**05-operational-relief-pool-and-conductor.md**](./05-operational-relief-pool-and-conductor.md)
    - Operational relief pool for reserve drivers, emergency substitute rostering, and dynamic conductor QR check-in architecture.
-6. [**06-notifications-and-anti-idor.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/06-notifications-and-anti-idor.md)
-   - Push notifications, SMS/WhatsApp emergency alerts, in-app notifications, and anti-IDOR security protocol (`INV-NOTIF-001`).
-7. [**07-database-schema-and-rls-reference.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/07-database-schema-and-rls-reference.md)
+5. [**07-database-schema-and-rls-reference.md**](./07-database-schema-and-rls-reference.md)
    - Relational tables, foreign keys, check constraints, Row-Level Security (RLS) policies, and administrative stored procedures.
-8. [**08-verification-suite-and-production-gates.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/08-verification-suite-and-production-gates.md)
-   - Complete verification suite, chaos tests for device session contention and token forgery, and 4 production gate certifications.
-9. [**IDENTITY_RBAC_SCANNER_AND_OPS_FORENSIC_CODEBASE_TRUTH.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/03-identity-and-access/IDENTITY_RBAC_SCANNER_AND_OPS_FORENSIC_CODEBASE_TRUTH.md)
-   - Consolidated master reference (scheduled for archival after child file transition verification).
+
+> For Fleet/Bus CRUD & cleanup see [`05-operations-and-observability/03-fleet-and-route-operations.md`](../05-operations-and-observability/03-fleet-and-route-operations.md). For Notifications & Anti-IDOR (`INV-NOTIF-001`) see [`05-operations-and-observability/`](../05-operations-and-observability/). For full Verification Gates see [`06-evidence-and-verification/`](../06-evidence-and-verification/).
 
 ---
 
 ## 4. Key Production Verification Gates
 
-- **TypeScript 5.x**: Strictly typed role unions (`'student' | 'driver' | 'moderator' | 'admin' | 'superadmin'`).
+- **TypeScript 6.x**: Strictly typed role unions (`'student' | 'driver' | 'moderator' | 'admin'`).
 - **ESLint Clean**: Zero unused variables, secure headers, no raw SQL or unsanitized JWT parsing.
-- **Vitest Suite**: Concurrency and multi-device contention verified in `identity-rbac-scanner-chaos.test.ts`.
+- **Vitest Suite**: Concurrency and multi-device contention verified in `src/lib/security/__tests__/identity-rbac-scanner-chaos.test.ts`.

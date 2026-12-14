@@ -66,7 +66,7 @@ Regardless of whether a user connects via an HTTP POST request to `/api/location
 1. When a driver signs in, Firebase issues an RSA-signed JWT encoding their university `uid`, `role: 'driver'`, and assigned `busId`.
 2. When the driver sends an HTTP request, `src/proxy.ts` verifies the signature.
 3. When the driver opens a WebSocket connection, `server/authenticator.ts` verifies the exact same token and binds the socket to `session.role = 'driver'`.
-4. When a database mutation occurs, PostgreSQL Row-Level Security checks `auth.jwt() ->> 'role' = 'driver'`.
+4. When a database mutation occurs, Next.js API routes execute server-side via `getSupabaseServer()` after `verifyApiAuth()` validates the Firebase token, while PostgreSQL Row-Level Security (`TO authenticated` / service-role policies) enforces database isolation.
 There are no disconnected auth silos; every component in the system speaks the identical cryptographic identity dialect.
 
 ---
@@ -100,7 +100,7 @@ The ultimate proof that the system is not fragmented is empirical verification:
   1. **Browser 1 (Driver Persona)**: Logs in as an authorized driver, starts a trip on Bus 04, and streams simulated GPS coordinates along the Guwahati corridor.
   2. **Browser 2 (Student Persona)**: Logs in as an enrolled student assigned to Bus 04, opens the live tracking map, and listens on the WebSocket channel.
 - **The Empirical Result**: Within 42 milliseconds of Browser 1 emitting a GPS point, Browser 2 receives the coordinate, updates the MapLibre bus marker, and recalculates the stop arrival ETA.
-- The test suite executes 314 automated unit, integration, and end-to-end tests across the entire codebase, mathematically demonstrating that all 15 domains are synchronized and operational.
+- The repository includes **106 automated test/spec files** (`85` Vitest unit/integration suites across `src/` and `server/`, `8` live-integration specs in `tests/live-integration/`, and `13` Playwright E2E specs in `e2e/`), verifying synchronization across all domains.
 
 ---
 

@@ -38,8 +38,8 @@ mindmap
 
 | Document | Focus & Key Implementation |
 | :--- | :--- |
-| [01-telemetry-and-metrics.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/05-operations-and-observability/01-telemetry-and-metrics.md) | OpenMetrics export, `MetricsService`, `HealthService`, Prometheus scrape config, Grafana alerts, SRE SLO catalog. |
-| [02-incident-runbooks.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/05-operations-and-observability/02-incident-runbooks.md) | SRE runbooks SRE-01 through SRE-06, P0-P3 escalation matrix, maintenance mode activation. |
-| [03-fleet-and-route-operations.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/05-operations-and-observability/03-fleet-and-route-operations.md) | Fleet master schema, route waypoints, geofences, mutation safety guards `INV-FLEET-001` and `INV-FLEET-002`. |
-| [04-driver-rosters-and-dispatch.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/05-operations-and-observability/04-driver-rosters-and-dispatch.md) | Driver duty state machine, single-device session locks, relief pool, 60s parallel stale lock reaper. |
-| [05-integrity-sweep-and-reconciliation.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/05-operations-and-observability/05-integrity-sweep-and-reconciliation.md) | Nightly diagnostic sweep, `reconcile_bus_seat_loads_v1` self-healing RPC, append-only immutable audit logging. |
+| [01-telemetry-and-metrics.md](./01-telemetry-and-metrics.md) | OpenMetrics export, `MetricsService`, `HealthService`, Prometheus scrape config (`10s`), Grafana alerts, SRE SLO catalog (`ErrorBudgetTracker`). |
+| [02-incident-runbooks.md](./02-incident-runbooks.md) | SRE runbooks SRE-01 through SRE-06, P0-P3 escalation matrix, maintenance mode (`/api/sre/maintenance`). |
+| [03-fleet-and-route-operations.md](./03-fleet-and-route-operations.md) | `buses` & `routes` schema, API-enforced mutation safety guards `INV-FLEET-001` and `INV-FLEET-002`, `force-end-trip`, and `deleteBusAndData`. |
+| [04-driver-rosters-and-dispatch.md](./04-driver-rosters-and-dispatch.md) | Driver duty state machine, `device_sessions` (`unique_user_feature`), relief pool, and stale lock reaper (`cleanup_stale_locks(600)`). |
+| [05-integrity-sweep-and-reconciliation.md](./05-integrity-sweep-and-reconciliation.md) | Nightly diagnostic sweep (`/api/cron/integrity-sweep`), `adminReconcileBusLoads()` TS service, and append-only `audit_events` repository. |

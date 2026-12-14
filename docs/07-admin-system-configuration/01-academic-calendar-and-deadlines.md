@@ -63,9 +63,10 @@ The engine automatically constructs ISO date strings for the 5 lifecycle milesto
 
 Administrators can test milestone transitions without modifying the system clock using the simulation mode parameter:
 ```typescript
-const simulatedState = deriveAcademicLifecycle({
-  overrideDate: '2026-07-16T10:00:00Z',
-  customDeadline: '2026-07-05',
-});
-// Evaluates all riders as SOFT_BLOCKED for dry-run verification
+const simulatedState = deriveAcademicLifecycle(
+  6, // startMonth (0-indexed; 6 = July)
+  1, // startDay
+  2026 // effectiveYear
+);
+// Evaluates lifecycle milestones for dry-run verification (simulation-config.json)
 ```

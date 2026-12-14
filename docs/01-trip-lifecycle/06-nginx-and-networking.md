@@ -1,4 +1,4 @@
-# NGINX Reverse Proxy, Load Balancing & Network Architecture
+﻿# NGINX Reverse Proxy, Load Balancing & Network Architecture
 
 ## 1. Network Topology & Docker Ingress
 
@@ -6,25 +6,25 @@ In the production deployment, NGINX functions as the primary ingress controller 
 
 ```
                       INCOMING TRAFFIC (Port 80 / 443)
-                                     │
-                                     ▼
-                      +─────────────────────────────+
+                                     â”‚
+                                     â–¼
+                      +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+
                       |   NGINX Ingress Container   |
                       |   (nginx/nginx.conf)        |
-                      +──────────────┬──────────────+
-                                     │
-         ┌───────────────────────────┼───────────────────────────┐
-         ▼ /api, / (HTTP)            ▼ /ws (WebSocket)           ▼ /health (Monitoring)
-+─────────────────────+     +─────────────────────+     +─────────────────────+
+                      +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+
+                                     â”‚
+         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+         â–¼ /api, / (HTTP)            â–¼ /ws (WebSocket)           â–¼ /health (Monitoring)
++â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+     +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+     +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+
 | nextjs_backend      |     | ws_backend          |     | health_backend      |
 | Load: least_conn    |     | Direct Keepalive    |     | Internal probes     |
 | Node: nextjs:3000   |     | Node: ws1:3001      |     | Node: ws1:9090      |
-+─────────────────────+     +─────────────────────+     +─────────────────────+
++â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+     +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+     +â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€+
 ```
 
 ---
 
-## 2. Upstream Definitions & Load Balancing Strategies ([`nginx/nginx.conf`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/nginx/nginx.conf))
+## 2. Upstream Definitions & Load Balancing Strategies ([`nginx/nginx.conf`](../../nginx/nginx.conf))
 
 ### 2.1 WebSocket Upstream (`ws_backend`)
 - **Strategy**: Direct keepalive connection to the active WebSocket runtime.
@@ -168,7 +168,7 @@ location = /api/metrics {
 When an incoming request passes through reverse proxies, naive implementations extract `X-Forwarded-For.split(',')[0]`. If a client supplies `X-Forwarded-For: 10.0.0.1`, NGINX's `$proxy_add_x_forwarded_for` appends the real remote address (`10.0.0.1, <real_ip>`). Taking the first element allows attackers to spoof arbitrary client IPs, evading rate limits and brute-force throttles.
 
 ### The Defensive Architecture
-The application ([`src/lib/security/api-security.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/api-security.ts)) enforces strict IP extraction precedence:
+The application ([`src/lib/security/api-security.ts`](../../src/lib/security/api-security.ts)) enforces strict IP extraction precedence:
 1. **`X-Real-IP`**: Evaluated first. Set directly by NGINX using `$remote_addr` (`proxy_set_header X-Real-IP $remote_addr;`). The client cannot forge or overwrite this header.
 2. **`CF-Connecting-IP`**: Used when fronted by Cloudflare CDN edges.
 3. **Rightmost Element of `X-Forwarded-For`**: When `X-Forwarded-For` is evaluated, the application inspects `parts[parts.length - 1]`, corresponding to the IP address appended by the closest trusted reverse proxy hop, completely defeating client-side header spoofing.
@@ -206,7 +206,7 @@ ssl_stapling_verify  on;
 ### 7.1 `nginx/nginx.conf` (Direct Keepalive & `proxy_buffering off` for Realtime Streams)
 - **Concrete Architectural Role**: High-performance reverse proxy and SSL/TLS termination layer. Forwards WebSocket upgrades to `ws1:3001` with keepalive connection pooling, enforces `proxy_buffering off` to eliminate transmission latency, and sets extended read timeouts (86,400s) to maintain long-lived mobile sessions.
 - **Failure Analysis ("Why the System Fails Without It")**:
-  - By default, NGINX buffers upstream responses until it fills a 4KB–8KB buffer before sending it to the client. With 100-byte GPS location updates, NGINX would hold coordinates for 30–60 seconds until enough packets accumulated, **completely destroying live tracking animation**!
+  - By default, NGINX buffers upstream responses until it fills a 4KBâ€“8KB buffer before sending it to the client. With 100-byte GPS location updates, NGINX would hold coordinates for 30â€“60 seconds until enough packets accumulated, **completely destroying live tracking animation**!
   - By default, NGINX severs idle TCP connections after 60 seconds (`proxy_read_timeout 60s`). If a driver is stopped at a traffic signal or bus stop and heartbeat intervals drift, NGINX abruptly cuts the connection, causing mass reconnection storms.
   - Without SSL termination at the edge, Node.js processes must run TLS decryption in JavaScript, consuming up to 30% more CPU and reducing overall socket concurrency.
 - **State Taxonomy & Invariants Enforced**:
@@ -262,4 +262,5 @@ ssl_stapling_verify  on;
   ```
 - **Optimization, Complexity Minimization & Anti-Overhead Rationale**:
   - *Kernel-Level Packet Dropping*: NGINX checks client IP in C before allocating memory or passing the request to the upstream Node.js process, dropping unauthorized scrapers in <0.01ms with zero Node.js event loop overhead.
+
 

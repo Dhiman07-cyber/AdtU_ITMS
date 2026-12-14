@@ -35,8 +35,8 @@ graph TD
 **Remediation Steps**:
 1. Identify the affected driver ID and vehicle ID:
    ```bash
-   curl -s -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
-     "https://transit.adtu.edu.in/api/admin/active-trips?driverId=DRV_0192"
+   curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
+     "https://transit.adtu.edu.in/api/fleet/live-status"
    ```
 2. Check PostgreSQL active trips lock:
    ```sql
@@ -95,14 +95,14 @@ graph TD
    SELECT t.id, t.bus_id, t.started_at,
           NOW() - MAX(g.created_at) AS telematics_silence_duration
    FROM active_trips t
-   LEFT JOIN gps_logs g ON g.trip_id = t.id
+   LEFT JOIN driver_location_updates g ON g.trip_id = t.id
    WHERE t.status = 'IN_TRANSIT'
    GROUP BY t.id, t.bus_id, t.started_at
    HAVING NOW() - MAX(g.created_at) > INTERVAL '5 minutes';
    ```
 2. Trigger the automated stale trip sweep:
    ```bash
-   npm run cron:cleanup-stale-trips
+   curl -H "Authorization: Bearer $CRON_SECRET" https://transit.adtu.edu.in/api/cron/cleanup-stale-locks
    ```
 3. Evict stale runtime bus state from Redis:
    ```bash
@@ -124,7 +124,8 @@ graph TD
 2. Verify payment status is `captured` and `amount` matches active semester fee.
 3. Execute atomic manual reconciliation RPC in PostgreSQL:
    ```sql
-   SELECT reconcile_offline_payment_v1(
+   -- Inspect payment & student_profiles records and re-run /api/cron/payment-reconciliation
+   -- or approve via /api/payments/approve or /api/renewal-requests/approve-v2
      p_student_id => 'STU_99482',
      p_payment_reference => 'pay_P10982390823',
      p_amount => 14000.00,
@@ -162,8 +163,8 @@ graph TD
 To gracefully drain connections and block mutations during emergency schema updates or hotfix deployments:
 ```bash
 # Enable Maintenance Mode with 30-minute estimate
-curl -X POST https://transit.adtu.edu.in/api/admin/maintenance \
-  -H "Authorization: Bearer $SUPERADMIN_TOKEN" \
+curl -X POST https://transit.adtu.edu.in/api/sre/maintenance \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"reason":"Emergency Database Migration","durationMinutes":30,"readOnly":true}'
 ```

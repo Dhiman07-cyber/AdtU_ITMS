@@ -19,7 +19,7 @@
 | **Part 6** | Atomic Seat Quota Allocation & Pass Validity Extension | `student.service.ts`, `application-eligibility.ts`, `application.service.ts`, `approve_renewal_with_seat` | `INV-CAP-001`, `INV-CAP-002`, `INV-CAP-003`, `SeatReclaimRequiredError`, Monotonic validity | 4 DB RPCs + 1 Redis Pub |
 | **Part 7** | Boarding Pass Issuance, 128-Bit QR Tokens & Scanner Verification | `encryption.service.ts`, `verify-secure-qr/route.ts`, `receipt-pdf.ts`, `InlineQRDisplay.tsx` | 128-bit HMAC-SHA256, AES-256-GCM, 5,000 LRU derived key cache, Live entitlement check | 2 DB Queries (Zero Redis) |
 | **Part 8** | Transport Entitlement Gate & Distributed Invalidation | `transport-entitlement.ts`, `require-transport-entitlement.ts`, `student-assignment-cache.ts` | L1 Memory + L2 Redis (300s TTL), Singleflight deduplication, `student_assign_invalidate` PubSub | 0 Ops (Hit) / 3 Ops (Miss) |
-| **Part 9** | Automated Academic Lifecycle Crons | `session-activation`, `expiry-check`, `cleanup-expired-students`, `admin-reconcile-bus-loads` | Atomic CAS reminder slots, Soft-block seat release, Fail-closed hard deletion, Self-healing recount | 2-4 Ops per student |
+| **Part 9** | Automated Academic Lifecycle Crons (see `04/05`) | `session-activation`, `expiry-check`, `cleanup-expired-students` (invoking `adminReconcileBusLoads`) | Atomic CAS reminder slots, Soft-block seat release, Fail-closed hard deletion, Self-healing recount | 2-4 Ops per student |
 | **Part 10**| Financial Ledger Immutability, Refunds & Accounting Exports | `protect_completed_payments`, `process_payment_refund_atomic`, `export/route.ts`, `transactions/route.ts` | `INV-PAY-004`, Trigger-enforced status restrictions, Anti-N+1 batch queries via `.in('uid', ...)` | 2 DB Ops per export/refund |
 
 ---

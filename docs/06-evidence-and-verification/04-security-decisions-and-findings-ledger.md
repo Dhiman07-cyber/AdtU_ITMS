@@ -135,41 +135,14 @@ Every finding from historical system audits has been tracked to resolution. Zero
 
 | Issue ID | Reported Drift | Canonical Fix Applied | Migration File |
 |---|---|---|---|
-| **DB-01** | `active_trips.fcm_start_sent` and `fcm_end_sent` missing from base DDL | Added columns `fcm_start_sent BOOLEAN DEFAULT false` and `fcm_end_sent BOOLEAN DEFAULT false` to `active_trips` table in `COMPLETE_SCHEMA.sql` and migration. | `20260916000002_reconcile_schema_drift.sql` |
-| **DB-02** | Stale index creation on nonexistent `applications.preferred_bus_id` | Removed stale index reference from migrations; replaced with valid index on `applications(bus_id, status)`. | `20260916000002_reconcile_schema_drift.sql` |
-| **DB-03** | `increment_expiry_reminder_count()` function absent from canonical base schema | Created standalone function with `SET search_path = public` and atomic CAS increment. | `20260916000001_atomic_reminder_increment.sql` |
-| **DB-04** | Payments table baseline schema divergence | Reconciled all Razorpay transaction columns, timestamps, payment references, and foreign key relationships. | `20260916000002_reconcile_schema_drift.sql` |
-| **DB-05** | `processed_payments` table ambiguity between reports | Verified DDL exists in both `COMPLETE_SCHEMA.sql` and migration chain with `payment_id TEXT PRIMARY KEY`. | `20260916000002_reconcile_schema_drift.sql` |
+| **DB-01..05** | Base schema drift (`active_trips`, `applications` indexes, `increment_expiry_reminder_count`, `payments`, `processed_payments`) | Reconciled in `supabase/COMPLETE_SCHEMA.sql`, `20261023_final_preprod_hardening.sql`, and `20261214_forensic_audit_remediation.sql`. | `COMPLETE_SCHEMA.sql` + `20261214_forensic_audit_remediation.sql` |
 
-### B. SECURITY DEFINER Execution Hardening
-All stored procedures and RPCs execute with an immutable, isolated search path to eliminate malicious schema injection attacks:
-```sql
-ALTER FUNCTION public.cleanup_old_trip_history(integer) SET search_path = public;
-ALTER FUNCTION public.cleanup_stale_device_sessions(integer) SET search_path = public;
-ALTER FUNCTION public.expire_waiting_flags() SET search_path = public;
-ALTER FUNCTION public.bus_increment_capacity(text, text, integer, boolean) SET search_path = public;
-ALTER FUNCTION public.reassign_students_atomically(text, text, text[], text) SET search_path = public;
-ALTER FUNCTION public.acquire_trip_lock(text, text, text) SET search_path = public;
-ALTER FUNCTION public.extend_trip_lock(text, text, integer) SET search_path = public;
-ALTER FUNCTION public.end_trip_atomically(text, text, text) SET search_path = public;
-```
+### B. SECURITY DEFINER Execution Hardening & Explicit Privilege Revocation
+All privileged stored procedures and RPCs in `supabase/COMPLETE_SCHEMA.sql` and `supabase/migrations/20261214_forensic_audit_remediation.sql` execute with `SET search_path = public`, have `EXECUTE` revoked from `PUBLIC`, `anon`, and `authenticated`, and are granted exclusively to `service_role` (including `bus_increment_capacity(text, text, boolean)`, `reassign_students_atomically(jsonb)`, `acquire_trip_lock(text, text, text, text, text, integer, text)`, `extend_trip_lock(text, text, integer)`, `end_trip_atomically(text, text, text, integer, text)`, and `approve_renewal_with_seat` [11 params]).
 
-### C. Explicit Privilege Revocation & Grant Model
-```sql
--- Revoke all permissions from public, anon, and authenticated users
-REVOKE ALL ON FUNCTION public.reassign_students_atomically(text, text, text[], text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.acquire_trip_lock(text, text, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.end_trip_atomically(text, text, text) FROM PUBLIC, anon, authenticated;
-
--- Grant execution permissions exclusively to trusted backend service_role
-GRANT EXECUTE ON FUNCTION public.reassign_students_atomically(text, text, text[], text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.acquire_trip_lock(text, text, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.end_trip_atomically(text, text, text) TO service_role;
-```
-
-### D. Clean-Slate Database Reconstruction Proof
-A blank PostgreSQL 16 database applying `COMPLETE_SCHEMA.sql` followed by migrations `20260916000001`, `20260916000002`, and `20260916000003`:
-1. Creates all **18 tables** with exact data types, constraints, and foreign key relationships.
-2. Creates all **42 required indexes** without warnings or table scan degradations.
-3. Compiles all **28 stored functions and RPCs** with strict `search_path = public` isolation.
+### C. Clean-Slate Database Reconstruction Proof
+A blank PostgreSQL 16 database applying `supabase/COMPLETE_SCHEMA.sql` (and migrations `20261023_final_preprod_hardening.sql` + `20261214_forensic_audit_remediation.sql`):
+1. Creates all **24 tables** with exact data types, constraints, and foreign key relationships.
+2. Creates all **67 indexes** without warnings or table scan degradations.
+3. Compiles all **55 stored functions and RPCs** with strict `search_path = public` isolation.
 4. Enforces Row-Level Security (RLS) policies across student and driver entities while enabling backend `service_role` execution.

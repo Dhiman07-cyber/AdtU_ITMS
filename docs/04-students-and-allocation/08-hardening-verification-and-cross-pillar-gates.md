@@ -145,7 +145,7 @@ stateDiagram-v2
     pending_seat_allocation --> active : approve() / approveUnauth() [Seat Available]
     
     submitted --> rejected : reject() / rejectUnauth() [Payment Reject / Denial]
-    submitted --> cancelled : User Cancel
+    submitted --> expired : Expiry / Withdrawal
     submitted --> expired : Grace Period Exceeded (60 Days Post Eligibility)
 ```
 

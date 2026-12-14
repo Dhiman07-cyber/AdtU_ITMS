@@ -70,22 +70,7 @@ This document provides the exhaustive engineering justification for every direct
   - Without atomic monotonic timestamp verification in Redis, out-of-order packets cause the bus marker on student maps to **teleport backwards and forwards erratically**, causing confusion and false speed alerts.
 - **State Taxonomy**: *Cache & Ephemeral Realtime State*.
 - **Production Code Implementation**:
-  ```typescript
-  // File: src/domains/gps/services/gps-redis-guard.ts (lines 18-38)
-  const LUA_GPS_GUARD = `
-    local key = KEYS[1]
-    local new_ts = tonumber(ARGV[1])
-    local new_lat = ARGV[2]
-    local new_lng = ARGV[3]
-    local last_ts = redis.call('HGET', key, 'ts')
-    if last_ts and tonumber(last_ts) >= new_ts then
-      return {0, 'OUT_OF_ORDER'}
-    end
-    redis.call('HMSET', key, 'ts', new_ts, 'lat', new_lat, 'lng', new_lng)
-    redis.call('EXPIRE', key, 60)
-    return {1, 'OK'}
-  `;
-  ```
+  See `LUA_GPS_GUARD` in `src/domains/gps/services/gps-redis-guard.ts` (line 328+): executes atomic monotonic timestamp verification (rejecting with `'out_of_order'`), Haversine jump/speed checks (`200 km/h` max), and rolling state persistence with `TTL_SECONDS = 1200` (20 minutes). In `NODE_ENV === 'production'`, Redis unavailability fails closed (`'redis_unavailable'`, HTTP `503`).
 
 ---
 
@@ -135,27 +120,20 @@ This document provides the exhaustive engineering justification for every direct
 - **State Taxonomy**: *Transactional State*.
 - **Production Code Implementation**:
   ```sql
-  -- File: supabase/COMPLETE_SCHEMA.sql (lines 1420-1445)
-  CREATE OR REPLACE FUNCTION acquire_trip_lock(
+  -- File: supabase/COMPLETE_SCHEMA.sql (lines 1711-1760)
+  CREATE OR REPLACE FUNCTION public.acquire_trip_lock(
+    p_trip_id TEXT,
     p_bus_id TEXT,
     p_driver_id TEXT,
     p_route_id TEXT,
-    p_shift TEXT
+    p_shift TEXT,
+    p_ttl_seconds INTEGER DEFAULT 1800,
+    p_device_id TEXT DEFAULT NULL
   ) RETURNS JSONB AS $$
-  BEGIN
-    -- Check if bus or driver is already active
-    IF EXISTS (SELECT 1 FROM active_trips WHERE bus_id = p_bus_id AND status = 'active') THEN
-      RETURN jsonb_build_object('success', false, 'error', 'BUS_ALREADY_ACTIVE');
-    END IF;
-    IF EXISTS (SELECT 1 FROM active_trips WHERE driver_id = p_driver_id AND status = 'active') THEN
-      RETURN jsonb_build_object('success', false, 'error', 'DRIVER_ALREADY_ACTIVE');
-    END IF;
-    -- Insert active trip with 600s heartbeat expiry
-    INSERT INTO active_trips (bus_id, driver_id, route_id, shift, status, expires_at)
-    VALUES (p_bus_id, p_driver_id, p_route_id, p_shift, 'active', NOW() + INTERVAL '600 seconds');
-    RETURN jsonb_build_object('success', true, 'trip_id', currval(...));
-  END;
-  $$ LANGUAGE plpgsql;
+  -- Acquires bus row FOR UPDATE, archives any existing active trip on the same bus
+  -- into driver_trip_history ('handed_over') for Zero-Wait Instant Driver Handover,
+  -- verifies driver is not active on another bus, and inserts into active_trips
+  -- with expires_at = NOW() + (p_ttl_seconds || ' seconds')::INTERVAL (default 1800s).
   ```
 
 ---
@@ -195,23 +173,15 @@ This document provides the exhaustive engineering justification for every direct
 - **State Taxonomy**: *Transactional State*.
 - **Production Code Implementation**:
   ```sql
-  -- File: supabase/COMPLETE_SCHEMA.sql (lines 1150-1175)
-  CREATE OR REPLACE FUNCTION bus_increment_capacity(
+  -- File: supabase/COMPLETE_SCHEMA.sql (lines 1632-1678)
+  CREATE OR REPLACE FUNCTION public.bus_increment_capacity(
     p_bus_id TEXT,
-    p_shift TEXT,
-    p_increment INT
+    p_shift TEXT DEFAULT 'Morning',
+    p_enforce_capacity BOOLEAN DEFAULT true
   ) RETURNS JSONB AS $$
-  DECLARE
-    v_bus RECORD;
-  BEGIN
-    SELECT * INTO v_bus FROM buses WHERE id = p_bus_id FOR UPDATE;
-    IF (v_bus.allocated_seats + p_increment) > v_bus.capacity THEN
-      RETURN jsonb_build_object('success', false, 'error', 'CAPACITY_EXCEEDED');
-    END IF;
-    UPDATE buses SET allocated_seats = allocated_seats + p_increment WHERE id = p_bus_id;
-    RETURN jsonb_build_object('success', true, 'new_count', v_bus.allocated_seats + p_increment);
-  END;
-  $$ LANGUAGE plpgsql;
+  -- Locks target row in public.buses FOR UPDATE, checks capacity against
+  -- morning_load / evening_load / current_members, and atomically increments
+  -- the shift counter and current_members.
   ```
 
 ---
@@ -226,35 +196,20 @@ This document provides the exhaustive engineering justification for every direct
 - **State Taxonomy**: *Durable Authoritative & Audit State*.
 - **Production Code Implementation**:
   ```sql
-  -- File: supabase/COMPLETE_SCHEMA.sql (lines 1820-1845)
-  CREATE OR REPLACE FUNCTION protect_completed_payments()
+  -- File: supabase/COMPLETE_SCHEMA.sql (lines 772-805)
+  CREATE OR REPLACE FUNCTION public.protect_completed_payments()
   RETURNS TRIGGER AS $$
-  BEGIN
-    IF OLD.status = 'Completed' THEN
-      IF NEW.status != 'Completed' AND NEW.status != 'Refunded' THEN
-        RAISE EXCEPTION 'Cannot regress completed payment status';
-      END IF;
-      IF NEW.amount != OLD.amount OR NEW.student_id != OLD.student_id THEN
-        RAISE EXCEPTION 'Financial ledger fields are strictly immutable';
-      END IF;
-    END IF;
-    RETURN NEW;
-  END;
-  $$ LANGUAGE plpgsql;
+  -- Blocks DELETE on protected payment statuses ('Completed', 'Duplicate_Pending_Refund',
+  -- 'Captured_Pending_Review', 'Refunded', 'Refund_Denied', 'Rejected') and prevents
+  -- status regression or mutation of immutable ledger columns via IS DISTINCT FROM checks.
   ```
 
 ---
 
 ## 8. Incontrovertible Stop Dwell Proof & Audit Engine (`src/domains/audit/`)
 
-### 8.1 Stop Geofence Entry, Dwell & Exit Detector (`src/domains/gps/services/stop-dwell.service.ts`)
-- **Architectural Role**: Solves the core student-driver conflict described in Section 01. Whenever a vehicle enters the 80m geofenced radius of an official bus stop, the system logs `arrived_at`. To protect against urban GNSS multipath reflections causing single-tick speed spikes (`> 5 km/h`), dwell duration is computed from the continuous zone residency window: `Math.max(accumulatedLowSpeedSeconds, Math.round((lastTickMs - arrivedAtMs) / 1000))`. Roadside halts along the corridor are captured when stationary $\ge 15\text{s}$. When the vehicle leaves the perimeter (> 100m), it stamps `departed_at` and persists the record into `public.stop_dwell_logs`.
-- **Why the System Fails Without It**:
-  - In disputes where a student claims the bus never stopped, the university has no objective proof.
-  - With stop dwell logs stored permanently in PostgreSQL, the transport officer can inspect the exact telemetry record:
-    $$\text{Stop: Boragaon}\quad\vert\quad\text{Arrived: 07:18:22}\quad\vert\quad\text{Dwell: 145 seconds}\quad\vert\quad\text{Departed: 07:20:47}$$
-  - The dispute is resolved in seconds with incontrovertible mathematical evidence.
-- **State Taxonomy**: *Immutable Audit History*.
+### 8.1 Stop Dwell Audit Stub (`src/domains/gps/services/stop-dwell.service.ts`)
+- **Current Status**: `trackStopDwell()` is currently implemented as a **zero-overhead no-op** (`return;`, Zero-DB Hot Path optimization); `gps-pipeline.service.ts` only invokes `processWaitingFlagsOnGpsTick()`. The `public.stop_dwell_logs` table and geofence schema remain in `COMPLETE_SCHEMA.sql` for future policy-approved activation.
 
 ### 8.2 Route Corridor Alignment Engine (`src/domains/route/services/route-alignment-engine.ts`)
 - **Architectural Role**: Projects student coordinates onto the continuous highway polyline to support roadside boarding between discrete stops. Enforces perpendicular cross-track distance ($\le 120\text{m}$), upstream distance ($\le 4\text{km}$), and temporal freshness ($\le 60\text{s}$). Supports directional polyline progress evaluation:
@@ -274,20 +229,12 @@ This document provides the exhaustive engineering justification for every direct
 ## 9. Observability & Operations Engine (`server/metrics-service.ts`, `prometheus/`, `grafana/`)
 
 ### 9.1 Prometheus Custom Metric Catalog (`server/metrics-service.ts`)
-- **Architectural Role**: Collects low-overhead in-memory counters and gauges:
-  - `itms_ws_active_connections`: Current live sockets.
-  - `itms_gps_updates_total`: GPS packets ingested.
-  - `itms_gps_pipeline_drops_total`: Packets dropped by bounds/speed/jump guards.
-  - `itms_broadcast_duration_seconds`: Histogram of fan-out latency.
+- **Architectural Role**: Collects low-overhead in-memory counters and gauges (`MetricKey` state map in `server/metrics-service.ts`, lines 46–80):
+  - `itms_ws_connections_active`: Current live WebSocket connections.
+  - `itms_ws_connections_total`: Total WebSocket connections accepted.
+  - `itms_gps_accepted` / `itms_gps_rejected`: GPS packets accepted or rejected by bounds/speed/jump guards.
+  - `itms_broadcast_errors_total`: Broadcast error counter.
 - **Why the System Fails Without It**:
   - Fleet operators have no visibility into silent failures (e.g., driver app transmitting corrupted packets, network partition between ws1 and Redis).
-  - Prometheus scrapes `/metrics` every 10s and Alertmanager fires automated PagerDuty/Email alerts if drop rate exceeds 10% or WebSocket latency exceeds 100ms.
+  - Prometheus scrapes `/metrics` every 10s (port `9090` internal health/metrics server on WS1, and `/api/metrics` on Next.js).
 - **State Taxonomy**: *Telemetry State*.
-- **Production Code Implementation**:
-  ```typescript
-  // File: server/metrics-service.ts (lines 45-68)
-  this.registerGauge('itms_ws_active_connections', 'Current active WebSocket connections');
-  this.registerCounter('itms_gps_updates_total', 'Total GPS coordinate packets ingested');
-  this.registerCounter('itms_gps_pipeline_drops_total', 'Packets rejected by sanity gates');
-  this.registerHistogram('itms_broadcast_latency_ms', 'End-to-end fan-out latency in ms');
-  ```

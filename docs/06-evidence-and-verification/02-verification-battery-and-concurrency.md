@@ -3,7 +3,7 @@
 **Document ID:** `ITMS-VERIF-CONC-BATTERY-2026-V2`  
 **Authority:** Master Security, Concurrency & Release Readiness Charter  
 **Status:** FULLY VERIFIED, CLOSED & PRODUCTION-READY  
-**Automated Suites:** 80 Test Files | 672 Tests Passing (100%) | 0 Failures | 222 Routes Compiled  
+**Automated Suites:** 106 Total Test/Spec Files (85 Vitest in `src/` + `server/`, 8 Live-Integration, 13 Playwright E2E) | 292 App Routes (`107` pages + `185` API routes)  
 
 ---
 
@@ -274,7 +274,7 @@ npm run lint
 ```bash
 npm run test:run
 ```
-*Expected Result:* 48 test files passed, 314 tests passed, 0 failures.
+*Expected Result:* All Vitest unit/integration suites (`85` test files across `src/` and `server/`) pass with 0 failures.
 
 #### Step 4: Standalone WebSocket Server Privileged Guard Suite
 ```bash
@@ -286,7 +286,7 @@ npx vitest run server/privileged-guard.test.ts server/websocket-server.test.ts
 ```bash
 npm run build
 ```
-*Expected Result:* Code 0. 224 routes compiled cleanly into production bundle.
+*Expected Result:* Code 0. Next.js 16.5.1 Turbopack production bundle compiled cleanly across `292` app routes (`107` pages + `185` API routes).
 
 ---
 

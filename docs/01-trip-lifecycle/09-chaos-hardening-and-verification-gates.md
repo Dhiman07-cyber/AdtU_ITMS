@@ -1,7 +1,7 @@
-# Trip Lifecycle Chaos Hardening, 24-Hour Endurance & Production Verification Gates (Forensic Truth)
+﻿# Trip Lifecycle Chaos Hardening, 24-Hour Endurance & Production Verification Gates (Forensic Truth)
 
 **Module:** 18-Point Chaos Hardening, 24-Hour Continuous Soak Testing, 12 Cross-Pillar Remediations & Freeze Gates  
-**Verification Scope:** Concurrency under Network Drops, Redis Reconnection Chaos, Kalman Outlier Injection, Vitest Gate  
+**Verification Scope:** Concurrency under Network Drops, Redis Reconnection Chaos, GPS Outlier Injection, Vitest Gate  
 
 ---
 
@@ -9,120 +9,120 @@
 
 The ADTU ITMS trip lifecycle coordinates 18 robust hardening specifications across schema integrity, telematics, and worst-case distributed failure modes have been permanently resolved in the active production codebase.
 
-### 12.1 Core Invariant & Hardening Specifications (Specifications 1–7)
+### 12.1 Core Invariant & Hardening Specifications (Specifications 1â€“7)
 
 #### Hardening Specification 1: Eliminate Offline Queue Infinite HTTP 400 Retry Storm
-* **Location:** [`src/app/driver/live-tracking/page.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/driver/live-tracking/page.tsx)
+* **Location:** [`src/app/driver/live-tracking/page.tsx`](../../src/app/driver/live-tracking/page.tsx)
 * **Hardened Verbatim Behavior:**
   - In `broadcastLocation()`, upon any successful live coordinate POST (`response.ok`), any queued offline points in `localStorage('itms_offline_gps_queue')` with older timestamps are superseded and purged via `clearOfflineQueue()`.
   - In `flushOfflineQueue()`, the offline queue is strictly capped at `20` items (FIFO eviction). Any request that returns a `4xx` client error (`res.status >= 400 && res.status < 500`) is immediately dropped rather than retained, completely preventing infinite HTTP 400 retry loops.
 
 #### Hardening Specification 2: Pass Speed, Heading, and Accuracy into `atomicGpsGuardAndUpdate`
-* **Location:** [`src/domains/gps/services/gps-pipeline.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-pipeline.service.ts)
+* **Location:** [`src/domains/gps/services/gps-pipeline.service.ts`](../../src/domains/gps/services/gps-pipeline.service.ts)
 * **Hardened Verbatim Behavior:**
   - All 8 arguments are passed into `atomicGpsGuardAndUpdate`: `normalized.busId`, `normalized.lat`, `normalized.lng`, `normalized.timestamp.getTime()`, `rawTime`, `normalized.speed`, `normalized.heading`, and `normalized.accuracy`.
   - In Redis `LUA_GPS_GUARD`, `ARGV[9]`, `ARGV[10]`, and `ARGV[11]` persist `speed`, `heading`, and `accuracy` into `gps:last:<busId>`, preventing speed and heading from resetting to `0` on cold reads.
 
 #### Hardening Specification 3: Standardize Speed Units (km/h) Across the Telematics Spine
-* **Locations:** [`src/app/driver/live-tracking/page.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/driver/live-tracking/page.tsx), [`src/components/maps/GuwahatiBusMap.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/components/maps/GuwahatiBusMap.tsx), [`src/components/maps/GuwahatiDriverMap.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/components/maps/GuwahatiDriverMap.tsx)
+* **Locations:** [`src/app/driver/live-tracking/page.tsx`](../../src/app/driver/live-tracking/page.tsx), [`src/components/maps/GuwahatiBusMap.tsx`](../../src/components/maps/GuwahatiBusMap.tsx), [`src/components/maps/GuwahatiDriverMap.tsx`](../../src/components/maps/GuwahatiDriverMap.tsx)
 * **Hardened Verbatim Behavior:**
   - Browser `position.coords.speed` (m/s) is converted once at acquisition: `const speedKmh = gpsSpeed != null && gpsSpeed >= 0 ? Math.round(gpsSpeed * 3.6 * 10) / 10 : 0`.
   - Maps display `speed` directly in km/h (`const displaySpeedKmph = rawSpeed > 1.5 ? Math.round(rawSpeed) : 0`) without double-multiplying by 3.6.
   - Eliminates false "Roadside Halt" detections in `stop-dwell.service.ts` while driving in normal city traffic.
 
 #### Hardening Specification 4: Reconcile Schema Mismatches on `active_trips` and `waiting_flags`
-* **Locations:** [`src/app/api/fleet/live-status/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/fleet/live-status/route.ts), [`supabase/COMPLETE_SCHEMA.sql`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/supabase/COMPLETE_SCHEMA.sql), [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts)
+* **Locations:** [`src/app/api/fleet/live-status/route.ts`](../../src/app/api/fleet/live-status/route.ts), [`supabase/COMPLETE_SCHEMA.sql`](../../supabase/COMPLETE_SCHEMA.sql), [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts)
 * **Hardened Verbatim Behavior:**
   - Removed non-existent column `end_time` from `.from('active_trips').select(...)` in `fleet/live-status/route.ts`, preventing PostgREST `42703` errors.
   - Added missing columns `lat`, `lng`, `route_progress_meters`, `ack_sent`, and `shift` to `public.waiting_flags` in `COMPLETE_SCHEMA.sql` and migrations.
   - Populated all required corridor fields upon student flag insertion in `waiting-flag/route.ts`.
 
 #### Hardening Specification 5: Synchronize Redis `flags:active:<busId>` & Database Across All Mutations
-* **Locations:** [`src/app/api/driver/ack-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/mark-boarded/route.ts), [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts), [`src/domains/gps/services/stop-dwell.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/stop-dwell.service.ts)
+* **Locations:** [`src/app/api/driver/ack-flag/route.ts`](../../src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](../../src/app/api/driver/mark-boarded/route.ts), [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts), [`src/domains/gps/services/stop-dwell.service.ts`](../../src/domains/gps/services/stop-dwell.service.ts)
 * **Hardened Verbatim Behavior:**
   - `ack-flag/route.ts`: Sets `status: 'acknowledged'`, `ack_sent: true`, calls `updateRedisActiveFlag`, `invalidateBusTripSnapshot`, and broadcasts WebSocket event.
   - `mark-boarded/route.ts` & `DELETE /waiting-flag`: Evicts from Redis via `removeRedisActiveFlag` and invalidates cache snapshot.
   - `stop-dwell.service.ts`: Auto-ack performs non-blocking DB write; pass-by cleanup is strictly constrained with `.in('status', ['raised', 'waiting', 'acknowledged'])`, guaranteeing that `boarded` or `cancelled` records are never overwritten with `expired`.
 
 #### Hardening Specification 6: Authoritative Session Enrichment in `processLocationUpdate`
-* **Locations:** [`src/domains/gps/services/gps-pipeline.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-pipeline.service.ts), [`src/domains/gps/services/gps-persistence.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-persistence.service.ts), [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts)
+* **Locations:** [`src/domains/gps/services/gps-pipeline.service.ts`](../../src/domains/gps/services/gps-pipeline.service.ts), [`src/domains/gps/services/gps-persistence.service.ts`](../../src/domains/gps/services/gps-persistence.service.ts), [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts)
 * **Hardened Verbatim Behavior:**
   - Added `shift` to `PositiveTripLock`, `checkActiveTrip`, and `RedisTripLockData`.
   - `processLocationUpdate` enriches omitted `tripId`, `routeId`, and `shift` directly from the authenticated session lock, ensuring reverse-direction evening corridors are correctly identified.
 
 #### Hardening Specification 7: Unified Stale-Lock Cron Waiting Flag Teardown
-* **Location:** [`src/app/api/cron/cleanup-stale-locks/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/cron/cleanup-stale-locks/route.ts)
+* **Location:** [`src/app/api/cron/cleanup-stale-locks/route.ts`](../../src/app/api/cron/cleanup-stale-locks/route.ts)
 * **Hardened Verbatim Behavior:**
   - Scopes cleanup to `bus_id` and includes `'waiting'`, `'raised'`, and `'acknowledged'` statuses.
   - Emits `waiting_flag_removed` with `reason: 'heartbeat_timeout'` to both the student channel (`student_{uid}`) and bus room (`waiting_flags_{busId}`).
 
 ---
 
-### 12.2 Deep Chaos & 24-Hour Endurance Remediations (Fixes 8–18)
+### 12.2 Deep Chaos & 24-Hour Endurance Remediations (Fixes 8â€“18)
 
 #### Hardening Specification 8: Cellular Dead-Zone Dynamic Jump Recovery
-* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/domains/gps/services/gps-pipeline.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-pipeline.service.ts)
+* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/domains/gps/services/gps-pipeline.service.ts`](../../src/domains/gps/services/gps-pipeline.service.ts)
 * **Hardened Verbatim Behavior:**
   - Replaces static 5,000m jump cap with time-aware dead-zone recovery: when `timeDiffSec > 90`, dynamic displacement is permitted up to `Math.min(35000, Math.max(5000, timeDiffSec * (120 / 3.6)))`.
   - Buses traversing multi-minute cellular blackouts on Assam highways (e.g., 7 minutes at 45 km/h = 5,250m) resume streaming immediately without permanent lockouts, while high-velocity teleportations (6,000m in 3s) are strictly rejected.
 
 #### Hardening Specification 9: Clock-Jitter & Device Handover Resilience
-* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/domains/trip/services/trip-orchestrator.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/trip/services/trip-orchestrator.ts)
+* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/domains/trip/services/trip-orchestrator.ts`](../../src/domains/trip/services/trip-orchestrator.ts)
 * **Hardened Verbatim Behavior:**
   - Implements a 2,000ms backward clock-jitter tolerance in Lua and memory guards (`newRawTs + 2000 < curRawTs`), tolerating NTP sync adjustments and cell tower handoffs.
   - On idempotent resume in `trip-orchestrator.ts`, refreshes `setActiveTripCache` with the new `deviceId` and extends lease, ensuring seamless device handovers.
 
-#### Hardening Specification 10: 24-Hour Continuous Trip Endurance — Device Session Lease Extension
-* **Location:** [`src/app/api/location/update/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/location/update/route.ts)
+#### Hardening Specification 10: 24-Hour Continuous Trip Endurance â€” Device Session Lease Extension
+* **Location:** [`src/app/api/location/update/route.ts`](../../src/app/api/location/update/route.ts)
 * **Hardened Verbatim Behavior:**
   - On 30s heartbeat intervals (`shouldWriteHeartbeat`), updates `last_active_at`, `last_active`, AND extends `expires_at: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString()` on `device_sessions`.
   - Prevents `cleanup_stale_device_sessions()` from deleting active driver sessions mid-trip during 24+ hour continuous journeys.
 
 #### Hardening Specification 11: Dynamic Firebase ID Token Refresh Across Hourly Rotations
-* **Locations:** [`src/domains/realtime/ws-client.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/realtime/ws-client.ts), [`src/app/driver/live-tracking/page.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/driver/live-tracking/page.tsx)
+* **Locations:** [`src/domains/realtime/ws-client.ts`](../../src/domains/realtime/ws-client.ts), [`src/app/driver/live-tracking/page.tsx`](../../src/app/driver/live-tracking/page.tsx)
 * **Hardened Verbatim Behavior:**
   - `ws-client.ts` resolves fresh tokens via `tokenResolver` before auth frames on initial connect, reconnection, and on 4001/auth errors.
   - Driver tracking automatically triggers `currentUser?.getIdToken(true)` force-refresh upon encountering HTTP 401, preventing stream dropouts when Firebase JWTs expire after 60 minutes.
 
 #### Hardening Specification 12: Bounded Client Location History Ring Buffer
-* **Locations:** [`src/hooks/useBusLocation.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/hooks/useBusLocation.ts), [`src/app/driver/live-tracking/page.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/driver/live-tracking/page.tsx)
+* **Locations:** [`src/hooks/useBusLocation.ts`](../../src/hooks/useBusLocation.ts), [`src/app/driver/live-tracking/page.tsx`](../../src/app/driver/live-tracking/page.tsx)
 * **Hardened Verbatim Behavior:**
   - Capped in-memory location history state arrays to the most recent 100 points (`.slice(-100)`).
   - Eliminates garbage collection stalls and mobile browser Out-Of-Memory (OOM) crashes across 28,800+ packets in a 24-hour cycle.
 
 #### Hardening Specification 13: WebSocket Server Promise Queue Protection & Overflow Policy
-* **Locations:** [`server/websocket-server.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/server/websocket-server.ts), [`server/socket-router.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/server/socket-router.ts)
+* **Locations:** [`server/websocket-server.ts`](../../server/websocket-server.ts), [`server/socket-router.ts`](../../server/socket-router.ts)
 * **Hardened Verbatim Behavior:**
   - Chained `.catch()` handler onto per-socket `messageQueue` to prevent poison-pill rejections from permanently deadlocking socket message processing.
   - Enforced a 64-message queued count limit per client socket with close code `1008 Policy Violation: Message queue overflow`, while exempting privileged server broadcast ingestion sockets (`session.role === 'server'`).
   - Wrapped database queries in `socket-router.ts` in structured try/catch blocks returning error frames instead of unhandled rejections.
 
 #### Hardening Specification 14: Client Browser HTTP Connection-Pool Starvation Guard
-* **Location:** [`src/app/driver/live-tracking/page.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/driver/live-tracking/page.tsx)
+* **Location:** [`src/app/driver/live-tracking/page.tsx`](../../src/app/driver/live-tracking/page.tsx)
 * **Hardened Verbatim Behavior:**
   - Added `inFlightLocationAbortRef` and 4,500ms timeout signal.
   - Stale in-flight requests are automatically aborted before dispatching a new coordinate tick, guaranteeing at most 1 location POST is in-flight and leaving mobile HTTP connection pools available for "End Trip" actions.
 
 #### Hardening Specification 15: Rush-Hour Traffic Jam Resilience & Hydration Expiry Filter
-* **Locations:** [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts), [`src/domains/gps/services/stop-dwell.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/stop-dwell.service.ts)
+* **Locations:** [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts), [`src/domains/gps/services/stop-dwell.service.ts`](../../src/domains/gps/services/stop-dwell.service.ts)
 * **Hardened Verbatim Behavior:**
   - Raised student waiting flag expiration window from 15 minutes to 90 minutes, accommodating severe traffic jams along Guwahati transit corridors.
   - Lazy Redis hydration query appends `.gt('expires_at', new Date().toISOString())` and evicts flags older than 90 minutes.
 
 #### Hardening Specification 16: Stop Dwell 30-Minute Layover TTL & 3-Minute Deduplication
-* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/domains/gps/services/stop-dwell.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/stop-dwell.service.ts)
+* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/domains/gps/services/stop-dwell.service.ts`](../../src/domains/gps/services/stop-dwell.service.ts)
 * **Hardened Verbatim Behavior:**
   - Extended `dwell:active:<busId>` Redis TTL from 300s to 1,800s (30 minutes). Added in-memory fallback map `memActiveDwells`.
   - Mandated >= 5s residency (stops) and >= 15s (roadside halts). Deduplicated records within 3 minutes for identical `(tripId, stopId)`.
 
 #### Hardening Specification 17: WebSocket Cluster Bus Location Snapshot Invalidation & Purge
-* **Location:** [`server/socket-router.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/server/socket-router.ts)
+* **Location:** [`server/socket-router.ts`](../../server/socket-router.ts)
 * **Hardened Verbatim Behavior:**
   - `clearLiveBusLocation(busId)` purges canonical `busId`, `bus_${busId}`, and prefix-stripped variants.
   - `getLiveBusLocation(busId)` discards positions older than 120 seconds. Handled `trip_ended` event to clear location cache.
 
 #### Hardening Specification 18: Satellite Blindness Keep-Alive Heartbeat Throttling
-* **Location:** [`src/app/api/driver/check-active-trip/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/check-active-trip/route.ts)
+* **Location:** [`src/app/api/driver/check-active-trip/route.ts`](../../src/app/api/driver/check-active-trip/route.ts)
 * **Hardened Verbatim Behavior:**
   - Added throttled 30s heartbeat refresh during polling: when driver app is active under metal sheds or dense canopies without satellite fix, `active_trips.expires_at` is renewed to `now + 600s` and `setActiveTripCache` is updated, preventing automated cron termination while driver remains logged in.
 
@@ -131,7 +131,7 @@ The ADTU ITMS trip lifecycle coordinates 18 robust hardening specifications acro
 ## PART 13: 24-HOUR & CHAOS ENDURANCE VERIFICATION SUITE
 
 Dedicated automated verification test suite implemented at:
-[`src/domains/trip/__tests__/trip-24h-chaos-endurance.test.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/trip/__tests__/trip-24h-chaos-endurance.test.ts)
+[`src/domains/trip/__tests__/trip-24h-chaos-endurance.test.ts`](../../src/domains/trip/__tests__/trip-24h-chaos-endurance.test.ts)
 
 ### 13.1 Test Scenarios & Assertion Outcomes
 All 16 chaos and endurance test cases pass with 100% success:
@@ -195,7 +195,7 @@ All 16 chaos and endurance test cases pass with 100% success:
 
 ```
 ================================================================================
-ADTU ITMS TRIP LIFECYCLE MODULE — PERMANENT PRODUCTION FREEZE DECLARATION
+ADTU ITMS TRIP LIFECYCLE MODULE â€” PERMANENT PRODUCTION FREEZE DECLARATION
 ================================================================================
 Timestamp: 2026-10-19T13:35:00.000Z
 Status: FROZEN & SEALED
@@ -224,29 +224,29 @@ change management review and verification suite re-certification.
 
 Cross-pillar architectural analysis across the Trip, Payment, and Academic/Allocation lifecycles identified and permanently eliminated 12 integration seams:
 
-1. **Seam 1 (Academic ↔ Payment): May/June Renewal Hijack Guard (`src/lib/utils/application-eligibility.ts`, `src/domains/application/services/application.service.ts`)**:
+1. **Seam 1 (Academic â†” Payment): May/June Renewal Hijack Guard (`src/lib/utils/application-eligibility.ts`, `src/domains/application/services/application.service.ts`)**:
    - Explicit renewals (`applicationType === 'renewal' || 'renewal_after_soft_block'`) are immediately exempted from `isUpcomingApplication`, preventing renewal hijacking into `verified_upcoming` prior to July 1st. In `Application.approve`, renewal handling executes before upcoming intercept, extending student `valid_until` immediately.
-2. **Seam 2 (Academic/Payment ↔ Trip/WebSockets): Socket Eviction & Active Waiting Flag Cancellation (`server/redis-broadcast.ts`, `src/domains/student/services/student-assignment-cache.ts`)**:
+2. **Seam 2 (Academic/Payment â†” Trip/WebSockets): Socket Eviction & Active Waiting Flag Cancellation (`server/redis-broadcast.ts`, `src/domains/student/services/student-assignment-cache.ts`)**:
    - `handleStudentAssignInvalidation` terminates open WebSocket sessions for reassigned/refunded students with close code `4402` and unregisters connections. `cancelStudentActiveWaitingFlags` cancels active DB flags, purges Redis `flags:active:<busId>`, invalidates snapshots, and emits `waiting_flag_removed` so Driver HUD never displays ghost flags.
-3. **Seam 3 (Academic ↔ Payment): Captured Online Payment Preservation on Application Rejection (`src/domains/payment/services/payment.service.ts`, `src/domains/application/services/application.service.ts`, `src/app/api/payment/recover/route.ts`)**:
+3. **Seam 3 (Academic â†” Payment): Captured Online Payment Preservation on Application Rejection (`src/domains/payment/services/payment.service.ts`, `src/domains/application/services/application.service.ts`, `src/app/api/payment/recover/route.ts`)**:
    - Rejection of an application with a `Completed` online payment preserves ledger row status in `Completed` (avoiding `protect_completed_payments` trigger crashes) while marking `metadata.entitlement_status = 'application_rejected_unconsumed'` with `requires_refund_review = true`. `/api/payment/recover` and `submitFinal` permit re-binding this unconsumed payment to a corrected application without requiring double payment.
-4. **Seam 4 (Payment ↔ Academic): Current Active Session Pass Preservation on Renewal Refund (`src/lib/services/payments-supabase.ts`, `supabase/migrations/20261020_academic_and_allocation_hardening.sql`)**:
+4. **Seam 4 (Payment â†” Academic): Current Active Session Pass Preservation on Renewal Refund (`src/lib/services/payments-supabase.ts`, `supabase/migrations/20261020_academic_and_allocation_hardening.sql`)**:
    - `process_payment_refund_atomic` verifies whether remaining `Completed` payments exist with `valid_until > NOW()`. If a current session pass is active, the student is kept `active` with their seat intact, soft-blocking only if no active entitlement remains. `confirmManualRefundRecord` automatically cancels linked unapproved applications.
-5. **Seam 5 (Academic ↔ Payment): Alternative Bus Allocation Sync (`src/lib/services/session-activation.service.ts`)**:
+5. **Seam 5 (Academic â†” Payment): Alternative Bus Allocation Sync (`src/lib/services/session-activation.service.ts`)**:
    - During `session-activation`, when a student is allocated an alternative vehicle due to capacity constraints on their preferred bus, `activateOne` passes the actually allocated `targetBusId` and `targetRouteId` into payment creation and metadata updates, ensuring `public.payments` and `public.student_profiles` remain synchronized.
-6. **Seam 6 (Trip ↔ Fleet Schema): Fleet Live-Status Column Safety (`src/app/api/fleet/live-status/route.ts`, `supabase/COMPLETE_SCHEMA.sql`)**:
+6. **Seam 6 (Trip â†” Fleet Schema): Fleet Live-Status Column Safety (`src/app/api/fleet/live-status/route.ts`, `supabase/COMPLETE_SCHEMA.sql`)**:
    - Corrected PostgREST queries in `/api/fleet/live-status` to select valid schema columns (`uid, full_name, phone, status`) on `driver_profiles` and resolved active driver profiles dynamically from `active_trips.driver_id` and `buses.driver_uid`.
-7. **Seam 7 (Academic ↔ SQL Reassignment): Shift Constraints & Seat-Occupancy Math Parity (`supabase/COMPLETE_SCHEMA.sql`, `20261020_academic_and_allocation_hardening.sql`)**:
+7. **Seam 7 (Academic â†” SQL Reassignment): Shift Constraints & Seat-Occupancy Math Parity (`supabase/COMPLETE_SCHEMA.sql`, `20261020_academic_and_allocation_hardening.sql`)**:
    - `reassign_students_atomically` and `execute_reassignment_rollback` strictly enforce `v_new_shift IN ('morning', 'evening')` for students (rejecting `'both'`), preserve existing `seat_released_at`, and recount loads identically to `adminReconcileBusLoads` (`sp.seat_released_at IS NULL AND sp.status IN ('active', 'soft_blocked', 'pending_deletion')`).
-8. **Seam 8 (Fleet/Route Reassignment ↔ Trip/Student Cache): Cross-Module Cache Invalidation (`src/app/api/fleet/assign-routes/route.ts`, `src/app/api/buses/update/route.ts`)**:
+8. **Seam 8 (Fleet/Route Reassignment â†” Trip/Student Cache): Cross-Module Cache Invalidation (`src/app/api/fleet/assign-routes/route.ts`, `src/app/api/buses/update/route.ts`)**:
    - Bus and route updates purge `trip-snapshot-cache`, `routeCache`, `busCache`, and broadcast wildcard student assignment invalidation (`invalidateStudentAssignmentCache('*')`).
-9. **Seam 9 (Student Profile Update ↔ Waiting Flags): Profile Update Hygiene (`src/domains/student/services/student.service.ts`)**:
+9. **Seam 9 (Student Profile Update â†” Waiting Flags): Profile Update Hygiene (`src/domains/student/services/student.service.ts`)**:
    - Student stop/bus/shift mutations automatically invoke `cancelStudentActiveWaitingFlags(uid, 'profile_updated')`, purging orphaned waiting flags from Redis and DB.
-10. **Seam 10 (Trip Notification ↔ FCM Hygiene): Dead Token Pruning (`src/lib/services/fcm-notification-service.ts`)**:
+10. **Seam 10 (Trip Notification â†” FCM Hygiene): Dead Token Pruning (`src/lib/services/fcm-notification-service.ts`)**:
     - Multicast FCM responses returning `messaging/registration-token-not-registered` or `messaging/invalid-registration-token` are asynchronously pruned from `public.fcm_tokens`, returning accurate `invalidTokensRemoved`.
-11. **Seam 11 (Stale-Lock Sweeper ↔ Redis Hygiene): Redis Expired Waiting Flag Sweep (`src/app/api/cron/cleanup-stale-locks/route.ts`)**:
+11. **Seam 11 (Stale-Lock Sweeper â†” Redis Hygiene): Redis Expired Waiting Flag Sweep (`src/app/api/cron/cleanup-stale-locks/route.ts`)**:
     - Stale lock cleanup pre-sweeps expired flags (`expires_at < NOW()`) from Redis `flags:active:<busId>` and broadcasts `waiting_flag_removed` before DB status updates.
-12. **Seam 12 (Payment/Pass ↔ Trip/Academic): 4-Gate QR Boarding Pass Verification Hierarchy (`src/app/api/bus-pass/verify-secure-qr/route.ts`, `src/lib/security/scanner-auth.ts`)**:
+12. **Seam 12 (Payment/Pass â†” Trip/Academic): 4-Gate QR Boarding Pass Verification Hierarchy (`src/app/api/bus-pass/verify-secure-qr/route.ts`, `src/lib/security/scanner-auth.ts`)**:
     - Gate 1: Cryptographic HMAC-SHA256 signature verification (`INVALID_TOKEN`).
     - Gate 2: Live student entitlement verification via `getTransportEntitlement` (`SOFT_BLOCKED` / `EXPIRED_PASS`).
     - Gate 3: Assigned bus match via `scannerBusMatchesStudent` (`WRONG_BUS`).
@@ -274,7 +274,8 @@ are permitted without formal SRE change management board approval.
 ```
 
 ---
-**END OF FORENSIC AUDIT REPORT — ALL 10 PARTS SYSTEMATICALLY AUDITED, 18 CHAOS POINTS & 7 FORENSIC DEFECTS PERMANENTLY REMEDIATED, RUNTIME AGGREGATE UNIFIED, 12 CROSS-PILLAR SEAMS RESOLVED, AND 3-MODULE SUITE PERMANENTLY FROZEN**
+**END OF FORENSIC AUDIT REPORT â€” ALL 10 PARTS SYSTEMATICALLY AUDITED, 18 CHAOS POINTS & 7 FORENSIC DEFECTS PERMANENTLY REMEDIATED, RUNTIME AGGREGATE UNIFIED, 12 CROSS-PILLAR SEAMS RESOLVED, AND 3-MODULE SUITE PERMANENTLY FROZEN**
+
 
 
 

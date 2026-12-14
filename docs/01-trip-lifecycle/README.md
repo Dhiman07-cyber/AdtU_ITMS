@@ -87,15 +87,14 @@ The **Trip Lifecycle Domain** is the core operational engine of the Assam down t
     6. Invalidates driver device session (`invalidateCachedDeviceSession`) and process-local scanner bus cache (`invalidateScannerBusCache`).
     7. Clears breadcrumb write-throttle cache (`clearTripBreadcrumbCache`).
 
-### 2.2 Telematics & Stop Dwell Pipeline (`src/domains/gps/services/`)
+### 2.2 Telematics & Waiting-Flag Pipeline (`src/domains/gps/services/`)
 - **`gps-pipeline.service.ts`**:
-  - Validates coordinate bounding box: Latitude `[25.5, 26.5]`, Longitude `[91.4, 92.2]` (Greater Guwahati Corridor).
-  - Enforces speed sanity gate: speed $\le 120$ km/h. Jump filter rejects unrealistic teleportation ($>200$m in 2s).
-  - Kalman filter smoothing reduces GPS jitter while stationary at signals or bus stops.
+  - Validates coordinate bounding box: Latitude `[25.0, 28.5]`, Longitude `[89.5, 96.5]` (Assam / NE corridor).
+  - Enforces speed sanity gate: `MAX_SPEED_KMH = 200` (`gps-pipeline.service.ts` / `LUA_GPS_GUARD`) and clock-skew tolerance `MAX_CLOCK_SKEW_MS = 120s`.
+  - No Kalman filter is used in `src/`; client-side smoothing and route snapping are handled by `route-alignment-engine.ts` in `GuwahatiMap.tsx`.
 - **`stop-dwell.service.ts`**:
-  - Evaluates bus proximity against static route stop geofences ($80$m radius).
-  - Entry records `arrived_at`. While stationary inside the stop zone, in-memory dwell updates every 2s, but Redis sync is throttled to once every 15s ($>85\%$ Redis traffic reduction).
-  - Exit commits immutable dwell log to `public.stop_dwell_logs` (`arrived_at`, `dwell_seconds`, `departed_at`).
+  - Evaluates student waiting flags along the route corridor (`processWaitingFlagsOnGpsTick`).
+  - Note: `trackStopDwell()` is currently a zero-overhead no-op (`return;`, Zero-DB Hot Path optimization) pending operational dwell policy approval; `public.stop_dwell_logs` schema remains ready in `COMPLETE_SCHEMA.sql`.
 
 ---
 
@@ -103,33 +102,33 @@ The **Trip Lifecycle Domain** is the core operational engine of the Assam down t
 
 The `01-trip-lifecycle/` directory contains complete low-level architectural specifications:
 
-1. [**01-architecture-and-dataflow.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/01-architecture-and-dataflow.md)
+1. [**01-architecture-and-dataflow.md**](./01-architecture-and-dataflow.md)
    - Complete architectural topology, start-trip initiation, three-way lock acquisition, and student tracking live experience.
-2. [**02-redis-pubsub.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/02-redis-pubsub.md)
-   - Authoritative GPS ingress, Redis Lua guard script (`gps_guard.lua`), channel topologies, and throttled 10-second persistence.
-3. [**03-websocket-cluster.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/03-websocket-cluster.md)
-   - Dedicated Node.js WebSocket cluster (WS1), HTTP upgrade handshake, room isolation, ping/pong heartbeats, and FCM push fan-out alerting.
-4. [**04-gps-pipeline.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/04-gps-pipeline.md)
-   - Telematics validation, Assam bounding box sanity gate, Kalman smoothing, and incontrovertible stop dwell audit engine.
-5. [**05-state-machine-and-cleanup.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/05-state-machine-and-cleanup.md)
-   - FSM state transitions, `end_trip_atomically`, automated stale-lock reaper, and unified `evictAllBusRuntimeState` aggregate.
-6. [**06-nginx-and-networking.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/06-nginx-and-networking.md)
+2. [**02-gps-ingress-and-redis-guard.md**](./02-gps-ingress-and-redis-guard.md)
+   - Authoritative GPS ingress, inline Redis Lua guard (`LUA_GPS_GUARD` in `gps-redis-guard.ts`), and throttled persistence (`30s` heartbeat / `60s` breadcrumb).
+3. [**03-websocket-cluster.md**](./03-websocket-cluster.md)
+   - Dedicated Node.js WebSocket runtime (WS1), HTTP upgrade handshake, room isolation, ping/pong heartbeats, and FCM push fan-out alerting.
+4. [**04-gps-pipeline.md**](./04-gps-pipeline.md)
+   - Driver geolocation loop, Assam bounding box sanity gate, and stop dwell stub architecture.
+5. [**05-state-machine-and-cleanup.md**](./05-state-machine-and-cleanup.md)
+   - FSM state transitions, `end_trip_atomically`, automated stale-lock reaper (`cleanup_stale_locks`), and unified `evictAllBusRuntimeState` aggregate.
+6. [**06-nginx-and-networking.md**](./06-nginx-and-networking.md)
    - Reverse proxy configuration, SSL/TLS, WebSocket upgrade headers, upstream keepalives, and Prometheus probe endpoints.
-7. [**07-waiting-flags-and-corridor-locks.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/07-waiting-flags-and-corridor-locks.md)
-   - Student waiting flags, hands-free driver HUD alerts, 3-lock route corridor concurrency, and proximity auto-dismissal.
-8. [**08-database-schema-and-rpc-reference.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/08-database-schema-and-rpc-reference.md)
+7. [**07-waiting-flags-and-corridor-locks.md**](./07-waiting-flags-and-corridor-locks.md)
+   - Student waiting flags (`90m` expiry), hands-free driver HUD alerts, 3-lock route corridor concurrency, and proximity auto-dismissal.
+8. [**08-database-schema-and-rpc-reference.md**](./08-database-schema-and-rpc-reference.md)
    - Active trips schema, three-way locks (`bus_id`, `driver_id`, `route_id`), stop dwell tables, and PL/pgSQL stored procedures.
-9. [**09-chaos-hardening-and-verification-gates.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/09-chaos-hardening-and-verification-gates.md)
+9. [**09-chaos-hardening-and-verification-gates.md**](./09-chaos-hardening-and-verification-gates.md)
    - 18-point chaos hardening, 24-hour continuous endurance test suite, 12 cross-pillar integration seam remediations, and production freeze certification.
-10. [**TRIP_LIFECYCLE_FORENSIC_CODEBASE_TRUTH.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/01-trip-lifecycle/TRIP_LIFECYCLE_FORENSIC_CODEBASE_TRUTH.md)
-    - Consolidated master reference (scheduled for archival after child file transition verification).
+10. [**10-gps-audit-and-route-alignment-reports.md**](./10-gps-audit-and-route-alignment-reports.md)
+    - Bus marker route alignment report (`route-alignment-engine.ts`) and historical GPS forensic audit baseline (2026-09-17).
 
 ---
 
 ## 4. Key Production Verification Gates
 
 Every component in this domain complies with the 4 production verification gates:
-- **Strict TypeScript 5.x**: Zero `any` leaks in runtime contracts (`npx tsc --noEmit`).
+- **Strict TypeScript 6.x**: Zero `any` leaks in runtime contracts (`npx tsc --noEmit`).
 - **ESLint Clean**: Conformance to production security and coding standards (`npm run lint`).
 - **Automated Vitest Coverage**: Tested under concurrency and chaos conditions (`npm run test:run`).
 - **Turbopack Build**: Static and dynamic routes pre-rendered without runtime compilation overhead (`npm run build`).

@@ -183,7 +183,7 @@ Every invariant is designated with a permanent identifier (`INV-*`) that must be
 * **Authoritative Boundary:** `gps-redis-guard.ts` atomic Redis Lua script comparing millisecond timestamps.
 
 ### `INV-GPS-003`: Physical Feasibility & Bounding Box Sanity
-* **Statement:** Packets with impossible velocity (>120 km/h) or geographic teleportation (>1.5 km jump within 5 seconds) or falling outside the regional bounding box (25.0°N–28.5°N, 89.5°E–96.5°E) are strictly rejected.
+* **Statement:** Packets with impossible velocity (`MAX_SPEED_KMH = 200` km/h; `120 km/h` used in dead-zone recovery jump math) or geographic teleportation or falling outside the regional bounding box (`25.0°N–28.5°N, 89.5°E–96.5°E`) are strictly rejected.
 * **Authoritative Boundary:** `src/domains/gps/services/gps-pipeline.service.ts`.
 
 ### `INV-GPS-004`: Distributed Multi-Node Redis Coordination
@@ -269,7 +269,7 @@ Every invariant is designated with a permanent identifier (`INV-*`) that must be
 
 ### `INV-DB-001`: Schema Reproducibility
 * **Statement:** A clean database built from `COMPLETE_SCHEMA.sql` must produce the identical table structure, indexes, and constraints as the cumulative migration chain.
-* **Verification Proof:** Schema reconciliation in `20260916000002_reconcile_schema_drift.sql` and `20260916000003_fix_renewal_and_reassign_invariants.sql`.
+* **Verification Proof:** Schema reconciliation in `supabase/COMPLETE_SCHEMA.sql`, `supabase/migrations/20261023_final_preprod_hardening.sql`, and `supabase/migrations/20261214_forensic_audit_remediation.sql`.
 
 ### `INV-DB-002`: RPC Signature Parity
 * **Statement:** All PostgreSQL RPC function signatures must match TypeScript invocation argument names, order, and data types with zero drift.
@@ -344,9 +344,9 @@ Every invariant is designated with a permanent identifier (`INV-*`) that must be
 
 
 ## Production Sync & 100-Fix Hardening Addendum
-- **Idempotent Synchronization Script**: `supabase/PRODUCTION_SYNC.sql` (1,011 lines).
+- **Idempotent Synchronization Script**: `supabase/PRODUCTION_SYNC.sql` (1,370 lines).
 - **Verification Gates**: All 4 production verification gates passed cleanly:
   1. `npx tsc --noEmit`: Code 0 (0 errors)
   2. `npm run lint`: Code 0 (0 errors)
-  3. `npm run test:run`: Code 0 (81 test files, 683 tests passing)
-  4. `npm run build`: Code 0 (Next.js 16 Turbopack production bundle compiled cleanly across 184 routes)
+  3. `npm run test:run`: Vitest unit/integration suite (`85` test files across `src/` + `server/`, plus `8` live-integration specs in `tests/live-integration/` and `13` Playwright E2E specs in `e2e/` — `106` total test/spec files).
+  4. `npm run build`: Code 0 (Next.js 16.5.1 Turbopack production bundle across `292` app routes: `107` `page.tsx` + `185` `route.ts`).

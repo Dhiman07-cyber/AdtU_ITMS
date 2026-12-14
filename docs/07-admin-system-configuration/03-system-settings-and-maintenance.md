@@ -21,7 +21,7 @@ CREATE INDEX idx_system_settings_key ON system_settings(key);
 - `'ui'`: Client UI version flags, banner toggles.
 - `'privacy'`: University transit privacy charter text.
 - `'terms'`: Passenger terms of transit service.
-- `'activation_{year}'`: Milestone activation markers preventing redundant cron sweeps.
+- `'marker:activation_{year}'` / `'marker:soft_block_completed_{year}'`: Milestone activation markers preventing redundant cron sweeps.
 
 ---
 
@@ -50,12 +50,6 @@ export function stripUnsafeObjectKeys<T>(obj: T): T {
 
 ---
 
-## 3. Platform Maintenance Mode (`.maintenance-active`)
+## 3. Platform Maintenance Mode (`/api/sre/maintenance`)
 
-During major infrastructure upgrades or database migrations, administrators activate maintenance mode via `src/lib/observability/sre/maintenance-mode.ts`:
-
-1. Writes a persistent sentinel file `.maintenance-active` to the server root.
-2. The perimeter edge proxy (`src/proxy.ts`) checks for `.maintenance-active`:
-   - State-changing requests (`POST`, `PUT`, `DELETE`) are rejected with HTTP 503 `MAINTENANCE_ACTIVE`.
-   - Read requests (`GET`) render a persistent university maintenance banner.
-3. Health check `/health/ready` switches to `status: 'down'`, causing external load balancers to cease routing traffic to draining pods.
+Maintenance mode is an SRE operational control (`src/lib/observability/sre/maintenance-mode.ts`, `POST /api/sre/maintenance`, `admin` role). Note that maintenance state is per-instance in memory/disk (`.maintenance-active`) on the receiving replica and is **not** checked by `src/proxy.ts`. For operational runbook details, see [`05-operations-and-observability/02-incident-runbooks.md`](../05-operations-and-observability/02-incident-runbooks.md).

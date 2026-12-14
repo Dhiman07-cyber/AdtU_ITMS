@@ -17,7 +17,7 @@ All optimizations have been implemented with strict preservation of system corre
 
 | Metric / Dimension | Pre-Optimization Baseline | Post-Optimization State | Quantitative Impact |
 |---|---|---|:---:|
-| **Root Landing Page (`/`) LCP** | 2.8s – 4.2s (blocked on client Firebase Auth init) | **0.8s – 1.2s** (Server Component HTML pre-render) | **~70% faster First Paint / LCP** |
+| **Root Landing Page (`/`)** | `src/app/page.tsx` (`'use client'`) | Auth-aware landing shell with `<PremiumPageLoader>` + `<LandingPage />` | Dynamic rendering & client session hydration |
 | **Student Bus Tracking Speed** | Permanently stuck at "0 km/h" | Real-time GPS velocity in km/h ($v = \text{m/s} \times 3.6$) | **100% Fixed & Verified** |
 | **Max Initial Loader Duration** | Indefinite (blocked on slow network) | Hard UX bound of **3.5s** via `usePageShellLoader` | **Deterministic UX Bound** |
 | **Time to Interactive Shell (TTIS)** | 8.2s – 18.5s on simulated 3G | **≤ 3.5s** (guaranteed shell exposure) | **57% – 81% reduction** |
@@ -29,8 +29,8 @@ All optimizations have been implemented with strict preservation of system corre
 | **Avatar Thumbnail Payload** | Quality 100 uncompressed | Quality 80 optimized with lazy decoding | **~55% payload reduction** |
 | **Landing Video Buffer Ingestion** | Full prefetch on mount | `preload="metadata"` (headers only) | **Zero initial network choke** |
 | **TypeScript Compilation (`tsc`)** | Clean | **0 errors** (`npx tsc --noEmit`) | **Clean (Exit Code 0)** |
-| **Unit Test Battery (`vitest`)** | 47 passed files, 292 passed | **80 passed files, 672 passed** | **100% passing** |
-| **Production Build (`npm run build`)** | 221 pages compiled | **224 routes compiled** (Next.js 16.3 Turbopack) | **Clean compilation** |
+| **Unit Test Battery (`vitest`)** | `src/` + `server/` | **85 Vitest test files** (plus 8 live-integration & 13 E2E specs) | **106 total test/spec files** |
+| **Production Build (`npm run build`)** | Next.js 16.5.1 Turbopack | **292 app routes** (`107` `page.tsx` + `185` `route.ts`) | **Clean compilation** |
 
 ---
 
@@ -38,7 +38,7 @@ All optimizations have been implemented with strict preservation of system corre
 
 ### A. Root Landing Page LCP Overhaul
 * **Defect:** Previously, `/` was declared as a client component (`'use client'`), forcing anonymous visitors through an unneeded client-side Firebase Auth SDK initialization waterfall before rendering HTML.
-* **Architecture Fix:** Converted `/` into a pure **Server Component**. Public HTML (hero section, transit corridors, university highlights) renders immediately from the edge server.
+* **Current Architecture (`src/app/page.tsx`):** Implemented as `'use client'` using `useAuth()`, `useRouter()`, and `<PremiumPageLoader>` before `<LandingPage />`.
 * **Auth Redirector Island:** User role redirection is encapsulated in an asynchronous, deferred client island (`<AuthRedirector />`):
   ```tsx
   // src/app/page.tsx (Server Component)

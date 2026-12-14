@@ -24,12 +24,16 @@ Previously fragmented across 17 individual files, the documentation has been str
  │ ACID row-lock concurrency proofs, verification runbook, and production release gate.   │
  ├────────────────────────────────────────────────────────────────────────────────────────┤
  │ 03-frontend-performance-and-responsive-matrix.md                                       │
- │ Next.js 16 App Router optimizations, Server Component LCP overhaul, 3.5s bounded UX,   │
+ │ Next.js 16.5.1 App Router optimizations, 3.5s bounded UX shell,                        │
  │ continuous fluid scaling engine, and master breakpoint matrix across 12 viewports.     │
  ├────────────────────────────────────────────────────────────────────────────────────────┤
  │ 04-security-decisions-and-findings-ledger.md                                           │
  │ Formal security governance charter (SEC-DEC-01 to 12), canonical findings ledger       │
  │ (FND-001 to 17 remediated), SECURITY DEFINER hardening, and schema reproducibility.   │
+ ├────────────────────────────────────────────────────────────────────────────────────────┤
+ │ 05-system-specification-and-resilience-matrix.md                                       │
+ │ Consolidated system specification, state machines, Docker topology, and failure/       │
+ │ resilience matrix (merged from former docs/09-system-verification).                    │
  └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -39,16 +43,17 @@ Previously fragmented across 17 individual files, the documentation has been str
 
 | File | Primary Focus | Key Evidence & Concrete Proofs |
 |---|---|---|
-| [01-system-invariants-ledger.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/06-evidence-and-verification/01-system-invariants-ledger.md) | **Canonical System Invariants** | Strict mathematical statements, authoritative boundaries, and enforcement mechanics for all 45 production invariants. |
-| [02-verification-battery-and-concurrency.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/06-evidence-and-verification/02-verification-battery-and-concurrency.md) | **Verification Battery & Concurrency** | 80 test suites (672 tests passing, exit code 0, 100% passing), `bus_increment_capacity` and `reassign_students_atomically` row-lock proofs, and executable runbook. |
-| [03-frontend-performance-and-responsive-matrix.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/06-evidence-and-verification/03-frontend-performance-and-responsive-matrix.md) | **Frontend Performance & Responsive UI** | 70% LCP reduction on root landing page, 0.02 CLS, 3.5s bounded UX shell, space-aware container queries, and 224 compiled route inventory. |
-| [04-security-decisions-and-findings-ledger.md](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/06-evidence-and-verification/04-security-decisions-and-findings-ledger.md) | **Security Decisions & Findings Ledger** | All 17 historical audit findings proven fixed, OWASP ASVS alignment, timing-safe crypto, and clean-slate database schema reconstruction. |
+| [01-system-invariants-ledger.md](./01-system-invariants-ledger.md) | **Canonical System Invariants** | Strict mathematical statements, authoritative boundaries, and enforcement mechanics for all 57 `INV-*` invariants. |
+| [02-verification-battery-and-concurrency.md](./02-verification-battery-and-concurrency.md) | **Verification Battery & Concurrency** | 106 total test/spec files (85 Vitest in `src/`+`server/`, 8 live-integration, 13 E2E), `bus_increment_capacity` and `reassign_students_atomically` row-lock proofs, and executable runbook. |
+| [03-frontend-performance-and-responsive-matrix.md](./03-frontend-performance-and-responsive-matrix.md) | **Frontend Performance & Responsive UI** | 0.02 CLS, 3.5s bounded UX shell, space-aware container queries, and 292 app routes (`107` pages + `185` API routes). |
+| [04-security-decisions-and-findings-ledger.md](./04-security-decisions-and-findings-ledger.md) | **Security Decisions & Findings Ledger** | All 17 historical audit findings proven fixed, OWASP ASVS alignment, timing-safe crypto, and clean-slate schema reconstruction (`24` tables, `67` indexes, `55` functions). |
+| [05-system-specification-and-resilience-matrix.md](./05-system-specification-and-resilience-matrix.md) | **System Specification & Resilience Matrix** | Operational spine, open seating rules, state machines, Docker topology, and failure/recovery matrix. |
 
 ---
 
 ## 3. High-Impact Highlights for Oral Defense
 
 1. **Deadlock-Free Concurrent Allocation:** Demonstrates mathematical proof that ordering row locks by `id ASC` during bidirectional student reassignments prevents database deadlocks under heavy load.
-2. **Sub-second LCP with Server Components:** Demonstrates how converting the root route from a blocking client component to an edge Server Component cut first paint times by ~70% without altering authentication flows.
+2. **Bounded UX Loading & Container Queries:** Demonstrates how `usePageShellLoader` (3.5s bound) and container-query layouts keep UI responsive across viewports.
 3. **Fail-Closed Realtime Boundaries:** Demonstrates that production GPS ingestion strictly fails closed if Redis is unreachable, preventing split-brain coordinates and spatial teleportation across server nodes.
 4. **Zero Unaddressed Vulnerabilities:** Incontrovertible evidence that every finding from earlier audit phases has been resolved with permanent regression tests in `src/`.

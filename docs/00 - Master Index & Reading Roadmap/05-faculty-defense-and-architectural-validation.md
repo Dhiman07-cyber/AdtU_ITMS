@@ -45,45 +45,25 @@ A fundamental mistake in distributed architecture is applying a uniform consiste
 ### 2.2 Concurrency Control & The Death of "Optimistic Locking" in Seat Allocation
 In academic literature, *optimistic locking* (using a version number) is often cited as best practice for web applications. **In high-concurrency transit booking, optimistic locking fails catastrophically**:
 - If 100 students apply for the last 5 seats on a popular route (e.g., Jalukbari) at 09:00:00 AM, optimistic locking causes 95 transactions to throw serialization errors and abort, forcing 95 retry loops that saturate the CPU and database pool.
-- **The ADTU ITMS Solution**: We implement **Pessimistic Row-Level Locking (`SELECT ... FOR UPDATE`)** inside the atomic PostgreSQL stored procedure `bus_increment_capacity`:
-  ```sql
-  -- Atomic serial lock on the target vehicle row
-  SELECT * INTO v_bus FROM buses WHERE id = p_bus_id FOR UPDATE;
-  IF (v_bus.allocated_seats + p_increment) > v_bus.capacity THEN
-    RETURN jsonb_build_object('success', false, 'error', 'CAPACITY_EXCEEDED');
-  END IF;
-  UPDATE buses SET allocated_seats = allocated_seats + p_increment WHERE id = p_bus_id;
-  ```
-  Transactions are queued sequentially at the database engine level in microsecond time slices, preventing both overbooking and massive serialization retry storms.
+- **The ADTU ITMS Solution**: We implement **Pessimistic Row-Level Locking (`SELECT ... FOR UPDATE`)** inside the atomic PostgreSQL stored procedure `public.bus_increment_capacity(p_bus_id, p_shift, p_enforce_capacity)` (`supabase/COMPLETE_SCHEMA.sql`, line 1632):
+  Transactions lock the target row in `public.buses` (`FOR UPDATE`), validate capacity against `morning_load` / `evening_load` / `current_members`, and queue sequentially at the database engine level in microsecond time slices—preventing both overbooking and massive serialization retry storms.
 
 ---
 
 ### 2.3 Distributed Lock Leases & Orphan Avoidance (The Dead Driver Problem)
 What happens if a bus driver initiates a morning trip at 07:00 AM, acquires an exclusive lock on Bus 04, and 10 minutes later their smartphone battery dies, drops into a river, or loses cellular signal permanently?
 - **The Pitfall**: An un-expiring lock leaves Bus 04 permanently marked as `status = 'active'`. No other driver can operate the vehicle, and students are left stranded.
-- **The ADTU ITMS Solution**: All active trip locks are **Lease-Based Distributed Locks**:
-  ```sql
-  INSERT INTO active_trips (bus_id, driver_id, route_id, shift, status, expires_at)
-  VALUES (p_bus_id, p_driver_id, p_route_id, p_shift, 'active', NOW() + INTERVAL '600 seconds');
-  ```
-  1. The driver's device must transmit a lightweight heartbeat every 30 seconds (`/api/driver/heartbeat`) to extend `expires_at`.
-  2. If no heartbeat arrives for 10 minutes (600 seconds), the scheduled cron worker (`/api/cron/cleanup-stale-locks`) automatically transitions the orphaned trip to `'abandoned'`, logs an incident alert to Prometheus, releases the bus lock, and notifies transport moderators.
+- **The ADTU ITMS Solution**: All active trip locks are **Lease-Based Distributed Locks** via `public.acquire_trip_lock` (`supabase/COMPLETE_SCHEMA.sql`, line 1711):
+  1. `acquire_trip_lock` inserts an `active_trips` row with `expires_at = NOW() + (p_ttl_seconds || ' seconds')::INTERVAL` (default `1800s` / 30 minutes) and supports **Zero-Wait Instant Driver Handover** (archiving any prior active trip on the same bus to `driver_trip_history` as `'handed_over'`).
+  2. During an active trip, heartbeat updates are piggybacked onto the GPS pipeline (`/api/location/update` with `location-write-throttle.ts` 30s DB write throttle) and `/api/driver/device-session`.
+  3. If a trip's lease expires without updates, `/api/cron/cleanup-stale-locks` invokes `cleanup_stale_locks(p_heartbeat_timeout_seconds DEFAULT 600)` to automatically reclaim the orphaned trip and release the bus lock.
 
 ---
 
 ### 2.4 Bounded Memory & Backpressure in Stateful Node.js Sockets
 In Node.js, `ws.send()` buffers data in user-space RAM when the underlying TCP socket buffer is full (e.g., a student enters an elevator or tunnel with degraded cellular reception). If a server attempts to broadcast 1,800 frames per second to 50 slow clients, Node.js memory grows unboundedly until an Out-Of-Memory (OOM) crash occurs.
 - **The ADTU ITMS Solution**:
-  In `server/websocket-server.ts`, we actively inspect `ws.bufferedAmount`:
-  ```typescript
-  const MAX_BUFFERED_AMOUNT = 16 * 1024; // 16 KB backpressure limit
-  if (ws.bufferedAmount > MAX_BUFFERED_AMOUNT) {
-    // Drop the ephemeral GPS broadcast for this slow client;
-    // do not buffer thousands of stale coordinates in server heap!
-    metricsService.inc('ws_backpressure_drops');
-    return;
-  }
-  ```
+  In `server/websocket-server.ts` (lines 389, 434), broadcasts check `entry.ws.bufferedAmount < MAX_BUFFERED_AMOUNT` before sending, and queue/drop frames when a slow client's socket buffer is saturated.
   This guarantees that slow mobile clients never consume server memory or degrade performance for other connected commuters.
 
 ---
@@ -93,18 +73,18 @@ In Node.js, `ws.send()` buffers data in user-space RAM when the underlying TCP s
 ### Q1: "Why did you build a separate Node.js WebSocket server instead of using Supabase Realtime out of the box?"
 **Answer**:
 "Supabase Realtime is an excellent general-purpose pub/sub layer, but it is architecturally unviable for high-frequency vehicle telematics:
-1. **Mathematical Quota Exhaustion**: 30 buses transmitting at 1 Hz to an average of 60 students per route generates $1,800\text{ messages/sec} = 6.48\text{ million messages}$ in a single 2-hour morning rush. Supabase Free Tier allows only 2 million messages for an entire month, burning the quota in 18.5 minutes.
+1. **Mathematical Quota Exhaustion**: 30 buses transmitting at 1 Hz to an average of 60 students per route generates $1,800\text{ messages/sec} = 12.96\text{ million messages}$ in a single 2-hour morning rush. Supabase Free Tier allows only 2 million messages for an entire month, burning the quota in ~18.5 minutes.
 2. **Concurrent Connection Limits**: Supabase Free Tier caps concurrent connections at 200. At 07:45 AM, when 1,500 students check their buses, 87% of connections are dropped.
-3. **Zero Telemetry Processing**: Supabase Realtime merely relays database WAL changes. It cannot execute regional coordinate bounds filtering, Kalman GPS smoothing, or travel jump detection in real-time. Our dedicated `ws1` server executes custom sanity checks and fan-out in <50ms with zero message fees."
+3. **Zero Telemetry Processing**: Supabase Realtime merely relays database WAL changes. It cannot execute regional coordinate bounds filtering or travel jump detection in real-time. Our dedicated `ws1` server executes custom sanity checks and fan-out in <50ms with zero message fees."
 
 ---
 
 ### Q2: "How do you guarantee that a bus pass QR code cannot be screenshotted and shared among multiple students?"
 **Answer**:
 "The boarding pass does not display a static image or a plain student ID. It renders a **Dynamic Cryptographic Boarding Pass**:
-1. The QR payload contains an ephemeral token (`ADTU-R2-<payload>-<hmac>`) signed using server-side HMAC-SHA256.
-2. The payload encodes a timestamp with a strict **30-second sliding expiration window**.
-3. When the driver's scanner app reads the QR, it validates the timestamp and cryptographic signature offline or online. A screenshot taken 31 seconds ago is rejected immediately as expired, completely eliminating pass-sharing fraud."
+1. The QR payload contains an AES-256-GCM encrypted token (`src/lib/security/encryption.service.ts`) generated by `POST /api/bus-pass/generate-secure-qr`.
+2. The payload encodes a `24-hour` expiration window (`QR_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000`) bound to the student's identity and bus/shift entitlement.
+3. When the driver's scanner (`/driver/scan-pass` -> `POST /api/bus-pass/verify-secure-qr`) reads the QR, `scanner-auth.ts` enforces 4 gates: active trip lock (`active_trips`), valid cryptographic payload & expiry, valid student pass/entitlement, and matching bus/shift assignment."
 
 ---
 
@@ -113,7 +93,7 @@ In Node.js, `ws.send()` buffers data in user-space RAM when the underlying TCP s
 "Waiting flags are strictly governed by three interlocking system constraints:
 1. **Database Partial Unique Index**: In PostgreSQL, `CREATE UNIQUE INDEX idx_single_active_flag ON waiting_flags (student_id) WHERE status = 'active'`. A student can have at most **one** active waiting flag in the entire transit system.
 2. **Geofence Proximity Lock**: A student can only raise a flag if their device's GPS is verified to be within 200 meters of their assigned bus stop.
-3. **Driver Autonomy**: The flag is an advisory request. The driver app displays a one-tap UI giving the driver full discretion to either acknowledge with a 2-minute hold or reject the flag if the bus is running behind schedule."
+3. **Driver Autonomy**: The flag is an advisory request. The driver app displays a one-tap UI giving the driver discretion to acknowledge the waiting student flag (`/api/driver/ack-flag`) while GPS proximity auto-dismissal clears passed stops."
 
 ---
 
@@ -156,17 +136,14 @@ By enforcing immutability in the database engine via the `protect_completed_paym
 **Answer**:
 "The academic calendar engine (`src/domains/calendar/`) dynamically derives student academic milestones:
 1. The system computes the student's valid entitlement range based on their batch and session start dates (`deriveAcademicLifecycle`).
-2. An automated daily cron worker (`/api/cron/expiry-check`) evaluates pass validity dates.
-3. Passes approaching expiration transition through a graceful lifecycle: `Active` ➔ `Soft_Blocked` (grace period with renewal prompt) ➔ `Hard_Blocked` (access revoked, seat released to waiting pool)."
+2. An automated daily cron worker (`/api/cron/expiry-check`) sends expiration reminders, while `/api/cron/cleanup-expired-students` enforces soft-block seat release and hard-block cascade deletion.
+3. Passes approaching expiration transition through a lifecycle: `active` ➔ `soft_blocked` (seat released via `soft_block_student_with_seat_release`) ➔ `pending_deletion` / hard-deleted (`delete_student_cascade_v1`)."
 
 ---
 
 ### Q9: "What happens if the Redis broker crashes? Does the entire transit system halt?"
 **Answer**:
-"No. The system is designed for **Graceful Degradation (Invariant 9)**:
-1. If Redis is unavailable, the Next.js API gateway detects Redis connection failure and logs a circuit-breaker warning.
-2. The GPS ingestion route falls back to direct in-memory cache and local HTTP broadcasts.
-3. Critical database transactions (trip initiation, payments, seat allocations) do not depend on Redis and continue operating directly against PostgreSQL."
+"For GPS telematics in production (`NODE_ENV === 'production'`), `gps-redis-guard.ts` **fails closed** (`'redis_unavailable'`, returning HTTP `503` on `/api/location/update`) rather than silently falling back to per-instance memory, which would allow out-of-order or duplicate coordinates across serverless invocations. Meanwhile, critical database transactions (trip initiation, payments, seat allocations) do not depend on Redis and continue operating directly against PostgreSQL."
 
 ---
 
@@ -174,7 +151,7 @@ By enforcing immutability in the database engine via the `protect_completed_paym
 **Answer**:
 "We implement a **Dual-Layer RBAC Matrix**:
 1. **Edge Proxy (`src/proxy.ts`)**: Evaluates Firebase JWT custom claims (`role: 'moderator' | 'admin'`). Any request to `/moderator/*` or `/admin/*` lacking the required role is blocked at the network edge with `403 Forbidden` before invoking backend compute.
-2. **PostgreSQL Row-Level Security (RLS)**: Even if an attacker bypasses the proxy, all Supabase tables enforce RLS policies that verify `auth.jwt() ->> 'role'`. A student executing a raw GraphQL or REST query against the database is blocked by the PostgreSQL query planner itself."
+2. **PostgreSQL Row-Level Security (RLS) & Server-Side Auth**: All Supabase tables enable Row-Level Security (`TO authenticated` / service-role isolation in `supabase/COMPLETE_SCHEMA.sql`), and all privileged mutations execute exclusively on the server via `getSupabaseServer()` after `verifyApiAuth()` verifies the Firebase ID token and role."
 
 ---
 

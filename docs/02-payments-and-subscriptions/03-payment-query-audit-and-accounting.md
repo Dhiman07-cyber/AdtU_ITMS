@@ -1,4 +1,4 @@
-# ADTU ITMS — Payment Architecture Quantitative Query Audit & Network Accounting
+﻿# ADTU ITMS â€” Payment Architecture Quantitative Query Audit & Network Accounting
 
 **Document Metadata:**
 - **System:** Assam down town University Intelligent Transport Management System (ADTU ITMS)
@@ -7,25 +7,25 @@
 - **Date:** October 2026
 - **Status:** Verified against Active Production Codebase (`c:\Users\ADMIN\Desktop\Projects\ITMS`)
 - **Key Modules Audited:**
-  - Create Order: [`src/app/api/payment/razorpay/create-order/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/razorpay/create-order/route.ts)
-  - Verify Payment: [`src/app/api/payment/razorpay/verify-payment/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/razorpay/verify-payment/route.ts)
-  - Webhook Ingestion: [`src/app/api/payment/webhook/razorpay/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/webhook/razorpay/route.ts)
-  - Recovery Self-Healing: [`src/app/api/payment/recover/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/recover/route.ts)
-  - Offline Approval: [`src/app/api/payments/approve/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payments/approve/route.ts)
-  - Offline Rejection: [`src/app/api/payments/reject/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payments/reject/route.ts)
-  - Admin Reconcile & Refund: [`src/app/api/admin/payments/reconcile/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/admin/payments/reconcile/route.ts)
-  - Transactions Ledger API: [`src/app/api/payment/transactions/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/transactions/route.ts)
-  - Digital Receipt API: [`src/app/api/payment/receipt/[paymentId]/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/receipt/[paymentId]/route.ts)
-  - Analytics Aggregates: [`src/app/api/payment/analytics/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/analytics/route.ts)
-  - Nightly Sweep Cron: [`src/app/api/cron/payment-reconciliation/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/cron/payment-reconciliation/route.ts)
-  - Core Settlement Engine: [`src/lib/payment/payment.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/payment/payment.service.ts)
-  - Supabase Ledger Client: [`src/lib/services/payments-supabase.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/services/payments-supabase.ts)
+  - Create Order: [`src/app/api/payment/razorpay/create-order/route.ts`](../../src/app/api/payment/razorpay/create-order/route.ts)
+  - Verify Payment: [`src/app/api/payment/razorpay/verify-payment/route.ts`](../../src/app/api/payment/razorpay/verify-payment/route.ts)
+  - Webhook Ingestion: [`src/app/api/payment/webhook/razorpay/route.ts`](../../src/app/api/payment/webhook/razorpay/route.ts)
+  - Recovery Self-Healing: [`src/app/api/payment/recover/route.ts`](../../src/app/api/payment/recover/route.ts)
+  - Offline Approval: [`src/app/api/payments/approve/route.ts`](../../src/app/api/payments/approve/route.ts)
+  - Offline Rejection: [`src/app/api/payments/reject/route.ts`](../../src/app/api/payments/reject/route.ts)
+  - Admin Reconcile & Refund: [`src/app/api/admin/payments/reconcile/route.ts`](../../src/app/api/admin/payments/reconcile/route.ts)
+  - Transactions Ledger API: [`src/app/api/payment/transactions/route.ts`](../../src/app/api/payment/transactions/route.ts)
+  - Digital Receipt API: [`src/app/api/payment/receipt/[paymentId]/route.ts`](../../src/app/api/payment/receipt/[paymentId]/route.ts)
+  - Analytics Aggregates: [`src/app/api/payment/analytics/route.ts`](../../src/app/api/payment/analytics/route.ts)
+  - Nightly Sweep Cron: [`src/app/api/cron/payment-reconciliation/route.ts`](../../src/app/api/cron/payment-reconciliation/route.ts)
+  - Core Settlement Engine: [`src/lib/payment/payment.service.ts`](../../src/lib/payment/payment.service.ts)
+  - Supabase Ledger Client: [`src/lib/services/payments-supabase.ts`](../../src/lib/services/payments-supabase.ts)
 
 ---
 
 ## 1. Executive Summary & Audit Objectives
 
-The Assam down town University Intelligent Transport Management System (ADTU ITMS) handles transit fee collection, bus pass generation, and digital entitlement maintenance for thousands of university commuters. During semester renewal periods (June–August and December–January), financial endpoints experience high concurrency from students paying online via UPI/Cards, students uploading offline bank deposit challans, and university moderators approving fee waivers and payments.
+The Assam down town University Intelligent Transport Management System (ADTU ITMS) handles transit fee collection, bus pass generation, and digital entitlement maintenance for thousands of university commuters. During semester renewal periods (Juneâ€“August and Decemberâ€“January), financial endpoints experience high concurrency from students paying online via UPI/Cards, students uploading offline bank deposit challans, and university moderators approving fee waivers and payments.
 
 ### Audit Objectives
 1. **Quantitative Line-by-Line Accounting**: Establish the exact number of PostgreSQL queries (reads vs writes vs RPCs) and external network calls (Razorpay REST API, Upstash Redis REST) for every single payment lifecycle event.
@@ -41,16 +41,16 @@ The following master table details every database read, write, RPC, and external
 
 | Event Ref | Lifecycle Event & Endpoint | Supabase SQL Reads | Supabase SQL Writes / RPCs | External HTTP Calls (Razorpay / Redis) | Dominant Bottleneck / Root Cause |
 |---|---|:---:|:---:|:---:|---|
-| **Event P1** | **Online Order Initiation**<br>`POST /api/payment/razorpay/create-order` | **2 – 3** | **1** | **1** *(Razorpay)* | Reads `system_config` (fee), `student_profiles` (validity), optional `users` (role cache miss); writes `payments` (`status: 'Pending'`); calls `razorpay.orders.create`. |
-| **Event P2** | **Client Payment Verification**<br>`POST /api/payment/razorpay/verify-payment` | **4 – 6** | **2 – 4** | **2** *(Razorpay)* | Parallel fetch `fetchOrderDetails` + `fetchPaymentDetails`; reads `payments` (idempotency), `student_profiles` (validity), `applications` (renewal); updates `payments` (`status: 'Completed'`), updates `student_profiles` (`valid_until`), inserts `applications`, inserts `notifications`. |
-| **Event P3** | **Razorpay Webhook Ingestion**<br>`POST /api/payment/webhook/razorpay` | **1 – 6** | **0 – 4** | **1** *(Razorpay)* | Calls `fetchOrderDetails`; if client verify already completed: **1 DB read & 0 writes** (`ALREADY_PROCESSED`); if webhook arrives first: **4–6 reads & 2–4 writes**. For refunds: **1 read & 1 RPC** (`process_payment_refund_atomic`). |
-| **Event P4** | **Student Self-Healing Recovery**<br>`GET /api/payment/recover` | **2 – 6** | **0 – 3** | **1** *(Upstash Redis)*<br>**1** *(Razorpay)* | Checks Upstash Redis rate throttle (`15s` TTL); reads `applications`, `payments`; calls `fetchOrderPayments` (6s timeout); if captured, runs `processCapturedPayment` to restore entitlement. |
-| **Event P5** | **Offline Payment Approval**<br>`POST /api/payments/approve`<br>*(or `Application.approve`)* | **3 – 5** | **3 – 4** | **0** | Reads `moderator_profiles` (RBAC), `users` (approver), `student_profiles` (LC-01 `seatReleasedAt` guard); writes `payments` (`status: 'Completed'`), updates `student_profiles` (`valid_until`), writes `audit_events`. If seat reclamation: executes RPC `approve_renewal_with_seat`. |
+| **Event P1** | **Online Order Initiation**<br>`POST /api/payment/razorpay/create-order` | **2 â€“ 3** | **1** | **1** *(Razorpay)* | Reads `system_config` (fee), `student_profiles` (validity), optional `users` (role cache miss); writes `payments` (`status: 'Pending'`); calls `razorpay.orders.create`. |
+| **Event P2** | **Client Payment Verification**<br>`POST /api/payment/razorpay/verify-payment` | **4 â€“ 6** | **2 â€“ 4** | **2** *(Razorpay)* | Parallel fetch `fetchOrderDetails` + `fetchPaymentDetails`; reads `payments` (idempotency), `student_profiles` (validity), `applications` (renewal); updates `payments` (`status: 'Completed'`), updates `student_profiles` (`valid_until`), inserts `applications`, inserts `notifications`. |
+| **Event P3** | **Razorpay Webhook Ingestion**<br>`POST /api/payment/webhook/razorpay` | **1 â€“ 6** | **0 â€“ 4** | **1** *(Razorpay)* | Calls `fetchOrderDetails`; if client verify already completed: **1 DB read & 0 writes** (`ALREADY_PROCESSED`); if webhook arrives first: **4â€“6 reads & 2â€“4 writes**. For refunds: **1 read & 1 RPC** (`process_payment_refund_atomic`). |
+| **Event P4** | **Student Self-Healing Recovery**<br>`GET /api/payment/recover` | **2 â€“ 6** | **0 â€“ 3** | **1** *(Upstash Redis)*<br>**1** *(Razorpay)* | Checks Upstash Redis rate throttle (`15s` TTL); reads `applications`, `payments`; calls `fetchOrderPayments` (6s timeout); if captured, runs `processCapturedPayment` to restore entitlement. |
+| **Event P5** | **Offline Payment Approval**<br>`POST /api/payments/approve`<br>*(or `Application.approve`)* | **3 â€“ 5** | **3 â€“ 4** | **0** | Reads `moderator_profiles` (RBAC), `users` (approver), `student_profiles` (LC-01 `seatReleasedAt` guard); writes `payments` (`status: 'Completed'`), updates `student_profiles` (`valid_until`), writes `audit_events`. If seat reclamation: executes RPC `approve_renewal_with_seat`. |
 | **Event P6** | **Offline Payment Rejection**<br>`POST /api/payments/reject` | **3** | **2** | **0** | Reads `moderator_profiles` (RBAC), `users` (rejector), `payments` (`status: 'Pending'`); updates `payments` (`status: 'Rejected'`); writes `audit_events`. |
-| **Event P7** | **Admin Refund & Reversal**<br>`POST /api/admin/payments/reconcile` | **1**<br>*(Inside RPC lock)* | **2 – 3** | **0** | Calls native RPC `process_payment_refund_atomic` (`SELECT ... FOR UPDATE` row lock); updates `payments` (`status: 'Refunded'`); writes `audit_events`. If denial: updates status to `Refund_Denied`. |
-| **Event P8** | **Daily 3-Phase Sweep Cron**<br>`GET /api/cron/payment-reconciliation` | **3** *(Baseline)*<br>+ **(N × 4)** | **(N × 3)**<br>+ **(M × 3)** | **N** *(Razorpay)* | Concurrency lock (in-memory); Phase 1 reads pending <48h; Phase 2 reads stale pending >48h; Phase 3 reads incomplete entitlements (72h), claims distributed lease (`claimPaymentForEntitlementRecovery`), and retries validity. |
-| **Event P9** | **Student Pass & Transaction Fetch**<br>`GET /api/payment/transactions` | **4 – 5** | **0** | **0** | Reads `student_profiles` (enrollment ID), `payments` (history rows + `COUNT(*)`), `applications` (pending offline slip), `users` (batch approver name resolution). |
-| **Event P10** | **Admin Dashboard & Analytics**<br>`GET /api/payment/analytics`<br>`GET /api/payment/export` | **1 – 3** | **0** | **0** | Analytics: calls native RPC `get_payment_analytics_aggregates()` (single SQL pass) + 2 trend queries. Export: reads `deadline_config` + date-range query on `payments`. |
+| **Event P7** | **Admin Refund & Reversal**<br>`POST /api/admin/payments/reconcile` | **1**<br>*(Inside RPC lock)* | **2 â€“ 3** | **0** | Calls native RPC `process_payment_refund_atomic` (`SELECT ... FOR UPDATE` row lock); updates `payments` (`status: 'Refunded'`); writes `audit_events`. If denial: updates status to `Refund_Denied`. |
+| **Event P8** | **Daily 3-Phase Sweep Cron**<br>`GET /api/cron/payment-reconciliation` | **3** *(Baseline)*<br>+ **(N Ã— 4)** | **(N Ã— 3)**<br>+ **(M Ã— 3)** | **N** *(Razorpay)* | Concurrency lock (in-memory); Phase 1 reads pending <48h; Phase 2 reads stale pending >48h; Phase 3 reads incomplete entitlements (72h), claims distributed lease (`claimPaymentForEntitlementRecovery`), and retries validity. |
+| **Event P9** | **Student Pass & Transaction Fetch**<br>`GET /api/payment/transactions` | **4 â€“ 5** | **0** | **0** | Reads `student_profiles` (enrollment ID), `payments` (history rows + `COUNT(*)`), `applications` (pending offline slip), `users` (batch approver name resolution). |
+| **Event P10** | **Admin Dashboard & Analytics**<br>`GET /api/payment/analytics`<br>`GET /api/payment/export` | **1 â€“ 3** | **0** | **0** | Analytics: calls native RPC `get_payment_analytics_aggregates()` (single SQL pass) + 2 trend queries. Export: reads `deadline_config` + date-range query on `payments`. |
 
 ---
 
@@ -62,13 +62,13 @@ The following master table details every database read, write, RPC, and external
 
 #### 1. Trace of Execution
 When a commuter clicks "Proceed to Payment" on `/student/renew` or `/apply`:
-1. **Security & Guard Middleware ([`withSecurity`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/api-security.ts))**:
+1. **Security & Guard Middleware ([`withSecurity`](../../src/lib/security/api-security.ts))**:
    - `extractToken`: Extracts Firebase Bearer token from request header.
    - `adminAuth.verifyIdToken(token)`: Validates JWT signature and expiration against in-memory Google public certs (0 DB, 0 Redis).
-   - `resolveUserRole(trustedUserId)`: Resolves role from in-memory cache (5-min TTL). On miss: queries `users` table (`SELECT role, name FROM users WHERE uid = ?`) ➔ **1 Supabase SQL Read (Conditional)**.
-   - `applyRateLimit`: Evaluates `RateLimits.PAYMENT_CREATE` (10 req/min) via in-memory sliding window ➔ 0 DB, 0 Redis.
+   - `resolveUserRole(trustedUserId)`: Resolves role from in-memory cache (5-min TTL). On miss: queries `users` table (`SELECT role, name FROM users WHERE uid = ?`) âž” **1 Supabase SQL Read (Conditional)**.
+   - `applyRateLimit`: Evaluates `RateLimits.PAYMENT_CREATE` (10 req/min) via in-memory sliding window âž” 0 DB, 0 Redis.
    - Schema validation: Zod schema `CreateOrderSchema` validates `amount`, `durationYears`, and `notes`.
-2. **Domain Service & Fee Binding ([`create-order/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/razorpay/create-order/route.ts#L23-L40))**:
+2. **Domain Service & Fee Binding ([`create-order/route.ts`](../../src/app/api/payment/razorpay/create-order/route.ts#L23-L40))**:
    - Parallel preflight queries:
      ```sql
      -- Query 1: Get official university bus fee
@@ -79,12 +79,12 @@ When a commuter clicks "Proceed to Payment" on `/student/renew` or `/apply`:
      Result: **2 Supabase SQL Reads** in parallel.
    - Server validates fee formula: `expectedAmount = busFeeAmount * trustedDurationYears`. Rejects mismatch with HTTP 400.
    - Server derives `isRenewal` and session bounds (`trustedSessionStartYear`, `trustedSessionEndYear`).
-3. **Gateway Communication ([`razorpay.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/payment/razorpay.service.ts#L75-L128))**:
+3. **Gateway Communication ([`razorpay.service.ts`](../../src/lib/payment/razorpay.service.ts#L75-L128))**:
    - Generates unique receipt ID `ADTU_BUS_<timestamp>_<random>`.
    - Calls Razorpay Orders REST API:
-     `POST https://api.razorpay.com/v1/orders` ➔ **1 External HTTP Gateway Call**.
+     `POST https://api.razorpay.com/v1/orders` âž” **1 External HTTP Gateway Call**.
      (Retries up to 2 times on gateway HTTP 502/503/504).
-4. **Fail-Closed Pre-Checkout Ledger Persistence ([`payments-supabase.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/services/payments-supabase.ts#L219-L354))**:
+4. **Fail-Closed Pre-Checkout Ledger Persistence ([`payments-supabase.ts`](../../src/lib/services/payments-supabase.ts#L219-L354))**:
    - Inserts uncaptured order into `payments` table:
      ```sql
      INSERT INTO public.payments (
@@ -99,7 +99,7 @@ When a commuter clicks "Proceed to Payment" on `/student/renew` or `/apply`:
    - If database write fails: aborts immediately with HTTP 500 (Fail-closed; client receives no order).
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **2 – 3**
+- **Supabase SQL Reads**: **2 â€“ 3**
 - **Supabase SQL Writes**: **1**
 - **External Network Calls**: **1** (Razorpay REST API)
 - **Redis Commands**: **0**
@@ -112,13 +112,13 @@ When a commuter clicks "Proceed to Payment" on `/student/renew` or `/apply`:
 When the Razorpay modal completes in the commuter's browser:
 1. **Cryptographic Verification**:
    - Validates HMAC SHA-256 signature using `crypto.timingSafeEqual` with `RAZORPAY_KEY_SECRET` (0 DB).
-2. **Parallel Gateway Verification ([`verify-payment/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/razorpay/verify-payment/route.ts#L87-L100))**:
-   - `fetchOrderDetails(razorpay_order_id)`: `GET https://api.razorpay.com/v1/orders/{order_id}` ➔ **1 External HTTP Call**.
-   - `fetchPaymentDetails(razorpay_payment_id)`: `GET https://api.razorpay.com/v1/payments/{payment_id}` ➔ **1 External HTTP Call**.
+2. **Parallel Gateway Verification ([`verify-payment/route.ts`](../../src/app/api/payment/razorpay/verify-payment/route.ts#L87-L100))**:
+   - `fetchOrderDetails(razorpay_order_id)`: `GET https://api.razorpay.com/v1/orders/{order_id}` âž” **1 External HTTP Call**.
+   - `fetchPaymentDetails(razorpay_payment_id)`: `GET https://api.razorpay.com/v1/payments/{payment_id}` âž” **1 External HTTP Call**.
    - Validates `trustedUserId === auth.uid` (Anti-IDOR).
    - Validates `currency === 'INR'`, `amount === order.amount`, and `status === 'captured'`.
 3. **Settlement Ingestion (`processCapturedPayment`)**:
-   - Checks `inFlightPayments` Map (in-process deduplication) ➔ 0 DB.
+   - Checks `inFlightPayments` Map (in-process deduplication) âž” 0 DB.
    - `isPaymentProcessed(paymentId)`:
      ```sql
      SELECT id, payment_id, status FROM payments 
@@ -146,7 +146,7 @@ When the Razorpay modal completes in the commuter's browser:
      WHERE payment_id = $5 AND status = 'Pending' RETURNING payment_id;
      ```
      Result: **1 Supabase SQL Read + 1 Supabase SQL Write**.
-   - Submits Renewal Application ([`submitFinal`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/application/services/application.service.ts#L225)):
+   - Submits Renewal Application ([`submitFinal`](../../src/domains/application/services/application.service.ts#L225)):
      ```sql
      -- Check if application already exists
      SELECT application_id FROM applications WHERE application_id = $1;
@@ -160,7 +160,7 @@ When the Razorpay modal completes in the commuter's browser:
      UPDATE payments SET metadata = metadata || '{"entitlement_status":"active"}' WHERE payment_id = $1;
      ```
      Result: **1 Supabase SQL Write**.
-   - Dispatches Staff Notification ([`Notification.createNotification`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/payment/payment.service.ts#L627)):
+   - Dispatches Staff Notification ([`Notification.createNotification`](../../src/lib/payment/payment.service.ts#L627)):
      ```sql
      SELECT uid FROM users WHERE role IN ('admin', 'moderator');
      INSERT INTO notifications (id, sender, recipients, message, title, metadata) VALUES (...);
@@ -168,8 +168,8 @@ When the Razorpay modal completes in the commuter's browser:
      Result: **1 Supabase SQL Read + 1 Supabase SQL Write**.
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **4 – 6**
-- **Supabase SQL Writes**: **2 – 4**
+- **Supabase SQL Reads**: **4 â€“ 6**
+- **Supabase SQL Writes**: **2 â€“ 4**
 - **External Network Calls**: **2** (Razorpay REST API)
 - **Redis Commands**: **0**
 
@@ -183,17 +183,17 @@ Dispatched asynchronously from Razorpay servers (`payment.captured`, `payment.fa
    - `crypto.timingSafeEqual` with `RAZORPAY_WEBHOOK_SECRET` (0 DB).
 2. **Event Dispatch Matrix**:
    - **Case A: `payment.captured`**:
-     * `fetchOrderDetails(order_id)`: `GET https://api.razorpay.com/v1/orders/{order_id}` ➔ **1 External HTTP Call**.
+     * `fetchOrderDetails(order_id)`: `GET https://api.razorpay.com/v1/orders/{order_id}` âž” **1 External HTTP Call**.
      * Amount & Currency validation (0 DB).
      * Invokes `processCapturedPayment`:
        - If client `verify-payment` completed 1 second earlier:
-         `isPaymentProcessed(paymentId)` returns `true` ➔ **1 Supabase SQL Read & 0 Writes** (Immediate idempotent exit returning HTTP 200).
-       - If webhook arrives first: executes the standard settlement path (4–6 reads, 2–4 writes).
+         `isPaymentProcessed(paymentId)` returns `true` âž” **1 Supabase SQL Read & 0 Writes** (Immediate idempotent exit returning HTTP 200).
+       - If webhook arrives first: executes the standard settlement path (4â€“6 reads, 2â€“4 writes).
    - **Case B: `payment.failed`**:
-     * Queries `payments` by `razorpay_order_id` ➔ **1 Supabase SQL Read**.
-     * Updates metadata with `gateway_payment_failed_at`, `gateway_error_code` ➔ **1 Supabase SQL Write**.
+     * Queries `payments` by `razorpay_order_id` âž” **1 Supabase SQL Read**.
+     * Updates metadata with `gateway_payment_failed_at`, `gateway_error_code` âž” **1 Supabase SQL Write**.
    - **Case C: `refund.processed`**:
-     * Queries `payments` by `razorpay_payment_id` ➔ **1 Supabase SQL Read**.
+     * Queries `payments` by `razorpay_payment_id` âž” **1 Supabase SQL Read**.
      * Invokes native PostgreSQL stored procedure:
        ```sql
        SELECT public.process_payment_refund_atomic(
@@ -208,7 +208,7 @@ Dispatched asynchronously from Razorpay servers (`payment.captured`, `payment.fa
 
 #### 2. Quantitative Balance Sheet (Captured Event)
 - **If already processed by client**: **1 Read, 0 Writes, 1 External HTTP Call**
-- **If first arrival**: **4 – 6 Reads, 2 – 4 Writes, 1 External HTTP Call**
+- **If first arrival**: **4 â€“ 6 Reads, 2 â€“ 4 Writes, 1 External HTTP Call**
 
 ---
 
@@ -218,7 +218,7 @@ Dispatched asynchronously from Razorpay servers (`payment.captured`, `payment.fa
 When a student's connection blipped or browser crashed during bank redirect, they visit `/student/renew` or `/student` which invokes `/api/payment/recover`:
 1. **Upstash Redis Rate-Limiting Gate**:
    - Checks Redis key `payment-recovery:${uid}` with a 15-second TTL:
-     `POST ${UPSTASH_URL}/set/payment-recovery%3A${uid}/1/EX/15/NX` ➔ **1 Upstash Redis REST Call**.
+     `POST ${UPSTASH_URL}/set/payment-recovery%3A${uid}/1/EX/15/NX` âž” **1 Upstash Redis REST Call**.
    - If throttled: bypasses Razorpay API, queries `isPaymentProcessed(paymentId)` (1 DB read), and returns `verification_pending` or `success`.
 2. **Ownership & Identity Verification**:
    - Checks student's active application:
@@ -236,12 +236,12 @@ When a student's connection blipped or browser crashed during bank redirect, the
    - Anti-IDOR check: verifies that any requested `orderId` or `paymentId` exists in student's verified set.
 3. **Direct Gateway Interrogation**:
    - Calls Razorpay with bounded 6-second timeout:
-     `GET https://api.razorpay.com/v1/orders/{order_id}/payments` ➔ **1 External HTTP Call**.
+     `GET https://api.razorpay.com/v1/orders/{order_id}/payments` âž” **1 External HTTP Call**.
    - If status is `captured`: runs `processCapturedPayment` to complete the ledger, grant entitlement, and unlock pass.
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **2 – 6**
-- **Supabase SQL Writes**: **0 – 3**
+- **Supabase SQL Reads**: **2 â€“ 6**
+- **Supabase SQL Writes**: **0 â€“ 3**
 - **External Network Calls**: **1 Redis REST + 1 Razorpay REST**
 
 ---
@@ -250,7 +250,7 @@ When a student's connection blipped or browser crashed during bank redirect, the
 
 #### 1. Trace of Execution
 When a university moderator approves a student's bank deposit challan:
-1. **Authorization & RBAC Gate ([`requireModeratorPermission`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/security/moderator-permissions.ts))**:
+1. **Authorization & RBAC Gate ([`requireModeratorPermission`](../../src/lib/security/moderator-permissions.ts))**:
    - Reads moderator permissions:
      ```sql
      SELECT permissions FROM moderator_profiles WHERE uid = $1;
@@ -286,11 +286,11 @@ When a university moderator approves a student's bank deposit challan:
      UPDATE payments SET document_signature = $1, metadata = $2 WHERE payment_id = $3;
      INSERT INTO audit_events (action, category, severity, actor_id, target_id, metadata) VALUES (...);
      ```
-     Result: **1 – 2 Supabase SQL Writes**.
+     Result: **1 â€“ 2 Supabase SQL Writes**.
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **3 – 5**
-- **Supabase SQL Writes**: **3 – 4**
+- **Supabase SQL Reads**: **3 â€“ 5**
+- **Supabase SQL Writes**: **3 â€“ 4**
 - **External Network Calls**: **0**
 
 ---
@@ -299,8 +299,8 @@ When a university moderator approves a student's bank deposit challan:
 
 #### 1. Trace of Execution
 When a bank challan slip is found to be counterfeit or bounced:
-1. **Permission Check**: Verifies `canRejectOfflinePayment` on `moderator_profiles` ➔ **1 Supabase SQL Read**.
-2. **Payment Lookup**: Reads `payments` table to verify current status is `Pending` ➔ **1 Supabase SQL Read**.
+1. **Permission Check**: Verifies `canRejectOfflinePayment` on `moderator_profiles` âž” **1 Supabase SQL Read**.
+2. **Payment Lookup**: Reads `payments` table to verify current status is `Pending` âž” **1 Supabase SQL Read**.
 3. **Atomic Rejection Transition**:
    ```sql
    UPDATE payments SET 
@@ -308,10 +308,10 @@ When a bank challan slip is found to be counterfeit or bounced:
    WHERE payment_id = $2 AND status = 'Pending' RETURNING payment_id;
    ```
    Result: **1 Supabase SQL Write**.
-4. **Audit Logging**: Inserts immutable audit log entry into `audit_events` ➔ **1 Supabase SQL Write**.
+4. **Audit Logging**: Inserts immutable audit log entry into `audit_events` âž” **1 Supabase SQL Write**.
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **2 – 3**
+- **Supabase SQL Reads**: **2 â€“ 3**
 - **Supabase SQL Writes**: **2**
 - **External Network Calls**: **0**
 
@@ -320,7 +320,7 @@ When a bank challan slip is found to be counterfeit or bounced:
 ### Event P7: Administrative Refund & Reversal (`POST /api/admin/payments/reconcile`)
 
 #### 1. Trace of Execution
-Executed by authorized financial administrators via [`PaymentDetailModal.tsx`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/components/payment/PaymentDetailModal.tsx):
+Executed by authorized financial administrators via [`PaymentDetailModal.tsx`](../../src/components/payment/PaymentDetailModal.tsx):
 1. **Action: `confirm_refund`**:
    - Calls PostgreSQL stored procedure:
      ```sql
@@ -338,8 +338,8 @@ Executed by authorized financial administrators via [`PaymentDetailModal.tsx`](f
        * If full refund: `UPDATE public.payments SET status = 'Refunded', ...` (1 Write).
        * If partial refund: `UPDATE public.payments SET metadata = ...` (1 Write).
      Result: **1 Supabase SQL RPC (1 Read + 1 Write internally)**.
-   - If fully refunded: revokes transit pass validity in `student_profiles` ➔ **1 Supabase SQL Write**.
-   - Emits structured financial audit event ➔ **1 Supabase SQL Write**.
+   - If fully refunded: revokes transit pass validity in `student_profiles` âž” **1 Supabase SQL Write**.
+   - Emits structured financial audit event âž” **1 Supabase SQL Write**.
 2. **Action: `deny_refund`**:
    - Rejection mutation:
      ```sql
@@ -348,11 +348,11 @@ Executed by authorized financial administrators via [`PaymentDetailModal.tsx`](f
      WHERE payment_id = $3 AND status IN ('Duplicate_Pending_Refund', 'Captured_Pending_Review');
      ```
      Result: **1 Supabase SQL Write**.
-   - Emits audit log ➔ **1 Supabase SQL Write**.
+   - Emits audit log âž” **1 Supabase SQL Write**.
 
 #### 2. Quantitative Balance Sheet
 - **Supabase SQL Reads**: **1** (Inside row lock)
-- **Supabase SQL Writes / RPCs**: **2 – 3**
+- **Supabase SQL Writes / RPCs**: **2 â€“ 3**
 - **External Network Calls**: **0**
 
 ---
@@ -363,7 +363,7 @@ Executed by authorized financial administrators via [`PaymentDetailModal.tsx`](f
 Configured via Vercel Cron (`0 1 * * *`):
 1. **Authentication**: `verifyCronAuth` timing-safe check (0 DB).
 2. **Concurrency Barrier**: In-memory `isSweepRunning` (0 DB).
-3. **Phase 1: Rolling 0–48h Pending Window**:
+3. **Phase 1: Rolling 0â€“48h Pending Window**:
    ```sql
    SELECT payment_id, razorpay_order_id, student_uid, student_id, amount 
    FROM payments 
@@ -371,7 +371,7 @@ Configured via Vercel Cron (`0 1 * * *`):
    ```
    Result: **1 Supabase SQL Read**.
    - For each pending order (e.g., $N$ orders):
-     * Calls `fetchOrderPayments(orderId)` ➔ $N$ **External HTTP Calls**.
+     * Calls `fetchOrderPayments(orderId)` âž” $N$ **External HTTP Calls**.
      * If captured: executes `processCapturedPayment` (4 reads, 3 writes).
 4. **Phase 2: Stale >48h Pending Window**:
    ```sql
@@ -401,8 +401,8 @@ Configured via Vercel Cron (`0 1 * * *`):
        RETURNING payment_id;
        ```
        Result: **1 Supabase SQL Write**.
-     * Calls `applyPaymentValidityToStudent` ➔ **1 Supabase SQL Write**.
-     * Updates payment metadata `entitlement_status = 'active'` ➔ **1 Supabase SQL Write**.
+     * Calls `applyPaymentValidityToStudent` âž” **1 Supabase SQL Write**.
+     * Updates payment metadata `entitlement_status = 'active'` âž” **1 Supabase SQL Write**.
 
 #### 2. Quantitative Balance Sheet (Standard Nightly Run)
 - **Baseline Reads**: **3 Supabase SQL Reads**
@@ -440,7 +440,7 @@ When a student views their transaction history tab on `/student/renew`:
    Result: **1 Supabase SQL Read (Batched across all records in page)**.
 
 #### 2. Quantitative Balance Sheet
-- **Supabase SQL Reads**: **4 – 5**
+- **Supabase SQL Reads**: **4 â€“ 5**
 - **Supabase SQL Writes**: **0**
 - **External Network Calls**: **0**
 
@@ -495,11 +495,11 @@ The following section aggregates database and network costs from a user-journey 
 | User Step | Screen / Action | Supabase Reads | Supabase Writes | Gateway Calls | User Latency Impact |
 |---|---|:---:|:---:|:---:|---|
 | **Step 1** | Commuter opens `/student/renew` | **2** | **0** | **0** | **~35ms** (Reads student profile & current bus fee). |
-| **Step 2** | Commuter selects duration and clicks "Pay Online" | **2 – 3** | **1** | **1** | **~240ms** (Fee validation, order persistence, Razorpay order creation). |
+| **Step 2** | Commuter selects duration and clicks "Pay Online" | **2 â€“ 3** | **1** | **1** | **~240ms** (Fee validation, order persistence, Razorpay order creation). |
 | **Step 3** | Commuter authorizes payment in Razorpay modal | **0** | **0** | **0** | Handled directly by Razorpay infrastructure. |
-| **Step 4** | Razorpay modal completes; client triggers `/verify-payment` | **4 – 6** | **2 – 4** | **2** | **~420ms** (Parallel order/payment fetch, ledger write, pass extension). |
+| **Step 4** | Razorpay modal completes; client triggers `/verify-payment` | **4 â€“ 6** | **2 â€“ 4** | **2** | **~420ms** (Parallel order/payment fetch, ledger write, pass extension). |
 | **Step 5** | Commuter views updated pass on `/student/bus-pass` | **2** | **0** | **0** | **~30ms** (Reads updated `valid_until` & student QR token). |
-| **TOTAL** | **Full Online Renewal Funnel** | **10 – 13** | **3 – 5** | **3** | **Zero redundant I/O; pass restored in <1s.** |
+| **TOTAL** | **Full Online Renewal Funnel** | **10 â€“ 13** | **3 â€“ 5** | **3** | **Zero redundant I/O; pass restored in <1s.** |
 
 ---
 
@@ -508,9 +508,9 @@ The following section aggregates database and network costs from a user-journey 
 | User Step | Screen / Action | Supabase Reads | Supabase Writes | Gateway Calls | Performance Notes |
 |---|---|:---:|:---:|:---:|---|
 | **Step 1** | Moderator loads `/admin/verification` queue | **3** | **0** | **0** | Single paginated fetch with batch approver resolution. |
-| **Step 2** | Moderator approves 20 offline payments sequentially | **60 – 100**<br>*(3–5 per student)* | **60 – 80**<br>*(3–4 per student)* | **0** | Each approval executes an atomic transaction extending validity and signing the ledger. |
+| **Step 2** | Moderator approves 20 offline payments sequentially | **60 â€“ 100**<br>*(3â€“5 per student)* | **60 â€“ 80**<br>*(3â€“4 per student)* | **0** | Each approval executes an atomic transaction extending validity and signing the ledger. |
 | **Step 3** | Queue refreshes upon completion | **2** | **0** | **0** | Fetches remaining pending count. |
-| **TOTAL** | **Batch of 20 Offline Approvals** | **65 – 105** | **60 – 80** | **0** | **~150ms per approval; zero gateway latency.** |
+| **TOTAL** | **Batch of 20 Offline Approvals** | **65 â€“ 105** | **60 â€“ 80** | **0** | **~150ms per approval; zero gateway latency.** |
 
 ---
 
@@ -523,6 +523,7 @@ To prevent connection pool exhaustion on Supabase during peak semester onboardin
 2. **In-Flight Settlement Promise Deduplication (`inFlightPayments`)**:
    When Razorpay's webhook and the student's browser verify endpoint fire simultaneously for the same `payment_id`, the in-process `inFlightPayments` Map returns the active promise to the second caller. This eliminates duplicate Razorpay REST round-trips and prevents PostgreSQL transaction collisions.
 3. **Approver Name Batch Pre-Fetching (`prefetchApprovers`)**:
-   In [`src/app/api/payment/transactions/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/payment/transactions/route.ts#L48-L94), viewing 50 payment transactions historically required 50 separate `users` table lookups ($N+1$ query problem). The pre-fetcher extracts all unique approver IDs across the 50 rows and executes a single `getUsersByIds(Array.from(userIdsToFetch))` call, cutting database queries from **50 down to 1**.
+   In [`src/app/api/payment/transactions/route.ts`](../../src/app/api/payment/transactions/route.ts#L48-L94), viewing 50 payment transactions historically required 50 separate `users` table lookups ($N+1$ query problem). The pre-fetcher extracts all unique approver IDs across the 50 rows and executes a single `getUsersByIds(Array.from(userIdsToFetch))` call, cutting database queries from **50 down to 1**.
 4. **Cross-Instance Lease Coordination for Sweeps (`claimPaymentForEntitlementRecovery`)**:
    During background reconciliation, multiple serverless lambdas could attempt to reconcile the same pending entitlement. The system uses an atomic timestamp lease (`UPDATE ... WHERE recovering_since IS NULL OR recovering_since < NOW() - 15m`), preventing thundering herd locks on the database.
+

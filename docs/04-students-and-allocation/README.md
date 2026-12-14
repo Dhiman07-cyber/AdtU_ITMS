@@ -1,4 +1,4 @@
-# Domain 04: Students, Applications & Smart Capacity Allocation
+﻿# Domain 04: Students, Applications & Smart Capacity Allocation
 
 ================================================================================
 EXECUTIVE SUMMARY & SYSTEM TOPOLOGY
@@ -6,40 +6,40 @@ EXECUTIVE SUMMARY & SYSTEM TOPOLOGY
 
 The **Students & Allocation Domain** manages student transport onboarding, academic year session derivation, smart bus capacity allocation, atomic seat reassignment, and service renewals across Assam down town University (ADTU ITMS).
 - Multi-cohort transport enrollment: fresh admissions, session renewals, and future-session staging (`verified_upcoming`).
-- Dynamic mid-session academic calendar recalculation cascade ([`recalculate_academic_lifecycle_dates`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/supabase/COMPLETE_SCHEMA.sql)): shifts session bounds across active students and upcoming applicants without manual data fixes.
+- Dynamic mid-session academic calendar recalculation cascade ([`recalculate_academic_lifecycle_dates`](../../supabase/COMPLETE_SCHEMA.sql)): shifts session bounds across active students and upcoming applicants without manual data fixes.
 - Atomic seat quota guarantees: vehicles cannot be overbooked; concurrent seat claims are serialized via PostgreSQL row locks (`approve_renewal_with_seat`).
-- Deadlock-free atomic student reassignment ([`reassign_students_atomically`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/supabase/COMPLETE_SCHEMA.sql)): pre-locks all involved buses in strict `ORDER BY id ASC FOR UPDATE` order, preventing PostgreSQL 40P01 deadlocks.
+- Deadlock-free atomic student reassignment ([`reassign_students_atomically`](../../supabase/COMPLETE_SCHEMA.sql)): pre-locks all involved buses in strict `ORDER BY id ASC FOR UPDATE` order, preventing PostgreSQL 40P01 deadlocks.
 - Shift parity accounting: supports Morning, Evening, and Both shifts with exact seat load decrement and increment.
-- Wildcard cache invalidation cascade ([`src/domains/student/services/student-assignment-cache.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/student/services/student-assignment-cache.ts)): flushes student bus assignments instantly upon seat reassignment or administrative calendar shift.
+- Wildcard cache invalidation cascade ([`src/domains/student/services/student-assignment-cache.ts`](../../src/domains/student/services/student-assignment-cache.ts)): flushes student bus assignments instantly upon seat reassignment or administrative calendar shift.
 
 ```
        [ Student Submits Application ]
-                     │
-                     ▼
+                     â”‚
+                     â–¼
          [ Application Eligibility ]
          - calculateAcademicSessionStartYear(now, config)
          - resolveApplicationType()
-                     │
-        ┌────────────┴────────────┐
-        │                         │
+                     â”‚
+        â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+        â”‚                         â”‚
   [ Target: Current Year ]   [ Target: Future Year ]
-        │                         │
-        ▼                         ▼
+        â”‚                         â”‚
+        â–¼                         â–¼
   (State: 'submitted')      (State: 'verified_upcoming')
   (Approvable Immediately)  (Holds until eligibleApproval)
-        │                         │
-        └────────────┬────────────┘
-                     │ Moderator Reviews & Approves
-                     ▼
-      ┌───────────────────────────────┐
-      │  approve_renewal_with_seat    │
-      │  - SELECT FOR UPDATE on bus   │
-      │  - Enforce vehicle capacity   │
-      │  - Increment load by shift    │
-      │  - Update student_profiles    │
-      └──────────────┬────────────────┘
-                     │
-                     ▼
+        â”‚                         â”‚
+        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                     â”‚ Moderator Reviews & Approves
+                     â–¼
+      â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+      â”‚  approve_renewal_with_seat    â”‚
+      â”‚  - SELECT FOR UPDATE on bus   â”‚
+      â”‚  - Enforce vehicle capacity   â”‚
+      â”‚  - Increment load by shift    â”‚
+      â”‚  - Update student_profiles    â”‚
+      â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                     â”‚
+                     â–¼
       [ Invalidate Assignment Cache ]
       - invalidateStudentAssignmentCache(uid)
       - Emit realtime seat update
@@ -86,24 +86,22 @@ The **Students & Allocation Domain** manages student transport onboarding, acade
 
 ## 3. Detailed Document Roadmap
 
-1. [**01-application-and-boarding.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/01-application-and-boarding.md)
+1. [**01-application-and-boarding.md**](./01-application-and-boarding.md)
    - Prospective onboarding, multi-step wizard, moderator verification codes, Cloudinary uploads, and full administrative review/approval/rejection/staging state machine.
-2. [**02-smart-seat-allocation.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/02-smart-seat-allocation.md)
+2. [**02-smart-seat-allocation.md**](./02-smart-seat-allocation.md)
    - Intelligent capacity discovery, the "Full Bus / Single-Bus Stop / Alternative Bus" resolution engine, and fleet route/driver rostering allocation (`assign_drivers_atomically`, `assign_routes_atomically`).
-3. [**03-student-reassignment-domain.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/03-student-reassignment-domain.md)
+3. [**03-student-reassignment-domain.md**](./03-student-reassignment-domain.md)
    - Deadlock-free batch student reassignment (`reassign_students_atomically`), 1-click rollback engine (`execute_reassignment_rollback`), immutable audit snapshots, and shift parity math.
-4. [**04-academic-calendar-cascade-and-eligibility.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/04-academic-calendar-cascade-and-eligibility.md)
+4. [**04-academic-calendar-cascade-and-eligibility.md**](./04-academic-calendar-cascade-and-eligibility.md)
    - Dynamic academic calendar engine, simulation mode, deadline configuration, per-student milestone derivation, and global administrative settings.
-5. [**05-lifecycle-crons-and-retention.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/05-lifecycle-crons-and-retention.md)
+5. [**05-lifecycle-crons-and-retention.md**](./05-lifecycle-crons-and-retention.md)
    - Automated daily lifecycle crons, session activation (`verified_upcoming`), expiry warnings, soft-block seat release, hard cascade deletion (`delete_student_cascade_v1`), and bus load reconciliation (`adminReconcileBusLoads`).
-6. [**06-student-profiles-and-change-requests.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/06-student-profiles-and-change-requests.md)
+6. [**06-student-profiles-and-change-requests.md**](./06-student-profiles-and-change-requests.md)
    - Student profile lifecycle, stop/shift change requests, administrative/moderator student CRUD, `SeatReclaimRequiredError`, and financial pass linking.
-7. [**07-database-schema-and-rpc-reference.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/07-database-schema-and-rpc-reference.md)
+7. [**07-database-schema-and-rpc-reference.md**](./07-database-schema-and-rpc-reference.md)
    - Complete relational schema, foreign keys, immutability check constraints, indexes, and PL/pgSQL stored procedures for the academic and allocation pillar.
-8. [**08-hardening-verification-and-cross-pillar-gates.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/08-hardening-verification-and-cross-pillar-gates.md)
+8. [**08-hardening-verification-and-cross-pillar-gates.md**](./08-hardening-verification-and-cross-pillar-gates.md)
    - 14-point hardening audit, invariant verification matrix, state machine proofs, Vitest test suite runs, and cross-pillar integration freeze certification.
-9. [**ACADEMIC_AND_ALLOCATION_LIFECYCLE_FORENSIC_CODEBASE_TRUTH.md**](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/docs/04-students-and-allocation/ACADEMIC_AND_ALLOCATION_LIFECYCLE_FORENSIC_CODEBASE_TRUTH.md)
-   - Consolidated master reference (scheduled for archival after child file transition verification).
 
 ---
 
@@ -112,3 +110,4 @@ The **Students & Allocation Domain** manages student transport onboarding, acade
 - **ACID Integrity**: Zero seat overbooking guaranteed by PostgreSQL `FOR UPDATE` serial locks.
 - **Deadlock Immunity**: Zero 40P01 errors under 50+ concurrent batch reassignments.
 - **Automated Vitest Coverage**: Verified in `academic-lifecycle-fixes.test.ts` and `cross-pillar-lifecycle-integration.test.ts`.
+

@@ -1,8 +1,8 @@
-# Trip State Machine, Fleet Radar, Stale-Lock Reaper & Bus Runtime State Eviction (Forensic Truth)
+﻿# Trip State Machine, Fleet Radar, Stale-Lock Reaper & Bus Runtime State Eviction (Forensic Truth)
 
 **Module:** Trip Lifecycle FSM (`SCHEDULED` -> `IN_TRANSIT` -> `COMPLETED`/`CANCELLED`), Stale Lock Eviction & Fleet Radar  
-**File Authority:** `src/app/api/trips/end/route.ts`, `src/app/api/cron/stale-trip-reaper/route.ts`, `src/lib/services/bus-runtime-state.ts`  
-**Database Procedures:** `end_trip_atomically`, `reap_stale_trips_v2`, `evictAllBusRuntimeState`  
+**File Authority:** `src/app/api/driver/end-journey-v2/route.ts`, `src/app/api/cron/cleanup-stale-locks/route.ts`, `src/domains/trip/services/trip-cleanup.service.ts`  
+**Database Procedures:** `end_trip_atomically`, `cleanup_stale_locks`, `evictAllBusRuntimeState`  
 
 ---
 
@@ -233,47 +233,6 @@ The Fleet Radar, Trip Termination, and Stale-Lock Recovery engines handle aggreg
 - **External Calls**: **0**.
 
 ---
-
-### 10.5 Verbatim Source Code from Live Codebase
-
-#### 10.5.1 `src/app/api/driver/end-journey-v2/route.ts`
-```typescript
-// Lines 1 - 35 of src/app/api/driver/end-journey-v2/route.ts
-import * as tripService from '@/domains/trip';
-import { withSecurity } from '@/lib/security/api-security';
-import { RateLimits } from '@/lib/security/rate-limiter';
-import { EndTripSchema } from '@/lib/security/validation-schemas';
-import { NextResponse } from 'next/server';
-
-export const POST = withSecurity(
-  async (request, { auth, body }) => {
-    const startTime = Date.now();
-    const { busId, tripId } = body as any;
-    const driverUid = auth.uid;
-
-    const result = await tripService.endTrip({ driverId: driverUid, busId, tripId });
-
-    if (!result.success) {
-      return NextResponse.json({ error: result.reason }, { status: 403 });
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: 'Journey ended successfully',
-      tripId: result.tripId,
-      busId,
-      cleanupStats: { activeTrips: result.tripId ? 1 : 0, totalTime: Date.now() - startTime },
-      timestamp: new Date().toISOString(),
-    });
-  },
-  {
-    requiredRoles: ['driver'],
-    schema: EndTripSchema,
-    rateLimit: RateLimits.CREATE,
-    allowBodyToken: true,
-  }
-);
-```
 
 ---
 
@@ -647,7 +606,7 @@ Following the forensic code inspection of the live `.ts` implementations, 7 conc
 ### 14.1 Forensic Code Defect Remediations
 
 #### Architectural Specification 1: Preserve `shift` and `routeId` Across All `setActiveTripCache` Calls & Heartbeat Refreshes
-* **Locations:** [`src/domains/gps/services/gps-persistence.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-persistence.service.ts), [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/location/update/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/location/update/route.ts), [`src/app/api/driver/initiate-trip/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/initiate-trip/route.ts), [`src/domains/trip/services/trip-orchestrator.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/trip/services/trip-orchestrator.ts)
+* **Locations:** [`src/domains/gps/services/gps-persistence.service.ts`](../../src/domains/gps/services/gps-persistence.service.ts), [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/location/update/route.ts`](../../src/app/api/location/update/route.ts), [`src/app/api/driver/initiate-trip/route.ts`](../../src/app/api/driver/initiate-trip/route.ts), [`src/domains/trip/services/trip-orchestrator.ts`](../../src/domains/trip/services/trip-orchestrator.ts)
 * **Defect Caught:** In `location/update/route.ts`, when `shouldWriteHeartbeat` ran every 30s, it called `setActiveTripCache` without passing `shift`, wiping out `shift` from `positiveLockCache` and Redis `trip:active:<busId>`. After 30s, evening reverse-direction waiting-flag calculations degraded.
 * **Hardened Verbatim Solution:**
   - Added `shift?: string` to `PositiveTripLock` and `RedisTripLockData`.
@@ -656,7 +615,7 @@ Following the forensic code inspection of the live `.ts` implementations, 7 conc
   - `initiate-trip/route.ts` and `trip-orchestrator.ts` pass `shift` explicitly on trip start and resume.
 
 #### Architectural Specification 2: Move Waiting-Flag Cooldown Increment (`incrementStudentTripFlagCount`) AFTER Validation
-* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts)
+* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts)
 * **Defect Caught:** Lock 3 (`incrementStudentTripFlagCount`) executed before Lock 1 (Corridor) and Lock 2 (Approaching Bus). Students attempting to raise a flag while the bus was 4.2 km away burned their 2-flag quota on `400 BUS_TOO_FAR_UPSTREAM` rejections, blocking legitimate flags later with `429 FLAG_COOLDOWN_ACTIVE`.
 * **Hardened Verbatim Solution:**
   - Added read-only helper `getStudentTripFlagCount(tripId, studentUid)` in `gps-redis-guard.ts` (reading `flag:count:<tripId>:<studentUid>` with in-memory fallback).
@@ -664,14 +623,14 @@ Following the forensic code inspection of the live `.ts` implementations, 7 conc
   - Moved `incrementStudentTripFlagCount(tripId, studentUid)` strictly **after** geofence validation and successful PostgreSQL `waiting_flags` insertion.
 
 #### Architectural Specification 3: Enforce Permanent Shift Compatibility in `POST /api/student/waiting-flag/route.ts`
-* **Location:** [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts)
+* **Location:** [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts)
 * **Defect Caught:** While `trip-status/route.ts` and `socket-router.ts` enforced shift isolation, `waiting-flag/route.ts` allowed students assigned to Morning shifts to raise waiting flags during an Evening trip.
 * **Hardened Verbatim Solution:**
   - Verifies `isShiftCompatible(studentData.shift, activeTripRes.data?.shift)`.
   - Rejects cross-shift attempts with HTTP `403 Forbidden` (`code: 'SHIFT_MISMATCH'`, `error: 'You cannot raise a waiting flag for a trip outside your assigned shift.'`).
 
 #### Architectural Specification 4: Canonical Bus ID Matching Across Endpoints & WebSockets
-* **Locations:** [`src/lib/utils.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/lib/utils.ts), [`server/socket-router.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/server/socket-router.ts), [`src/app/api/student/waiting-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/waiting-flag/route.ts), [`src/app/api/student/trip-status/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/student/trip-status/route.ts), [`src/app/api/driver/ack-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/mark-boarded/route.ts)
+* **Locations:** [`src/lib/utils.ts`](../../src/lib/utils.ts), [`server/socket-router.ts`](../../server/socket-router.ts), [`src/app/api/student/waiting-flag/route.ts`](../../src/app/api/student/waiting-flag/route.ts), [`src/app/api/student/trip-status/route.ts`](../../src/app/api/student/trip-status/route.ts), [`src/app/api/driver/ack-flag/route.ts`](../../src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](../../src/app/api/driver/mark-boarded/route.ts)
 * **Defect Caught:** Strict inequality `studentBusId !== busId` caused false rejections when student profiles stored `'01'` while route/bus hardware reported `'bus_01'`. Active trip queries with `.eq('bus_id', busId)` missed prefix-normalized active trips.
 * **Hardened Verbatim Solution:**
   - Implemented and exported pure helpers `isMatchingBusId(a?, b?)` and `getBusIdVariations(busId)` stripping `bus_`, `bus-`, or leading zeros.
@@ -679,14 +638,14 @@ Following the forensic code inspection of the live `.ts` implementations, 7 conc
   - Replaced strict string comparisons with `isMatchingBusId(...)` across all student, driver, and WebSocket presence handlers.
 
 #### Architectural Specification 5: Graceful Redis Blip Fallback & HTTP 503 Status Code on Ingress Outage
-* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/location/update/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/location/update/route.ts)
+* **Locations:** [`src/domains/gps/services/gps-redis-guard.ts`](../../src/domains/gps/services/gps-redis-guard.ts), [`src/app/api/location/update/route.ts`](../../src/app/api/location/update/route.ts)
 * **Defect Caught:** In `location/update/route.ts`, `!result.accepted` returned HTTP 400 for all rejections. On transient Redis timeouts, returning 400 caused the driver HUD's offline queue to discard GPS packets as client validation errors rather than retrying.
 * **Hardened Verbatim Solution:**
-  - In `atomicGpsGuardAndUpdate`, when Redis throws a connection or timeout error after `checkActiveTrip` has already validated the trip, execution gracefully falls back to `memoryGuard(busId, newLat, newLng, newTs, newRawTs, speed, heading, accuracy)` with a warning log, preserving monotonicity and speed checks in process memory without blinding the vehicle.
+  - In `atomicGpsGuardAndUpdate`, when Redis throws a connection or timeout error in non-production (`NODE_ENV !== 'production'`), execution falls back to `memoryGuard(...)`. In **production** (`NODE_ENV === 'production'`), `gps-redis-guard.ts` fails closed (`'redis_unavailable'`, HTTP `503` on `/api/location/update`) to prevent out-of-order or duplicate telemetry across serverless instances.
   - In `location/update/route.ts`, if `result.errorClass === 'DATABASE_UNAVAILABLE'` or `result.reason?.includes('unavailable')`, the endpoint returns HTTP `503 Service Unavailable`, correctly triggering the driver client's retry and offline queue preservation.
 
 #### Architectural Specification 6: Throttled Stop-Dwell Redis Writes & Unified Bus Runtime State Teardown
-* **Locations:** [`src/domains/gps/services/stop-dwell.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/gps/services/stop-dwell.service.ts), [`src/domains/trip/services/trip-cleanup.service.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/domains/trip/services/trip-cleanup.service.ts), [`src/app/api/cron/cleanup-stale-locks/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/cron/cleanup-stale-locks/route.ts)
+* **Locations:** [`src/domains/gps/services/stop-dwell.service.ts`](../../src/domains/gps/services/stop-dwell.service.ts), [`src/domains/trip/services/trip-cleanup.service.ts`](../../src/domains/trip/services/trip-cleanup.service.ts), [`src/app/api/cron/cleanup-stale-locks/route.ts`](../../src/app/api/cron/cleanup-stale-locks/route.ts)
 * **Defect Caught:** While stationary in an 80m stop zone, `setRedisActiveDwell` was invoked on every 2s tick. In addition, runtime cache invalidation on trip completion was fragmented across 6 distinct files, risking stale memory state if an invalidation step was omitted.
 * **Hardened Verbatim Solution:**
   - In `stop-dwell.service.ts`, in-memory dwell time updates on every 2-second tick (`activeDwells.set`), but Redis synchronization is throttled to once on initial stop entry and once every 15 seconds thereafter (`lastRedisWriteMs`), reducing Redis dwell write traffic by **>85%**. Exit clears Redis immediately.
@@ -733,11 +692,12 @@ Following the forensic code inspection of the live `.ts` implementations, 7 conc
   - Executed in both `cleanupTrip` (driver journey end) and `cleanup-stale-locks` (automated cron recovery).
 
 #### Architectural Specification 7: Route Handlers Verification & Truth Synchronization
-* **Locations:** [`src/app/api/driver/ack-flag/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/driver/mark-boarded/route.ts), [`src/app/api/cron/cleanup-stale-locks/route.ts`](file:///c:/Users/ADMIN/Desktop/Projects/ITMS/src/app/api/cron/cleanup-stale-locks/route.ts)
+* **Locations:** [`src/app/api/driver/ack-flag/route.ts`](../../src/app/api/driver/ack-flag/route.ts), [`src/app/api/driver/mark-boarded/route.ts`](../../src/app/api/driver/mark-boarded/route.ts), [`src/app/api/cron/cleanup-stale-locks/route.ts`](../../src/app/api/cron/cleanup-stale-locks/route.ts)
 * **Hardened Verbatim Solution:**
   - `ack-flag/route.ts`: Sets `status: 'acknowledged'`, `ack_sent: true`, updates Redis flag, invalidates bus trip snapshot, and emits to both `waiting_flags_<busId>` and `student_<uid>`.
   - `mark-boarded/route.ts`: Purges flag from Redis via `removeRedisActiveFlag(flagData.bus_id, flagId)` and invalidates snapshots.
   - `cleanup-stale-locks/route.ts`: Scopes flag expiration to `.in('status', ['waiting', 'raised', 'acknowledged'])`, calls `evictAllBusRuntimeState`, and broadcasts cancellation to affected students.
 
 ---
+
 
