@@ -14,22 +14,26 @@ import {
 	GraduationCap,
 	IdCard,
 	LayoutDashboard,
+	LogOut,
 	Map,
 	MessageSquareQuote,
 	QrCode,
 	RotateCcw,
 	Route as RouteIcon,
 	Sparkles,
+	User,
 	UserCheck,
 	UserPlus,
 	Users
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { useSidebar } from './AppShell';
 
 import { useTheme } from '@/components/theme-provider';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { useAuth } from '@/contexts/auth-context';
 
 interface SidebarItem {
   href: string;
@@ -48,6 +52,12 @@ const moderatorNavGroups: NavGroup[] = [
     name: "MANAGEMENT",
     items: [
       {
+        href: "/moderator",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        color: "text-sky-400",
+      },
+      {
         href: "/moderator/students",
         label: "Students",
         icon: GraduationCap,
@@ -62,15 +72,6 @@ const moderatorNavGroups: NavGroup[] = [
     ],
   },
   {
-    name: "LIFECYCLE",
-    items: [
-      { href: "/moderator/applications", label: "Applications", icon: ClipboardList, color: "text-orange-400" },
-      { href: "/moderator/renewal-service", label: "Pass Renewal", icon: RotateCcw, color: "text-amber-400" },
-      { href: "/moderator/verification", label: "Verification", icon: QrCode, color: "text-cyan-400" },
-      { href: "/moderator/smart-allocation", label: "Reassignment Hub", icon: ArrowLeftRight, color: "text-teal-400" },
-    ],
-  },
-  {
     name: "FLEET & OPS",
     items: [
       { href: "/moderator/buses", label: "Buses", icon: Bus, color: "text-amber-400" },
@@ -81,7 +82,7 @@ const moderatorNavGroups: NavGroup[] = [
   {
     name: "SYSTEM",
     items: [
-      { href: "/moderator/notifications", label: "Notifications", icon: Bell, color: "text-red-400" },
+      { href: "/moderator/notifications", label: "Notifications", icon: Bell, color: "text-rose-400" },
       { href: "/moderator/feedback", label: "Feedbacks", icon: MessageSquareQuote, color: "text-cyan-400" },
     ],
   },
@@ -93,7 +94,10 @@ const moderatorAllHrefs = moderatorNavGroups.flatMap(group => group.items.map(i 
 
 export default function ModeratorSidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const { collapsed, setCollapsed, mobileOpen } = useSidebar();
+  const { signOut } = useAuth();
 
   const { theme } = useTheme();
 
@@ -113,7 +117,7 @@ export default function ModeratorSidebar() {
   return (
     <aside
       style={{
-        width: collapsed ? 64 : 220,
+        width: collapsed ? 76 : 220,
         willChange: 'width',
         contain: 'layout style paint',
         transform: 'translate3d(0, 0, 0)',
@@ -121,9 +125,9 @@ export default function ModeratorSidebar() {
         overscrollBehavior: 'contain',
       }}
       className={cn(
-        "fixed top-12 left-0 bottom-0 z-40",
-        "border-r",
-        theme === 'dark' ? "border-white/10 bg-[#0B1224]" : "border-admin-border bg-admin-sidebar",
+        "fixed top-0 left-0 bottom-0 z-40 pt-2",
+        "border-r transition-colors duration-200",
+        "border-[#2A2B2E] bg-[#18191A] dark:border-white/5 dark:bg-[#0B1224]",
         "flex flex-col overflow-hidden overscroll-contain",
         "hidden md:flex",
         "transition-[width] duration-100 ease-linear"
@@ -132,7 +136,7 @@ export default function ModeratorSidebar() {
 
       {/* Header/Toggle Section */}
       <div className={cn(
-        "flex items-center px-3 py-2 h-13 shrink-0 border-b border-white/5",
+        "flex items-center px-3 py-2 h-13 shrink-0 border-b border-[#2A2B2E] dark:border-white/5",
         collapsed ? "justify-center" : "justify-between"
       )}>
         {!collapsed && (
@@ -142,19 +146,16 @@ export default function ModeratorSidebar() {
             title="Open Moderator Dashboard"
           >
             <div className="relative">
-              <div className="absolute inset-0 bg-purple-500/10 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative p-1.5 rounded-lg bg-gradient-to-br from-purple-500/10 to-pink-500/10 border border-purple-500/20 group-hover:border-purple-500/40 transition-colors">
-                <Sparkles className="h-3.5 w-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
+              <div className="absolute inset-0 bg-blue-500/10 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="relative p-1.5 rounded-lg bg-gradient-to-br from-blue-500/15 to-cyan-500/15 border-0 transition-colors">
+                <LayoutDashboard className="h-3.5 w-3.5 text-blue-300 dark:text-blue-400 group-hover:scale-110 transition-transform" />
               </div>
             </div>
             <div className="flex flex-col">
-              <span className={cn(
-                "text-[12px] font-bold leading-none tracking-tight group-hover:text-purple-400 transition-colors",
-                theme === 'dark' ? "text-zinc-100" : "text-admin-text"
-              )}>
-                Operations
+              <span className="text-[12px] font-bold leading-none tracking-tight text-zinc-100 group-hover:text-blue-300 transition-colors">
+                AdtU ITMS
               </span>
-              <span className={cn("text-[10px] font-medium", theme === 'dark' ? "text-zinc-400" : "text-admin-text-secondary")}>Moderator Hub</span>
+              <span className="text-[10px] font-medium text-zinc-400">Moderator Hub</span>
             </div>
           </Link>
         )}
@@ -162,7 +163,7 @@ export default function ModeratorSidebar() {
           variant="ghost"
           size="icon"
           onClick={() => setCollapsed(!collapsed)}
-          className={cn("h-6 w-6 rounded-md transition-colors", theme === 'dark' ? "hover:bg-white/5 text-zinc-500 hover:text-zinc-200" : "hover:bg-admin-hover text-admin-text-secondary hover:text-admin-text")}
+          className="h-6 w-6 rounded-md transition-colors hover:bg-white/10 text-zinc-400 hover:text-white"
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? (
@@ -175,8 +176,8 @@ export default function ModeratorSidebar() {
 
       {/* Navigation Groups */}
       <nav className={cn(
-        "flex-1 px-2 overflow-y-auto no-scrollbar pb-10",
-        collapsed ? "space-y-2" : "space-y-4"
+        "flex-1 overflow-y-auto no-scrollbar pb-10",
+        collapsed ? "px-1.5 space-y-2.5 pt-2" : "px-2 space-y-4"
       )}
         style={{
           maskImage: 'linear-gradient(to bottom, transparent, black 16px, black 96%, transparent)',
@@ -185,55 +186,79 @@ export default function ModeratorSidebar() {
       >
         {moderatorNavGroups.map((group, groupIdx) => (
           <div key={group.name} className={cn(
-            collapsed ? "mt-2 space-y-0" : "mt-2 space-y-0.5"
+            collapsed ? "space-y-2.5" : "mt-2 space-y-1"
           )}>
             {!collapsed && (
-              <h3 className={cn("px-2 text-[9px] uppercase tracking-widest font-semibold font-mono", theme === 'dark' ? "text-zinc-400" : "text-admin-text-secondary")}>
+              <h3 className="px-2 text-[9px] uppercase tracking-widest font-semibold font-mono text-zinc-400">
                 {group.name}
               </h3>
             )}
             <div className={cn(
-              collapsed ? "space-y-4" : "space-y-0.5"
+              collapsed ? "space-y-2.5" : "space-y-0.5"
             )}>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href || (
-                  item.href !== '/moderator' &&
-                  pathname?.startsWith(item.href) &&
-                  !moderatorAllHrefs.some(h => h !== item.href && h.startsWith(item.href) && pathname?.startsWith(h))
-                );
+                const smartTab = searchParams?.get("tab");
+                const isSmartAlloc = pathname?.startsWith("/moderator/smart-allocation");
+                const isStudentContext =
+                  item.href === "/moderator/students" &&
+                  (pathname?.startsWith("/moderator/applications") ||
+                    pathname?.startsWith("/moderator/renewal-service") ||
+                    pathname?.startsWith("/moderator/verification") ||
+                    (isSmartAlloc && smartTab !== "drivers" && smartTab !== "buses"));
+                const isDriverContext =
+                  item.href === "/moderator/drivers" && isSmartAlloc && smartTab === "drivers";
+                const isBusContext =
+                  item.href === "/moderator/buses" && isSmartAlloc && smartTab === "buses";
+                const isActive =
+                  isStudentContext ||
+                  isDriverContext ||
+                  isBusContext ||
+                  pathname === item.href ||
+                  (item.href !== '/moderator' &&
+                    pathname?.startsWith(item.href) &&
+                    !moderatorAllHrefs.some(h => h !== item.href && h.startsWith(item.href) && pathname?.startsWith(h)));
 
                 return (
                   <Tooltip key={`${item.href}-${collapsed ? 'collapsed' : 'expanded'}`}>
                     <TooltipTrigger asChild>
                       <Link
                         href={item.href}
+                        prefetch={true}
+                        onMouseEnter={() => router.prefetch(item.href)}
+                        onPointerDown={() => router.prefetch(item.href)}
                         className={cn(
-                          "group relative flex items-center gap-2.5 px-2.5 rounded-md transition-colors duration-150",
-                          collapsed ? "py-2" : "py-1.5",
-                          "text-[12.5px] font-medium outline-none",
+                          "group relative flex items-center outline-none transition-colors",
+                          collapsed
+                            ? "w-full py-2.5 px-1 rounded-xl flex-col justify-center gap-1.5"
+                            : "gap-2.5 px-2.5 py-1.5 rounded-md",
+                          "text-[12.5px] font-medium",
                           isActive
-                            ? theme === 'dark' ? "text-blue-400 bg-blue-400/5" : "text-admin-primary bg-admin-active"
-                            : theme === 'dark' ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/5" : "text-admin-text-secondary hover:text-admin-text hover:bg-admin-hover"
+                            ? "text-white bg-[#3A3B3C] font-semibold dark:text-blue-400 dark:bg-blue-400/5"
+                            : "text-[#B0B3B8] hover:text-[#E4E6EB] hover:bg-[#3A3B3C]/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-white/5"
                         )}
                       >
-                        {isActive && (
+                        {isActive && !collapsed && (
                           <div
-                            className="absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-blue-500 rounded-r-full shadow-[0_0_8px_rgba(59,130,246,0.6)]"
+                            className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-blue-400 dark:bg-blue-500 rounded-r-full"
                           />
                         )}
 
                         <div className={cn(
-                          "relative flex items-center justify-center",
+                          "relative flex items-center justify-center shrink-0",
                           collapsed ? "mx-auto" : ""
                         )}>
-                          <Icon className={cn("h-4 w-4", isActive ? "text-blue-400" : item.color)} />
+                          <Icon className={cn("h-4 w-4", isActive ? "text-blue-300 dark:text-blue-400" : item.color)} />
                           {isActive && (
                             <div className="absolute inset-0 bg-blue-400/10 rounded-full" />
                           )}
                         </div>
 
-                        {!collapsed && (
+                        {collapsed ? (
+                          <span className="text-[9.5px] font-medium text-center leading-tight line-clamp-2">
+                            {item.label}
+                          </span>
+                        ) : (
                           <span className="truncate relative">
                             {item.label}
                           </span>
@@ -244,7 +269,7 @@ export default function ModeratorSidebar() {
                       <TooltipContent
                         side="right"
                         sideOffset={10}
-                        className={cn("border text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xl", theme === 'dark' ? "bg-[#090a10] border-slate-700/50 text-slate-100" : "bg-admin-card border-admin-border text-admin-text")}
+                        className="border text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xl bg-[#1B2030] border-slate-700 text-zinc-100 dark:bg-[#090a10] dark:border-slate-700/50 dark:text-slate-100"
                       >
                         <span>{item.label}</span>
                       </TooltipContent>
@@ -257,24 +282,45 @@ export default function ModeratorSidebar() {
         ))}
       </nav>
 
-      {/* Role Status Footer */}
-      <div className="mt-auto flex flex-col gap-1 px-2 pb-3">
-        <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mb-1" />
-        {!collapsed ? (
-          <div className="mt-1 px-2 flex items-center justify-between">
-            <div className="flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] animate-pulse" />
-              <span className={cn("text-[9px] uppercase tracking-wider font-semibold", theme === 'dark' ? "text-zinc-400" : "text-admin-text-secondary")}>Active</span>
-            </div>
-            <span className={cn("text-[9px] font-mono tracking-tighter", theme === 'dark' ? "text-zinc-400" : "text-admin-text-secondary")}>Moderator</span>
-          </div>
-        ) : (
-          <div className="flex justify-center mt-1 opacity-60">
-            <span className={cn("text-[8px] font-mono tracking-tighter", theme === 'dark' ? "text-zinc-400" : "text-admin-text-secondary")}>
-              v2.4.0
-            </span>
-          </div>
-        )}
+      {/* Bottom Controls: Theme Toggle, Profile & Sign Out */}
+      <div className="mt-auto px-2 pb-2.5 pt-2 border-t border-[#2A2B2E] dark:border-white/5">
+        <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-around")}>
+          <ThemeToggle
+            variant="icon"
+            className="p-2 [&_svg]:!h-[18px] [&_svg]:!w-[18px] bg-transparent hover:bg-white/10 text-zinc-300 border-0 shadow-none dark:bg-transparent dark:hover:bg-white/10 dark:text-amber-400 dark:border-0"
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/moderator/profile"
+                className="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-[#3A3B3C]/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                aria-label="Profile"
+              >
+                <User className="h-[18px] w-[18px] text-blue-300" />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side={collapsed ? "right" : "top"} className="text-xs font-semibold bg-[#18191A] border-white/10 text-zinc-100">
+              Profile
+            </TooltipContent>
+          </Tooltip>
+          {!collapsed && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="p-2 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors cursor-pointer shrink-0"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="h-[18px] w-[18px]" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs font-semibold bg-[#18191A] border-white/10 text-zinc-100">
+                Sign Out
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
     </aside>

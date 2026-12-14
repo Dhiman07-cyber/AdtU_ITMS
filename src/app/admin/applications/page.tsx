@@ -840,7 +840,7 @@ export default function AdminApplicationsPage() {
 
   if (!currentUser) {
     return (
-      <div className="mt-12 min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-screen flex items-center justify-center p-4">
         <Card>
           <CardContent className="py-8 text-center max-w-md">
             <Shield className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
@@ -859,9 +859,9 @@ export default function AdminApplicationsPage() {
       <div className="itms-page-header-container space-y-2 mb-8">
         <div className="flex items-center justify-between gap-2 w-full">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-white leading-tight pb-1 truncate">Student Applications</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight pb-1 truncate">Student Applications</h1>
             <div className="hidden md:block shrink-0">
-              <Badge className="text-[10px] font-bold px-2 py-0.5 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 uppercase tracking-tight rounded-md">
+              <Badge className="text-[10px] font-bold px-2 py-0.5 bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-400 dark:border-indigo-500/30 uppercase tracking-tight rounded-md">
                 {activeSection === 'applications' ? 'Freshers' : activeSection === 'upcoming' ? 'Upcoming' : 'Renewals'}: {filteredData.length}
               </Badge>
             </div>
@@ -919,20 +919,20 @@ export default function AdminApplicationsPage() {
             </Button>
           </div>
         </div>
-        <p className="text-zinc-400 text-sm max-w-2xl">
+        <p className="text-slate-600 dark:text-zinc-400 text-sm max-w-2xl">
           Review and manage all student bus service applications
         </p>
       </div>
 
       {/* Filter Toolbar - Full Width Layout */}
       <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex gap-2 p-1 bg-[#12131A]/40 border border-white/[0.05] rounded-lg flex-1 sm:flex-initial">
+        <div className="flex gap-2 p-1 bg-slate-100 dark:bg-[#12131A]/40 border border-slate-200/90 dark:border-white/[0.05] rounded-lg flex-1 sm:flex-initial">
           <Button
             variant={activeSection === 'applications' ? 'default' : 'ghost'}
             onClick={() => setActiveSection('applications')}
             className={cn(
               "flex-1 gap-2 h-9",
-              activeSection === 'applications' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'applications' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
@@ -944,14 +944,14 @@ export default function AdminApplicationsPage() {
             onClick={() => setActiveSection('upcoming')}
             className={cn(
               "flex-1 gap-2 h-9 relative",
-              activeSection === 'upcoming' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'upcoming' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
             <Calendar className="h-4 w-4" />
             Upcoming
             {upcomingApplications.length > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30">
+              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-500/30 dark:text-purple-200 dark:border-purple-400/30">
                 {upcomingApplications.length}
               </span>
             )}
@@ -961,14 +961,14 @@ export default function AdminApplicationsPage() {
             onClick={() => setActiveSection('renewals')}
             className={cn(
               "flex-1 gap-2 h-9",
-              activeSection === 'renewals' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'renewals' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
             <ArrowRightLeft className="h-4 w-4" />
             Renewals
             {renewalRequests.length > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30">
+              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-500/30 dark:text-purple-200 dark:border-purple-400/30">
                 {renewalRequests.length}
               </span>
             )}
@@ -977,15 +977,15 @@ export default function AdminApplicationsPage() {
 
         <div className="flex flex-col sm:flex-row gap-2 flex-1 w-full font-sans">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-zinc-500" />
             <Input
               placeholder={activeSection === 'renewals' ? "Search renewals..." : "Search by name, enrollment ID, phone..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 pr-8 h-10 w-full bg-[#12131A] border-white/[0.05] focus:border-indigo-500/50 transition-all text-sm"
+              className="pl-10 pr-8 h-10 w-full bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700 focus:border-indigo-500/50 transition-all text-sm text-slate-900 dark:text-white"
             />
             {isSearchLoading && (
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-zinc-400" />
+              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-slate-400 dark:text-zinc-400" />
             )}
           </div>
           {isServerFallback && (
@@ -1003,8 +1003,8 @@ export default function AdminApplicationsPage() {
                   <Button
                     variant="outline"
                     className={cn(
-                      "hidden md:flex h-10 gap-2 border-white/[0.05] bg-[#12131A] hover:bg-zinc-900 transition-all text-sm px-4",
-                      shiftFilter.length > 0 && "border-indigo-500/50 text-indigo-400 font-medium"
+                      "hidden md:flex h-10 gap-2 border-slate-200 dark:border-white/[0.05] bg-white dark:bg-[#12131A] hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-200 transition-all text-sm px-4",
+                      shiftFilter.length > 0 && "border-indigo-500/50 text-indigo-600 dark:text-indigo-400 font-medium"
                     )}
                   >
                     <SlidersHorizontal className="h-4 w-4" />
@@ -1017,15 +1017,15 @@ export default function AdminApplicationsPage() {
                     <ChevronDown className="h-4 w-4 opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 bg-[#12131A] border-white/[0.1] text-zinc-300">
-                  <DropdownMenuLabel className="text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Shift Preferences</DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-white/[0.05]" />
+                <DropdownMenuContent align="end" className="w-56 bg-white dark:bg-[#12131A] border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-zinc-300">
+                  <DropdownMenuLabel className="text-slate-500 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Shift Preferences</DropdownMenuLabel>
+                  <DropdownMenuSeparator className="bg-slate-200 dark:bg-white/[0.05]" />
                   <DropdownMenuCheckboxItem
                     checked={shiftFilter.includes('morning')}
                     onCheckedChange={(checked) => {
                       setShiftFilter(checked ? [...shiftFilter, 'morning'] : shiftFilter.filter(s => s !== 'morning'));
                     }}
-                    className="cursor-pointer focus:bg-white/[0.05]"
+                    className="cursor-pointer focus:bg-slate-100 dark:focus:bg-white/[0.05]"
                   >
                     Morning Shift
                   </DropdownMenuCheckboxItem>
@@ -1034,7 +1034,7 @@ export default function AdminApplicationsPage() {
                     onCheckedChange={(checked) => {
                       setShiftFilter(checked ? [...shiftFilter, 'evening'] : shiftFilter.filter(s => s !== 'evening'));
                     }}
-                    className="cursor-pointer focus:bg-white/[0.05]"
+                    className="cursor-pointer focus:bg-slate-100 dark:focus:bg-white/[0.05]"
                   >
                     Evening Shift
                   </DropdownMenuCheckboxItem>
@@ -1043,14 +1043,14 @@ export default function AdminApplicationsPage() {
                     onCheckedChange={(checked) => {
                       setShiftFilter(checked ? [...shiftFilter, 'both'] : shiftFilter.filter(s => s !== 'both'));
                     }}
-                    className="cursor-pointer focus:bg-white/[0.05]"
+                    className="cursor-pointer focus:bg-slate-100 dark:focus:bg-white/[0.05]"
                   >
                     Dual Shift (Both)
                   </DropdownMenuCheckboxItem>
                   {shiftFilter.length > 0 && (
                     <>
-                      <DropdownMenuSeparator className="bg-white/[0.05]" />
-                      <DropdownMenuItem onClick={() => setShiftFilter([])} className="cursor-pointer text-red-400 focus:text-red-400 focus:bg-red-400/10">
+                      <DropdownMenuSeparator className="bg-slate-200 dark:bg-white/[0.05]" />
+                      <DropdownMenuItem onClick={() => setShiftFilter([])} className="cursor-pointer text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400 focus:bg-red-50 dark:focus:bg-red-400/10">
                         Clear Shift Filters
                       </DropdownMenuItem>
                     </>
@@ -1097,14 +1097,14 @@ export default function AdminApplicationsPage() {
             </div>
           )}
           {filteredData.length === 0 ? (
-            <Card className="bg-[#12131A]/40 border-white/[0.05]">
+            <Card className="bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-[#161b22] dark:to-[#1c2128] border border-slate-300/80 dark:border-gray-700/60">
               <CardContent className="py-20 text-center">
                 <div className="flex flex-col items-center gap-4">
                   <div className="p-4 bg-muted rounded-full">
                     <FileText className="h-8 w-8 text-muted-foreground" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-lg font-semibold text-white">No items found</h3>
+                    <h3 className="text-lg font-semibold text-slate-900 dark:text-white">No items found</h3>
                     <p className="text-sm text-zinc-500 max-w-sm">
                       There are no pending requests matching your criteria.
                     </p>
@@ -1136,7 +1136,7 @@ export default function AdminApplicationsPage() {
                   <Card
                     key={key}
                     style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
-                    className="group transition-all duration-300 border-white/[0.05] bg-[#12131A]/40 hover:bg-indigo-500/[0.03] hover:border-indigo-500/20 overflow-hidden relative"
+                    className="group transition-all duration-300 border-[#D0D5DD] dark:border-white/[0.05] bg-[#F5F7F9] dark:bg-[#12131A]/40 hover:bg-[#EAECEF]/80 dark:hover:bg-indigo-500/[0.03] hover:border-indigo-300 dark:hover:border-indigo-500/20 shadow-sm hover:shadow-md overflow-hidden relative"
                   >
                     <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 transform scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-top" />
 
@@ -1166,24 +1166,24 @@ export default function AdminApplicationsPage() {
                             {/* Header Section: Profile & Status */}
                             <div className="flex justify-between items-start">
                               <div className="flex items-start gap-4">
-                                <Avatar className="h-12 w-12 ring-2 ring-white/5 bg-zinc-900 shadow-xl">
+                                <Avatar className="h-12 w-12 ring-2 ring-slate-200 dark:ring-white/5 bg-slate-100 dark:bg-zinc-900 shadow-sm dark:shadow-xl">
                                   <AvatarImage src={item.formData?.profilePhotoUrl} />
-                                  <AvatarFallback className="bg-indigo-500/10 text-indigo-400 font-bold">
+                                  <AvatarFallback className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold">
                                     {item.formData?.fullName?.substring(0, 2).toUpperCase()}
                                   </AvatarFallback>
                                 </Avatar>
                                 <div className="space-y-1">
                                   <div className="flex items-center gap-2 mb-2">
-                                    <h3 className="font-bold text-base text-white leading-none">{item.formData?.fullName}</h3>
+                                    <h3 className="font-bold text-base text-slate-900 dark:text-white leading-none">{item.formData?.fullName}</h3>
                                     <StatusBadge status={item.state || 'submitted'} />
                                   </div>
                                   <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 mt-1">
-                                    <span className="flex items-center gap-1.5 bg-zinc-900/50 px-2.5 py-1.5 md:py-0.5 rounded border border-white/5 font-mono text-[11px] md:text-xs text-zinc-300 w-full md:w-fit break-all">
-                                      <User className="h-3 w-3 text-zinc-500 shrink-0" />
+                                    <span className="flex items-center gap-1.5 bg-slate-200/70 dark:bg-zinc-900/50 px-2.5 py-1.5 md:py-0.5 rounded border border-slate-300/80 dark:border-white/5 font-mono text-[11px] md:text-xs text-slate-700 dark:text-zinc-300 w-full md:w-fit break-all">
+                                      <User className="h-3 w-3 text-slate-500 dark:text-zinc-500 shrink-0" />
                                       {item.formData?.enrollmentId}
                                     </span>
-                                    <span className="flex items-center gap-1.5 font-mono text-[11px] md:text-xs text-zinc-400 w-full md:w-auto px-1">
-                                      <Phone className="h-3 w-3 text-zinc-500 shrink-0" />
+                                    <span className="flex items-center gap-1.5 font-mono text-[11px] md:text-xs text-slate-600 dark:text-zinc-400 w-full md:w-auto px-1">
+                                      <Phone className="h-3 w-3 text-slate-500 dark:text-zinc-500 shrink-0" />
                                       {item.formData?.phoneNumber}
                                     </span>
                                   </div>
@@ -1194,13 +1194,13 @@ export default function AdminApplicationsPage() {
                               <div className="hidden sm:flex flex-col items-end gap-2">
                                 <Badge variant="outline" className={cn(
                                   "gap-1.5 text-[10px] px-2.5 py-1 h-fit font-medium tracking-wide shadow-sm",
-                                  item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                                  item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
                                 )}>
-                                  <div className={cn("w-1.5 h-1.5 rounded-full", item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-400" : "bg-amber-400")} />
+                                  <div className={cn("w-1.5 h-1.5 rounded-full", item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-500 dark:bg-emerald-400" : "bg-amber-500 dark:bg-amber-400")} />
                                   {item.formData?.paymentInfo?.paymentMode === 'online' ? 'ONLINE' : 'MANUAL'}
                                 </Badge>
                                 {item.formData?.paymentInfo?.amountPaid && (
-                                  <span className="text-xs font-mono font-bold text-zinc-500 bg-zinc-900/80 px-2 py-1 rounded border border-white/5">
+                                  <span className="text-xs font-mono font-bold text-slate-700 dark:text-zinc-400 bg-slate-200/80 dark:bg-zinc-900/80 px-2 py-1 rounded border border-slate-300/80 dark:border-white/5">
                                     ₹{Number(item.formData.paymentInfo.amountPaid).toLocaleString('en-IN')}
                                   </span>
                                 )}
@@ -1588,20 +1588,20 @@ export default function AdminApplicationsPage() {
       )}
       {/* Rejection Dialog */}
       <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
-        <DialogContent className="sm:max-w-[425px] bg-[#12131A] text-white border-white/10">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-[#12131A] text-slate-900 dark:text-white border-slate-200 dark:border-white/10">
           <DialogHeader>
             <DialogTitle>Reject Application</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-slate-500 dark:text-zinc-400">
               Please provide a reason for rejecting this student application.
               The student will be notified via email.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="reason" className="text-zinc-300">Rejection Reason</Label>
+              <Label htmlFor="reason" className="text-slate-700 dark:text-zinc-300">Rejection Reason</Label>
               <Textarea
                 id="reason"
-                className="bg-zinc-900/50 border-white/10 focus:border-red-500/50 min-h-[100px] text-zinc-200 resize-none"
+                className="bg-slate-50 dark:bg-zinc-900/50 border-slate-200 dark:border-white/10 focus:border-red-500/50 min-h-[100px] text-slate-900 dark:text-zinc-200 resize-none"
                 placeholder="e.g., Incorrect profile photo, Payment proof unclear, Invalid enrollment ID..."
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
@@ -1609,7 +1609,7 @@ export default function AdminApplicationsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRejectDialog(false)} className="border-white/10 text-zinc-300 hover:bg-white/5 hover:text-white">
+            <Button variant="outline" onClick={() => setShowRejectDialog(false)} className="border-slate-300 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/5 dark:hover:text-white">
               Cancel
             </Button>
             <Button

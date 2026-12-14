@@ -24,13 +24,13 @@ interface HealthMetricProps {
 const HealthMetric = ({ icon: Icon, label, value, subValue, color, delay }: HealthMetricProps) => {
   const { theme } = useTheme();
   const colorVariants: Record<string, { dark: string; light: string }> = {
-    blue: { dark: 'bg-blue-500/5 border-blue-500/10 text-blue-400', light: 'bg-blue-50 border-blue-200 text-blue-600' },
-    emerald: { dark: 'bg-emerald-500/5 border-emerald-500/10 text-emerald-400', light: 'bg-emerald-50 border-emerald-200 text-emerald-600' },
-    amber: { dark: 'bg-amber-500/5 border-amber-500/10 text-amber-400', light: 'bg-amber-50 border-amber-200 text-amber-600' },
-    purple: { dark: 'bg-purple-500/5 border-purple-500/10 text-purple-400', light: 'bg-purple-50 border-purple-200 text-purple-600' },
-    red: { dark: 'bg-red-500/5 border-red-500/10 text-red-400', light: 'bg-red-50 border-red-200 text-red-600' },
-    indigo: { dark: 'bg-indigo-500/5 border-indigo-500/10 text-indigo-400', light: 'bg-indigo-50 border-indigo-200 text-indigo-600' },
-    cyan: { dark: 'bg-cyan-500/5 border-cyan-500/10 text-cyan-400', light: 'bg-cyan-50 border-cyan-200 text-cyan-600' },
+    blue: { dark: 'bg-[#11192C] border-slate-700/60 text-blue-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-blue-600' },
+    emerald: { dark: 'bg-[#11192C] border-slate-700/60 text-emerald-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-emerald-600' },
+    amber: { dark: 'bg-[#11192C] border-slate-700/60 text-amber-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-amber-600' },
+    purple: { dark: 'bg-[#11192C] border-slate-700/60 text-purple-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-purple-600' },
+    red: { dark: 'bg-[#11192C] border-slate-700/60 text-red-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-red-600' },
+    indigo: { dark: 'bg-[#11192C] border-slate-700/60 text-indigo-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-indigo-600' },
+    cyan: { dark: 'bg-[#11192C] border-slate-700/60 text-cyan-400', light: 'bg-[#F7F9FB] border-[#CFD6DF] text-cyan-600' },
   };
 
   return (
@@ -39,27 +39,27 @@ const HealthMetric = ({ icon: Icon, label, value, subValue, color, delay }: Heal
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: delay * 0.1 }}
       className={cn(
-        "flex-1 flex flex-col items-center justify-center text-center gap-1.5 p-2 rounded-xl border transition-all duration-300 hover:scale-[1.02] hover:cursor-pointer",
-        theme === 'dark' ? "hover:bg-white/5" : "hover:bg-gray-50",
+        "flex-1 flex flex-col items-center justify-center text-center gap-1.5 p-2 rounded-xl border transition-all duration-300 hover:scale-[1.02] hover:cursor-pointer shadow-sm",
+        theme === 'dark' ? "hover:bg-[#162038]" : "hover:bg-[#F2F5F8]",
         colorVariants[color][theme]
       )}
     >
       <div className={cn(
-        "w-9 h-9 rounded-xl flex items-center justify-center shadow-lg transition-transform duration-500",
-        theme === 'dark' ? `bg-${color}-500/10 shadow-${color}-400/5` : `bg-${color}-100 shadow-${color}-200/20`
+        "w-9 h-9 rounded-xl flex items-center justify-center shadow-sm transition-transform duration-500",
+        theme === 'dark' ? `bg-${color}-500/15` : `bg-${color}-100/80`
       )}>
         <Icon className="w-4 h-4" />
       </div>
       <div className="flex flex-col items-center">
-        <span className={cn("text-[9px] font-bold mb-0.5", theme === 'dark' ? "text-slate-400/80" : "text-[#6B7280]")}>
+        <span className={cn("text-[9px] font-bold mb-0.5", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#475569]")}>
           {label}
         </span>
         <div className="flex flex-col items-center">
-          <span className={cn("text-base font-bold leading-none", theme === 'dark' ? "text-white" : "text-[#111827]")}>
+          <span className={cn("text-base font-bold leading-none", theme === 'dark' ? "text-[#E4E6EB]" : "text-[#1E293B]")}>
             {value}
           </span>
           {subValue && (
-            <span className={cn("text-[8px] font-bold mt-0.5 opacity-70", theme === 'dark' ? "text-slate-400" : "text-[#6B7280]")}>
+            <span className={cn("text-[8px] font-bold mt-0.5 opacity-80", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#64748B]")}>
               {subValue}
             </span>
           )}

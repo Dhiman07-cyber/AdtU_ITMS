@@ -33,7 +33,7 @@ export default function DashboardHeader({
     <div className="itms-page-header-container mb-4 mt-2 animate-in fade-in duration-300">
       {/* Top Row: Welcome Title on Left, Last Updated & Refresh on Right in SAME LINE */}
       <div className="flex items-center justify-between gap-2 w-full">
-        {/* Left: Title + Live Engine (desktop) */}
+        {/* Left: Title */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative">
             {(() => {
@@ -48,19 +48,6 @@ export default function DashboardHeader({
                 </h1>
               );
             })()}
-            <div className="absolute -bottom-1 left-0 w-16 sm:w-24 h-1 bg-gradient-to-r from-blue-600 to-transparent rounded-full shadow-[0_0_10px_rgba(37,99,235,0.5)]" />
-          </div>
-
-          {/* Live Engine tag: Hidden on small/mobile screens per user instruction */}
-          <div className={cn(
-            "hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl shadow-lg ring-1 flex-shrink-0",
-            theme === 'dark' ? "bg-[#0a0b14] border-white/5 ring-white/5" : "bg-white border-[#E5E7EB] ring-[#E5E7EB]/50"
-          )}>
-            <div className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>
-            </div>
-            <span className="text-[10px] font-bold text-emerald-400">Live Engine</span>
           </div>
         </div>
 
@@ -79,7 +66,7 @@ export default function DashboardHeader({
           <Button
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="group h-8 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center cursor-pointer gap-1.5"
+            className="group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center cursor-pointer gap-1.5"
           >
             <RefreshCw className={cn("h-3.5 w-3.5 transition-transform duration-500", isRefreshing ? "animate-spin" : "group-hover:rotate-180")} />
             <span>Refresh</span>

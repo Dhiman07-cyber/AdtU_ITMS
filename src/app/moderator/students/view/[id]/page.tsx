@@ -401,8 +401,8 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="max-w-7xl mx-auto px-4 py-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-pulse">
-            <div className="h-96 rounded-2xl bg-white/5" />
-            <div className="lg:col-span-2 h-96 rounded-2xl bg-white/5" />
+            <div className="h-96 rounded-2xl bg-slate-200 dark:bg-white/5 border border-slate-300/60 dark:border-white/10" />
+            <div className="lg:col-span-2 h-96 rounded-2xl bg-slate-200 dark:bg-white/5 border border-slate-300/60 dark:border-white/10" />
           </div>
         </div>
       </div>
@@ -772,13 +772,13 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
         </div>
 
         {/* Student QR Code Section */}
-        <div className="mb-6 w-full max-w-[calc(100vw-4rem)] md:max-w-full overflow-hidden rounded-xl border border-blue-500/20 dark:border-blue-500/10 bg-[#020817] shadow-2xl transition-all duration-300 mx-auto">
-          <div className="bg-gradient-to-r from-blue-900/40 via-blue-800/20 to-blue-900/40 px-6 py-4 border-b border-blue-500/20">
+        <div className="mb-6 w-full max-w-[calc(100vw-4rem)] md:max-w-full overflow-hidden rounded-xl border border-slate-200 dark:border-blue-500/10 bg-white dark:bg-[#020817] shadow-lg dark:shadow-2xl transition-all duration-300 mx-auto">
+          <div className="bg-blue-50/80 dark:bg-gradient-to-r dark:from-blue-900/40 dark:via-blue-800/20 dark:to-blue-900/40 px-6 py-4 border-b border-blue-200 dark:border-blue-500/20">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-blue-500/20 border border-blue-500/30">
                 <QrCode className="w-5 h-5 text-blue-400" />
               </div>
-              <h3 className="text-xl font-bold text-white">Student QR Code</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Student QR Code</h3>
             </div>
           </div>
           <div className="p-6">
@@ -802,7 +802,7 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
 
               {/* QR Info & Actions */}
               <div className="flex-1 text-center md:text-left">
-                <h4 className="text-lg font-bold text-white mb-1">{student.fullName || student.name}</h4>
+                <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-1">{student.fullName || student.name}</h4>
                 <p className="text-sm text-blue-400 font-mono mb-4">{student.enrollmentId || 'N/A'}</p>
                 <p className="text-xs text-gray-400 mb-4">This QR code can be scanned to verify the student's bus pass.</p>
 
@@ -810,7 +810,7 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
                   <Button
                     onClick={handleShareQR}
                     variant="outline"
-                    className="h-9 gap-2 text-xs font-bold text-white/80 hover:text-white bg-white/5 hover:bg-white/10 border-white/10 rounded-xl transition-all"
+                    className="h-9 gap-2 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300 dark:text-white/80 dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10 rounded-xl transition-all"
                   >
                     <Share2 className="h-4 w-4" />
                     Share
@@ -818,7 +818,7 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
                   <Button
                     onClick={handleDownloadQR}
                     variant="outline"
-                    className="h-9 gap-2 text-xs font-bold text-white/80 hover:text-white bg-white/5 hover:bg-white/10 border-white/10 rounded-xl transition-all"
+                    className="h-9 gap-2 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300 dark:text-white/80 dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10 rounded-xl transition-all"
                   >
                     <Download className="h-4 w-4" />
                     Download Pass
@@ -830,13 +830,13 @@ export default function ViewStudentPage({ params }: { params: Promise<{ id: stri
         </div>
 
         {/* Payment History Table */}
-        <div className="mb-6 w-full max-w-[calc(100vw-4rem)] md:max-w-full overflow-hidden rounded-xl border border-emerald-500/20 dark:border-emerald-500/10 bg-[#020817] shadow-2xl transition-all duration-300 mx-auto">
-          <div className="bg-gradient-to-r from-emerald-900/40 via-emerald-800/20 to-emerald-900/40 px-6 py-4 border-b border-emerald-500/20">
+        <div className="mb-6 w-full max-w-[calc(100vw-4rem)] md:max-w-full overflow-hidden rounded-xl border border-slate-200 dark:border-emerald-500/10 bg-white dark:bg-[#020817] shadow-lg dark:shadow-2xl transition-all duration-300 mx-auto">
+          <div className="bg-emerald-50/80 dark:bg-gradient-to-r dark:from-emerald-900/40 dark:via-emerald-800/20 dark:to-emerald-900/40 px-6 py-4 border-b border-emerald-200 dark:border-emerald-500/20">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-500/30">
                 <Shield className="w-5 h-5 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-bold text-white">Payment History</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Payment History</h3>
             </div>
           </div>
           <div className="p-0 students-scroll-wrapper">

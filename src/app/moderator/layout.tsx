@@ -3,7 +3,8 @@
 import { PermissionDeniedCard } from '@/components/PermissionDeniedCard';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
-import { useEffect,useState } from 'react';
+import { useEffect } from 'react';
+import ModeratorLoading from './loading';
 
 export default function ModeratorLayout({
   children,
@@ -12,18 +13,13 @@ export default function ModeratorLayout({
 }) {
   const { currentUser, userData, loading } = useAuth();
   const router = useRouter();
-  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     // Wait for auth to fully load
     if (loading) return;
 
-    // Only redirect if auth is finished and we're sure there's no user
-    // Added a small delay to handle hydration settle-down
     const timeout = setTimeout(() => {
       if (!currentUser) {
-        console.log('ModeratorLayout: No user, redirecting to login');
-        // Save current path to return to after login
         if (typeof window !== 'undefined') {
           sessionStorage.setItem('returnUrl', window.location.pathname);
         }
@@ -36,23 +32,17 @@ export default function ModeratorLayout({
         const isAuthorized = userData.role === 'moderator' || userData.role === 'admin';
 
         if (!isAuthorized) {
-          console.log(`ModeratorLayout: User is ${userData.role}, redirecting to their dashboard`);
           router.push(`/${userData.role}`);
-          return;
         }
-
-        // All checks passed
-        setIsReady(true);
       }
     }, 200);
 
     return () => clearTimeout(timeout);
   }, [currentUser, userData, loading, router]);
 
-  // Avoid showing double-loaders by returning null here. 
-  // The specific page components (like the Dashboard) will display their own tailored LoadingSpinners.
-  if (loading || (!isReady && currentUser && !userData)) {
-    return null;
+  // Show lightweight layout skeleton immediately while auth settles
+  if (loading || (currentUser && !userData)) {
+    return <ModeratorLoading />;
   }
 
   // Final gate - Allow both admin and moderator

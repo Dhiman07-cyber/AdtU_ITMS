@@ -346,6 +346,12 @@ export default function AdminStudents() {
         }
     };
 
+    useEffect(() => {
+        const onExport = () => handleExportStudents();
+        window.addEventListener('itms:students-export', onExport);
+        return () => window.removeEventListener('itms:students-export', onExport);
+    });
+
     if (authLoading && !currentUser) {
         return (
             <div className="itms-admin-container space-y-6 animate-pulse">
@@ -355,7 +361,7 @@ export default function AdminStudents() {
         );
     }
 
-    const commonBtnClass = "group h-8 px-3.5 bg-secondary/80 hover:bg-secondary text-secondary-foreground border border-border/50 shadow-sm font-medium text-xs rounded-lg transition-colors active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer";
+    const commonBtnClass = "group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer";
 
     return (
         <div className="itms-admin-container space-y-6">
@@ -378,19 +384,6 @@ export default function AdminStudents() {
 
                     {/* Desktop Toolbar */}
                     <div className="hidden md:flex items-center gap-2 shrink-0">
-                        {canStudentAdd && (
-                            <Link href="/moderator/students/add">
-                                <Button className="bg-blue-600 hover:bg-blue-700 text-white border border-blue-700 shadow-sm transition-all duration-200 hover:scale-105 hover:shadow-lg rounded-lg px-3 py-1.5 text-xs h-9 cursor-pointer gap-1.5">
-                                    <Plus className="h-4 w-4" />
-                                    <span>Add Student</span>
-                                </Button>
-                            </Link>
-                        )}
-                        <ExportButton
-                            onClick={() => handleExportStudents()}
-                            label="Export"
-                            className={commonBtnClass}
-                        />
                         <Button
                             size="sm"
                             onClick={handleRefresh}
@@ -400,10 +393,11 @@ export default function AdminStudents() {
                             <RefreshCw className={cn("h-3.5 w-3.5 transition-transform duration-500", isRefreshing ? "animate-spin" : "group-hover:rotate-180")} />
                             <span>Refresh</span>
                         </Button>
+                        <ExportButton onClick={handleExportStudents} />
                     </div>
 
-                    {/* Mobile Refresh Button */}
-                    <div className="flex md:hidden items-center shrink-0">
+                    {/* Mobile Refresh & Export Buttons */}
+                    <div className="flex md:hidden items-center gap-2 shrink-0">
                         <Button
                             size="sm"
                             onClick={handleRefresh}
@@ -413,22 +407,23 @@ export default function AdminStudents() {
                             <RefreshCw className={cn("h-3.5 w-3.5 transition-transform duration-500", isRefreshing ? "animate-spin text-blue-600" : "group-hover:rotate-180")} />
                             <span>Refresh</span>
                         </Button>
+                        <ExportButton onClick={handleExportStudents} className="h-8 px-3 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 border border-gray-200 dark:border-zinc-700 shadow-sm rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0" />
                     </div>
                 </div>
 
                 {/* ── TOP 4 ROLE-SPECIFIC CONTROL CARDS (STUDENTS) ── */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mt-4 sm:mt-5">
                     {/* Card 1: Total Enrolled */}
-                    <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-                        <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-                            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0 sm:order-2">
+                    <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+                        <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+                            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0">
                                 <Users className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0 flex-1 sm:order-1">
+                            <div className="min-w-0 w-full">
                                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                                     Total Enrolled
                                 </p>
-                                <p className="text-base sm:text-xl md:text-2xl font-black text-foreground mt-0.5 leading-tight">
+                                <p className="text-base sm:text-lg md:text-xl font-black text-foreground mt-0.5 leading-tight">
                                     {metrics.total.toLocaleString()}
                                 </p>
                             </div>
@@ -436,16 +431,16 @@ export default function AdminStudents() {
                     </Card>
 
                     {/* Card 2: Active Access */}
-                    <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-                        <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-                            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0 sm:order-2">
+                    <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+                        <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+                            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
                                 <UserCheck className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0 flex-1 sm:order-1">
+                            <div className="min-w-0 w-full">
                                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                                     Active Access
                                 </p>
-                                <p className="text-base sm:text-xl md:text-2xl font-black text-emerald-500 mt-0.5 leading-tight">
+                                <p className="text-base sm:text-lg md:text-xl font-black text-emerald-500 mt-0.5 leading-tight">
                                     {metrics.activeCount.toLocaleString()}
                                 </p>
                             </div>
@@ -453,16 +448,16 @@ export default function AdminStudents() {
                     </Card>
 
                     {/* Card 3: Soft Blocked / Expired */}
-                    <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-                        <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-                            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0 sm:order-2">
+                    <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+                        <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+                            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
                                 <Clock className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0 flex-1 sm:order-1">
+                            <div className="min-w-0 w-full">
                                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                                     Service Expired / Restricted
                                 </p>
-                                <p className="text-base sm:text-xl md:text-2xl font-black text-amber-500 mt-0.5 leading-tight">
+                                <p className="text-base sm:text-lg md:text-xl font-black text-amber-500 mt-0.5 leading-tight">
                                     {metrics.softBlockedOrExpiredCount.toLocaleString()}
                                 </p>
                             </div>
@@ -470,16 +465,16 @@ export default function AdminStudents() {
                     </Card>
 
                     {/* Card 4: Access Suspended */}
-                    <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-                        <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-                            <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0 sm:order-2">
+                    <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+                        <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+                            <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0">
                                 <UserX className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0 flex-1 sm:order-1">
+                            <div className="min-w-0 w-full">
                                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                                     Access Suspended
                                 </p>
-                                <p className="text-base sm:text-xl md:text-2xl font-black text-rose-500 mt-0.5 leading-tight">
+                                <p className="text-base sm:text-lg md:text-xl font-black text-rose-500 mt-0.5 leading-tight">
                                     {metrics.suspendedCount.toLocaleString()}
                                 </p>
                             </div>
@@ -488,7 +483,7 @@ export default function AdminStudents() {
                 </div>
             </div>
 
-            <Card className="bg-gray-50 dark:bg-gray-900 border-border min-h-[480px] flex flex-col">
+            <Card className="bg-white dark:bg-gray-900 border-border min-h-[480px] flex flex-col">
                 <CardContent className="pt-3 flex-1 flex flex-col min-h-0 pb-4">
                     <div className="mb-3">
                         {/* Search Bar and Filters */}
@@ -578,22 +573,22 @@ export default function AdminStudents() {
                             <div className={cn("flex-1 flex flex-col transition-opacity duration-200", isPaginating && "opacity-60 pointer-events-none")}>
                                 <Table className="w-full table-fixed min-w-[950px]">
                                 <colgroup>
-                                    <col className="w-[24%]" />
-                                    <col className="w-[16%]" />
+                                    <col className="w-[22%]" />
+                                    <col className="w-[15%]" />
                                     <col className="w-[15%]" />
                                     <col className="w-[16%]" />
-                                    <col className="w-[11%]" />
-                                    <col className="w-[11%]" />
+                                    <col className="w-[12%]" />
+                                    <col className="w-[13%]" />
                                     <col className="w-[7%]" />
                                 </colgroup>
                                 <TableHeader>
                                     <TableRow className="h-9">
-                                        <TableHead className="w-[24%] text-[11px] py-1.5 font-bold">Student</TableHead>
-                                        <TableHead className="w-[16%] text-[11px] py-1.5 font-bold">Phone</TableHead>
+                                        <TableHead className="w-[22%] text-[11px] py-1.5 font-bold">Student</TableHead>
+                                        <TableHead className="w-[15%] text-[11px] py-1.5 font-bold">Contact Details</TableHead>
                                         <TableHead className="w-[15%] text-[11px] py-1.5 font-bold">Enrollment ID</TableHead>
-                                        <TableHead className="w-[16%] text-[11px] py-1.5 font-bold">Bus Assigned</TableHead>
-                                        <TableHead className="w-[11%] text-[11px] py-1.5 font-bold">Shift</TableHead>
-                                        <TableHead className="w-[11%] text-[11px] py-1.5 font-bold">Session</TableHead>
+                                        <TableHead className="w-[16%] text-[11px] py-1.5 font-bold">Assigned Bus</TableHead>
+                                        <TableHead className="w-[12%] text-[11px] py-1.5 text-center font-bold">Shift</TableHead>
+                                        <TableHead className="w-[13%] text-[11px] py-1.5 text-center font-bold">Session</TableHead>
                                         <TableHead className="w-[7%] text-[11px] py-1.5 text-right font-bold">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -645,14 +640,14 @@ export default function AdminStudents() {
                                                 <TableCell className="py-2 overflow-hidden">
                                                     <div className="text-[10px] truncate">{getBusDisplay(student.busId)}</div>
                                                 </TableCell>
-                                                <TableCell className="py-2 overflow-hidden">
+                                                <TableCell className="py-2 text-center overflow-hidden">
                                                     <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${student.shift?.toLowerCase() === 'morning' ? 'bg-blue-100 text-blue-800' : 'bg-orange-100 text-orange-800'
                                                         }`}>
                                                         {student.shift || 'N/A'}
                                                     </span>
                                                 </TableCell>
-                                                <TableCell className="py-2 overflow-hidden">
-                                                    <div className="flex flex-col items-center gap-0.5 truncate">
+                                                <TableCell className="py-2 text-center overflow-hidden">
+                                                    <div className="flex flex-col items-center justify-center gap-0.5 truncate">
                                                         <span className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-medium shrink-0 ${student.status === 'active' ? 'bg-green-500 text-white' :
                                                             student.status === 'expired' ? 'bg-red-500 text-white' :
                                                                 student.status === 'maintenance' ? 'bg-yellow-500 text-white' :
@@ -675,28 +670,28 @@ export default function AdminStudents() {
                                                                 <MoreHorizontal className="h-3.5 w-3.5" />
                                                             </Button>
                                                         </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="bg-gray-800 dark:bg-gray-900 border-gray-700 dark:border-gray-600 shadow-xl rounded-lg w-40">
-                                                            <DropdownMenuLabel className="text-white text-[11px] font-semibold px-2 py-1.5">Actions</DropdownMenuLabel>
-                                                            <DropdownMenuSeparator className="bg-gray-600" />
+                                                        <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-800 shadow-xl rounded-lg w-40">
+                                                            <DropdownMenuLabel className="text-slate-900 dark:text-white text-[11px] font-semibold px-2 py-1.5">Actions</DropdownMenuLabel>
+                                                            <DropdownMenuSeparator className="bg-slate-200 dark:bg-gray-700" />
                                                             <DropdownMenuItem asChild>
-                                                                <Link href={`/moderator/students/view/${encodeURIComponent(student.uid || student.id)}`} className="text-white hover:bg-gray-700 dark:hover:bg-gray-800 focus:bg-gray-700 dark:focus:bg-gray-800 px-2 py-1.5 !text-white text-[11px]">
-                                                                    <Eye className="mr-1.5 h-3 w-3 text-blue-400" />
+                                                                <Link href={`/moderator/students/view/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 px-2 py-1.5 text-[11px] cursor-pointer">
+                                                                    <Eye className="mr-1.5 h-3 w-3 text-blue-600 dark:text-blue-400" />
                                                                     View Details
                                                                 </Link>
                                                             </DropdownMenuItem>
                                                             {canStudentEdit && (
                                                                 <DropdownMenuItem asChild>
-                                                                    <Link href={`/moderator/students/edit/${encodeURIComponent(student.uid || student.id)}`} className="text-white hover:bg-gray-700 dark:hover:bg-gray-800 focus:bg-gray-700 dark:focus:bg-gray-800 px-2 py-1.5 !text-white text-[11px]">
-                                                                        <Edit className="mr-1.5 h-3 w-3 text-yellow-400" />
+                                                                    <Link href={`/moderator/students/edit/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 px-2 py-1.5 text-[11px] cursor-pointer">
+                                                                        <Edit className="mr-1.5 h-3 w-3 text-amber-600 dark:text-yellow-400" />
                                                                         Edit
                                                                     </Link>
                                                                 </DropdownMenuItem>
                                                             )}
                                                             {canStudentDelete && (
                                                                 <>
-                                                                    <DropdownMenuSeparator className="bg-gray-600" />
+                                                                    <DropdownMenuSeparator className="bg-slate-200 dark:bg-gray-700" />
                                                                     <DropdownMenuItem
-                                                                        className="text-white hover:!bg-red-600 focus:!bg-red-600 px-2 py-1.5 !text-white text-[11px] cursor-pointer transition-colors"
+                                                                        className="text-red-600 dark:text-red-400 hover:!bg-red-500/10 focus:!bg-red-500/10 px-2 py-1.5 text-[11px] cursor-pointer transition-colors"
                                                                         onClick={() => {
                                                                             setDeleteItem({ id: student.id, name: student.name });
                                                                             setIsDialogOpen(true);

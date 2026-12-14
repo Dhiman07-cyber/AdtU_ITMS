@@ -10,14 +10,14 @@ import {
 	DashboardHeader,
 	DashboardStats,
 	QuickActions,
-	SystemHealthStrip,
 	SystemLifecycleIntelligence
 } from '@/components/admin/dashboard';
+import ModeratorOverviewSection from '@/components/admin/dashboard/ModeratorOverviewSection';
 
 // Recharts-heavy widgets are code-split so the ~chart bundle never blocks first paint.
 // They render below/at the fold; a fixed-height skeleton avoids layout shift.
 const ChartSkeleton = ({ className = '' }: { className?: string }) => (
-  <div className={`rounded-2xl border border-white/5 bg-white/[0.02] animate-pulse ${className}`} />
+  <div className={`rounded-2xl border border-slate-200/80 dark:border-white/5 bg-slate-100/60 dark:bg-white/[0.02] animate-pulse ${className}`} />
 );
 const KeyMetricsGrid = dynamic(() => import('@/components/admin/dashboard/KeyMetricsGrid'), {
   ssr: false,
@@ -259,15 +259,15 @@ export default function EnhancedModeratorDashboard() {
 
   if (authLoading && !currentUser) {
     return (
-      <div className="flex-1 bg-[#05060e] min-h-screen px-6 md:px-12 pt-17 pb-20 max-w-screen-2xl mx-auto space-y-6 animate-pulse">
-        <div className="h-12 w-72 bg-white/10 rounded-xl" />
+      <div className="flex-1 bg-slate-50 dark:bg-[#05060e] min-h-screen px-6 md:px-12 pt-5 pb-20 max-w-screen-2xl mx-auto space-y-6 animate-pulse">
+        <div className="h-12 w-72 bg-slate-200 dark:bg-slate-800 rounded-xl" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="h-28 bg-white/5 rounded-2xl" />
-          <div className="h-28 bg-white/5 rounded-2xl" />
-          <div className="h-28 bg-white/5 rounded-2xl" />
-          <div className="h-28 bg-white/5 rounded-2xl" />
+          <div className="h-28 bg-[#F7F9FB] dark:bg-[#11192C] border border-[#CFD6DF] dark:border-slate-700/60 rounded-2xl" />
+          <div className="h-28 bg-[#F7F9FB] dark:bg-[#11192C] border border-[#CFD6DF] dark:border-slate-700/60 rounded-2xl" />
+          <div className="h-28 bg-[#F7F9FB] dark:bg-[#11192C] border border-[#CFD6DF] dark:border-slate-700/60 rounded-2xl" />
+          <div className="h-28 bg-[#F7F9FB] dark:bg-[#11192C] border border-[#CFD6DF] dark:border-slate-700/60 rounded-2xl" />
         </div>
-        <div className="h-64 bg-white/5 rounded-2xl" />
+        <div className="h-64 bg-[#F7F9FB] dark:bg-[#11192C] border border-[#CFD6DF] dark:border-slate-700/60 rounded-2xl" />
       </div>
     );
   }
@@ -279,7 +279,7 @@ export default function EnhancedModeratorDashboard() {
   };
 
   return (
-    <div className="flex-1 bg-[#05060e] min-h-screen relative overflow-hidden">
+    <div className="flex-1 bg-[#E8EBED] dark:bg-[#05060e] min-h-screen relative overflow-hidden">
       {/* Static radial accent — no blur filter, no animation. Composited once and
           cached, so low-end GPUs never repaint a huge blurred surface per frame. */}
       <div
@@ -290,7 +290,7 @@ export default function EnhancedModeratorDashboard() {
         }}
       />
 
-      <div className="px-6 md:px-12 pt-17 pb-20 relative z-10 max-w-screen-2xl mx-auto space-y-4">
+      <div className="px-6 md:px-12 pt-5 pb-20 relative z-10 max-w-screen-2xl mx-auto space-y-4">
         <DashboardHeader
           firstName={getFirstName()}
           lastUpdated={lastUpdated}
@@ -300,17 +300,11 @@ export default function EnhancedModeratorDashboard() {
           role="moderator"
         />
 
-        <div className="w-full">
-          <SystemHealthStrip stats={stats} />
-        </div>
-
         <div className="mb-2">
           <HighLoadAlert role="moderator" className="animate-in fade-in slide-in-from-top-4 duration-700" />
         </div>
 
-
-
-        <KeyMetricsGrid stats={stats} role="moderator" />
+        <ModeratorOverviewSection stats={stats} />
 
 
 

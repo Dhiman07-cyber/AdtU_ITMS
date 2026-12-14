@@ -102,7 +102,7 @@ export default function RouteVisualization({
       {/* Header */}
       <div className="flex items-center justify-between mb-2 pb-2 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <Bus className="w-4 h-4 text-purple-500" />
+          <Bus className="w-4 h-4 text-blue-500" />
           <span className="font-semibold text-sm text-zinc-800 dark:text-gray-100">
             {bus.busNumber}
           </span>
@@ -112,7 +112,7 @@ export default function RouteVisualization({
         </div>
         <div className="flex items-center gap-3 text-xs">
           <div className="flex items-center gap-1">
-            <div className="w-2.5 h-2.5 bg-purple-500 rounded-full" />
+            <div className="w-2.5 h-2.5 bg-blue-500 rounded-full" />
             <span className="text-zinc-500 dark:text-gray-400">Selected</span>
           </div>
           <div className="flex items-center gap-1">
@@ -155,17 +155,17 @@ export default function RouteVisualization({
                           "flex items-center justify-center",
                           "bg-white dark:bg-zinc-950",
                           allSelected
-                            ? "border-purple-500 ring-2 ring-purple-500/30"
+                            ? "border-blue-500 ring-2 ring-blue-500/30"
                             : hasSelectedStudents
-                              ? "border-purple-400"
-                              : "border-zinc-300 dark:border-zinc-700 hover:border-purple-400/50",
+                              ? "border-blue-400"
+                              : "border-zinc-300 dark:border-zinc-700 hover:border-blue-400/50",
                         )}
                       >
                         <MapPin
                           className={cn(
                             "w-4 h-4",
                             hasSelectedStudents
-                              ? "text-purple-500"
+                              ? "text-blue-500"
                               : "text-zinc-400 dark:text-gray-400",
                           )}
                         />
@@ -179,7 +179,7 @@ export default function RouteVisualization({
                               "flex items-center justify-center",
                               "text-[10px] font-bold",
                               hasSelectedStudents
-                                ? "bg-purple-500 text-white"
+                                ? "bg-blue-500 text-white"
                                 : "bg-zinc-400 dark:bg-zinc-700 text-white dark:text-gray-300",
                             )}
                           >
@@ -207,7 +207,7 @@ export default function RouteVisualization({
                         className={cn(
                           "text-[11px] leading-tight line-clamp-2 min-h-[2em] transition-colors duration-200",
                           hasSelectedStudents
-                            ? "text-purple-600 dark:text-purple-300 font-medium"
+                            ? "text-blue-600 dark:text-blue-300 font-medium"
                             : "text-zinc-600 dark:text-gray-300",
                         )}
                       >
@@ -215,13 +215,13 @@ export default function RouteVisualization({
                       </div>
                     </div>
 
-                    {/* Stop Order Label - Default gray, purple when selected */}
+                    {/* Stop Order Label - Default gray, blue when selected */}
                     <div className="mt-0.5 text-center">
                       <span
                         className={cn(
                           "text-[10px] font-medium transition-colors duration-200",
                           hasSelectedStudents
-                            ? "text-purple-500 dark:text-purple-400"
+                            ? "text-blue-500 dark:text-blue-400"
                             : "text-zinc-400 dark:text-gray-500",
                         )}
                       >
@@ -245,8 +245,8 @@ export default function RouteVisualization({
 
       {/* Tips Section */}
       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800 flex-shrink-0 mt-auto">
-        <div className="rounded-lg bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-500/30 p-2">
-          <div className="text-[10px] font-bold text-purple-600 dark:text-purple-400 mb-0.5 flex items-center gap-1">
+        <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-500/30 p-2">
+          <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 mb-0.5 flex items-center gap-1">
             <span>💡</span> Quick Select
           </div>
           <div className="text-[9px] text-zinc-600 dark:text-gray-300 leading-tight">
@@ -295,12 +295,12 @@ export default function RouteVisualization({
               <span className="text-zinc-500 dark:text-gray-400">
                 Selected:
               </span>
-              <span className="ml-1 font-semibold text-purple-600 dark:text-purple-400">
+              <span className="ml-1 font-semibold text-blue-600 dark:text-blue-400">
                 {selectedStudents.size}
               </span>
             </div>
           </div>
-          <div className="text-[10px] text-purple-600 dark:text-purple-400 hidden sm:block">
+          <div className="text-[10px] text-blue-600 dark:text-blue-400 hidden sm:block">
             Click on stops to select/deselect students
           </div>
         </div>

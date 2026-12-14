@@ -129,28 +129,28 @@ export default function TransactionalAnalytics({
   };
 
   return (
-    <Card className="relative overflow-hidden bg-[#0a0b14] border-white/5 shadow-2xl mb-8 transition-colors duration-300 hover:bg-[#0f101f]">
+    <Card className="relative overflow-hidden bg-[#F7F9FB] dark:bg-[#11192C] border-[#CFD6DF] dark:border-slate-700/60 shadow-lg shadow-slate-900/5 dark:shadow-2xl mb-8 transition-colors duration-300 dark:hover:bg-[#162038]">
       <CardHeader className="flex flex-col md:flex-row md:items-center justify-between p-4 pb-1 gap-3 pt-0 pb-0">
         <div className="space-y-1.5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shadow-inner">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-xs">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <CardTitle className="text-xl font-bold text-white">
+            <CardTitle className="text-xl font-bold text-slate-900 dark:text-white">
               {role === 'moderator' ? 'Collection & Volumetric Trends' : 'Transactional Insights'}
             </CardTitle>
           </div>
-          <p className="text-slate-400 text-xs pl-1.5 border-l-2 border-indigo-500/30 ml-1.5">
+          <p className="text-slate-500 dark:text-slate-400 text-xs pl-1.5 border-l-2 border-indigo-500/40 ml-1.5">
             {role === 'moderator' ? 'Daily collection activity and period-over-period growth' : 'Collection frequency and settlement models'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 bg-[#161726] p-1.5 rounded-2xl border border-white/5">
-          <div className="flex bg-slate-800 rounded-xl p-1">
+        <div className="flex flex-wrap items-center gap-3 bg-slate-100 dark:bg-[#161726] p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/60">
+          <div className="flex bg-slate-200/70 dark:bg-slate-800 rounded-xl p-1">
             <Button
               size="sm"
               variant={viewMode === 'days' ? 'default' : 'ghost'}
-              className={cn("text-[10px] font-bold px-4 h-9 rounded-lg transition-all", viewMode === 'days' ? "bg-indigo-600 shadow-indigo-600/20" : "text-slate-500 hover:text-slate-300")}
+              className={cn("text-[10px] font-bold px-4 h-9 rounded-lg transition-all", viewMode === 'days' ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-900 dark:text-slate-500 dark:hover:text-slate-300")}
               onClick={() => setViewMode('days')}
             >
               Last 7 Days
@@ -158,7 +158,7 @@ export default function TransactionalAnalytics({
             <Button
               size="sm"
               variant={viewMode === 'months' ? 'default' : 'ghost'}
-              className={cn("text-[10px] font-bold px-4 h-9 rounded-lg transition-all", viewMode === 'months' ? "bg-indigo-600 shadow-indigo-600/20" : "text-slate-500 hover:text-slate-300")}
+              className={cn("text-[10px] font-bold px-4 h-9 rounded-lg transition-all", viewMode === 'months' ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-900 dark:text-slate-500 dark:hover:text-slate-300")}
               onClick={() => setViewMode('months')}
             >
               Monthly
@@ -176,8 +176,8 @@ export default function TransactionalAnalytics({
                 className={cn(
                   "w-full h-[116px] p-4 flex flex-col items-start justify-start gap-1 rounded-2xl border transition-all duration-300 hover:cursor-pointer",
                   metricType === 'revenue'
-                    ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-400 shadow-lg shadow-indigo-600/5 ring-1 ring-white/5"
-                    : "bg-transparent border-white/5 text-slate-500 hover:border-white/10 hover:bg-white/5"
+                    ? "bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-500/10 dark:border-indigo-500/30 dark:text-indigo-400 shadow-sm ring-1 ring-indigo-500/10 dark:ring-white/5"
+                    : "bg-slate-50/80 border-slate-200/80 text-slate-600 hover:bg-slate-100 dark:bg-transparent dark:border-slate-700/60 dark:text-slate-500 dark:hover:border-white/10 dark:hover:bg-white/5"
                 )}
                 onClick={() => setMetricType('revenue')}
               >
@@ -185,12 +185,12 @@ export default function TransactionalAnalytics({
                   <Wallet className="w-3.5 h-3.5" />
                   <span className="text-[10px] font-bold text-slate-500">Revenue</span>
                 </div>
-                <div className="text-lg font-bold text-white leading-tight break-words text-left w-full text-wrap">
+                <div className="text-lg font-bold text-slate-900 dark:text-white leading-tight break-words text-left w-full text-wrap">
                   {viewMode === 'days' ? 'Past 7 days Analytics Chart' : 'Monthwise Comparison Chart'}
                 </div>
               </Button>
             ) : (
-              <div className="w-full h-[116px] p-4 flex flex-col items-start justify-start gap-1 rounded-2xl border bg-indigo-500/10 border-indigo-500/30 text-indigo-400 shadow-lg shadow-indigo-600/5 ring-1 ring-white/5 hover:cursor-pointer">
+              <div className="w-full h-[116px] p-4 flex flex-col items-start justify-start gap-1 rounded-2xl border bg-indigo-50/80 border-indigo-200/80 text-indigo-700 dark:bg-indigo-500/10 dark:border-indigo-500/30 dark:text-indigo-400 shadow-sm ring-1 ring-indigo-500/10 dark:ring-white/5 hover:cursor-pointer">
                 <div className="flex items-center gap-2 mb-1">
                   <BarChart3 className="w-3.5 h-3.5" />
                   <span className="text-[10px] font-bold text-slate-500">Transaction Volume</span>
@@ -198,25 +198,25 @@ export default function TransactionalAnalytics({
                 <div className="grid grid-cols-2 gap-2 w-full mt-1">
                   <div className="flex flex-col">
                     <span className="text-[10px] text-slate-500">Online</span>
-                    <span className="text-xl font-bold text-white">{onlineCount || 0}</span>
+                    <span className="text-xl font-bold text-slate-900 dark:text-white">{onlineCount || 0}</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[10px] text-slate-500">Offline</span>
-                    <span className="text-xl font-bold text-white">{offlineCount || 0}</span>
+                    <span className="text-xl font-bold text-slate-900 dark:text-white">{offlineCount || 0}</span>
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="p-4 h-[116px] rounded-2xl bg-white/[0.02] border border-white/5 flex flex-col justify-between hover:cursor-pointer">
+            <div className="p-4 h-[116px] rounded-2xl bg-slate-50/80 dark:bg-[#172136] border border-slate-200/80 dark:border-slate-700/60 flex flex-col justify-between hover:cursor-pointer">
               {role === 'admin' ? (
                 <>
                   <div className="flex items-center gap-2 mb-2">
-                    <TrendingUp className="w-3 h-3 text-emerald-500" />
+                    <TrendingUp className="w-3 h-3 text-emerald-600 dark:text-emerald-500" />
                     <span className="text-[10px] font-bold text-slate-500">Earnings</span>
                   </div>
                   <div className="space-y-2">
-                    <div className="text-lg font-bold text-emerald-400">
+                    <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
                       {(() => {
                         if (viewMode === 'days') {
                           const sum = (paymentTrends.days || []).reduce((acc, curr) => acc + (curr.amount || 0), 0);
@@ -270,10 +270,10 @@ export default function TransactionalAnalytics({
           </div>
 
           {/* The Chart */}
-          <div className="lg:col-span-3 h-[240px] relative">
+          <div className="lg:col-span-3 h-[240px] relative bg-[#ECEFF3] dark:bg-transparent rounded-2xl p-2 border border-[#D5DCE4] dark:border-slate-700/40">
             {currentData.length === 0 ? (
-              <div className="w-full h-full flex flex-col items-center justify-center border border-white/5 rounded-3xl bg-white/[0.01]">
-                <BarChart3 className="w-12 h-12 text-slate-700 mb-4 opacity-20" />
+              <div className="w-full h-full flex flex-col items-center justify-center border border-slate-200/80 dark:border-slate-700/60 rounded-3xl bg-slate-50/70 dark:bg-white/[0.01]">
+                <BarChart3 className="w-12 h-12 text-slate-400 dark:text-slate-700 mb-4 opacity-40 dark:opacity-20" />
                 <p className="text-slate-500 font-bold text-xs">Not enough data to show</p>
               </div>
             ) : (
@@ -331,14 +331,14 @@ export default function TransactionalAnalytics({
         </div>
 
         {/* Footer info blocks */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-white/5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-slate-200/80 dark:border-slate-700/60">
           <div className="flex items-center gap-3 hover:cursor-pointer">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+            <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <Calendar className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] font-bold text-slate-500">Collection Point</span>
-              <span className="text-sm font-bold text-white">
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
                 {role === 'moderator' ? 'Daily Average: ' : ''}
                 {role === 'moderator'
                   ? Math.round(currentData.reduce((acc, curr) => acc + curr.count, 0) / (currentData.length || 1))
@@ -350,22 +350,22 @@ export default function TransactionalAnalytics({
           </div>
 
           <div className="flex items-center gap-3 hover:cursor-pointer">
-            <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400">
+            <div className="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
               <CreditCard className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] font-bold text-slate-500">Currency</span>
-              <span className="text-sm font-bold text-white">INR</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-white">INR</span>
             </div>
           </div>
 
           <div className="hidden lg:flex items-center gap-3 hover:cursor-pointer">
-            <div className="w-8 h-8 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400">
+            <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-500/10 flex items-center justify-center text-purple-600 dark:text-purple-400">
               <CreditCard className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] font-bold text-slate-500">Gateway</span>
-              <span className="text-sm font-bold text-white">Razorpay (Active)</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-white">Razorpay (Active)</span>
             </div>
           </div>
 

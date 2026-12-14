@@ -259,9 +259,9 @@ export default function AddBusPage() {
 
   if (authLoading && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
         <div className="itms-page-header-container">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-2">
             <div>
               <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
               <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -277,9 +277,9 @@ export default function AddBusPage() {
   if (!currentUser || !userData || !['admin', 'moderator'].includes(userData.role)) return null;
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">Add Bus</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Register a new bus in the fleet</p>
@@ -296,18 +296,18 @@ export default function AddBusPage() {
 
       <div className="w-full">
         {/* Darker Background */}
-        <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-2xl border border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
+        <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
           <form onSubmit={handleSubmit} className="space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
 
               <div>
-                <Label htmlFor="busId" className="mb-1 block text-sm font-semibold text-gray-200">Bus ID *</Label>
+                <Label htmlFor="busId" className="mb-1 block text-sm font-semibold text-slate-700 dark:text-gray-200">Bus ID *</Label>
                 <div className="relative">
                   <OptimizedInput
                     id="busId"
                     value={busData.busId}
                     onChange={(value) => setBusData(prev => ({ ...prev, busId: value }))}
-                    className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 pr-10"
+                    className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 pr-10"
                     placeholder="e.g. 13"
                   />
                   {/* Restore Icon */}
@@ -331,7 +331,7 @@ export default function AddBusPage() {
                   label="Bus Number"
                   value={busData.busNumber}
                   onChange={(value) => setBusData(prev => ({ ...prev, busNumber: value }))}
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6"
                   placeholder="e.g. AS-01-QC-1234"
                   required
                 />
@@ -345,7 +345,7 @@ export default function AddBusPage() {
                   value={busData.color}
                   onChange={(value) => setBusData(prev => ({ ...prev, color: value }))}
                   placeholder="Select Color"
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 cursor-pointer"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 cursor-pointer"
                   required
                 >
                   <SelectItem value="White">White</SelectItem>
@@ -361,7 +361,7 @@ export default function AddBusPage() {
                   value={busData.driverUID}
                   onChange={(value) => setBusData(prev => ({ ...prev, driverUID: value }))}
                   placeholder="Select a driver"
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 cursor-pointer"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 cursor-pointer"
                   required
                 >
                   <div className="px-2 py-1.5 text-xs font-bold text-yellow-500 uppercase tracking-wider bg-gray-800/50">
@@ -400,7 +400,7 @@ export default function AddBusPage() {
                   type="number"
                   value={busData.capacity}
                   onChange={(value) => setBusData(prev => ({ ...prev, capacity: value }))}
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   placeholder="e.g. 55"
                   required
                 />
@@ -408,10 +408,10 @@ export default function AddBusPage() {
               </div>
 
               <div className="relative">
-                <Label htmlFor="routeId" className="mb-1 block text-sm font-semibold text-gray-200">Route *</Label>
+                <Label htmlFor="routeId" className="mb-1 block text-sm font-semibold text-slate-700 dark:text-gray-200">Route *</Label>
                 <div className="relative flex items-center">
                   <Select value={busData.routeId} onValueChange={(val) => handleInputChange('routeId', val)}>
-                    <SelectTrigger className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 pr-4 cursor-pointer relative">
+                    <SelectTrigger className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 pr-4 cursor-pointer relative">
                       <SelectValue placeholder="Select a route" />
                     </SelectTrigger>
                     <SelectContent className="max-h-60">
@@ -437,13 +437,13 @@ export default function AddBusPage() {
                             <Info className="h-5 w-5" />
                           </button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-80 bg-gray-900 border-gray-700 text-white p-4 shadow-2xl">
+                        <PopoverContent className="w-80 bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-700 text-white p-4 shadow-2xl">
                           <h4 className="font-bold text-lg mb-3 border-b border-gray-800 pb-2">Route Stops:</h4>
                           <div className="max-h-60 overflow-y-auto pr-2 custom-scrollbar">
                             {routes.find(r => r.routeId === busData.routeId)?.stops?.map((s: any, i: number) => (
                               <div key={i} className="py-2 border-b border-gray-800/50 last:border-0 flex items-start gap-3">
                                 <span className="text-purple-400 font-mono text-sm mt-0.5">{i + 1}.</span>
-                                <span className="text-gray-200 text-sm leading-relaxed">{s.name || s}</span>
+                                <span className="text-slate-700 dark:text-gray-200 text-sm leading-relaxed">{s.name || s}</span>
                               </div>
                             ))}
                           </div>
@@ -463,7 +463,7 @@ export default function AddBusPage() {
                   value={busData.status}
                   onChange={(value) => setBusData(prev => ({ ...prev, status: value }))}
                   placeholder="active"
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 cursor-pointer"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 cursor-pointer"
                   required
                 >
                   <SelectItem value="active">Active</SelectItem>
@@ -479,7 +479,7 @@ export default function AddBusPage() {
                   value={busData.shift}
                   onChange={(value) => setBusData(prev => ({ ...prev, shift: value }))}
                   placeholder="Select the shift"
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 cursor-pointer"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 cursor-pointer"
                   required
                 >
                   <SelectItem value="Morning">Morning</SelectItem>
@@ -507,7 +507,7 @@ export default function AddBusPage() {
                   onChange={(value) => setBusData(prev => ({ ...prev, morningLoad: value }))}
                   placeholder="0"
                   disabled={!busData.shift || busData.shift === "Evening"}
-                  className={`bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${(!busData.shift || busData.shift === "Evening") ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${(!busData.shift || busData.shift === "Evening") ? 'opacity-50 cursor-not-allowed' : ''}`}
                 />
               </div>
               <div className="flex-1">
@@ -519,13 +519,13 @@ export default function AddBusPage() {
                   onChange={(value) => setBusData(prev => ({ ...prev, eveningLoad: value }))}
                   placeholder="0"
                   disabled={!busData.shift || busData.shift === "Morning"}
-                  className={`bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${(!busData.shift || busData.shift === "Morning") ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${(!busData.shift || busData.shift === "Morning") ? 'opacity-50 cursor-not-allowed' : ''}`}
                 />
               </div>
             </div>
 
 
-            <div className="grid grid-cols-3 gap-3 pt-4 border-t border-gray-800 w-full">
+            <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-200 dark:border-gray-800 w-full">
               <Button type="button" onClick={handleReset} className="bg-blue-600 hover:bg-blue-700 text-white w-full">Reset</Button>
               <Link href="/admin/buses" className="w-full block">
                 <Button type="button" className="bg-red-600 hover:bg-red-700 text-white w-full">Cancel</Button>

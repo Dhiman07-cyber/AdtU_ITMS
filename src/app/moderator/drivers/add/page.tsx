@@ -559,9 +559,9 @@ export default function AddDriver() {
 
   if (loading && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
         <div className="itms-page-header-container">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-2">
             <div>
               <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
               <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -602,10 +602,10 @@ export default function AddDriver() {
   const selectedRoute = routes.find(route => route.routeId === formData.routeId);
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       {/* Header */}
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">Add Driver</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Register a new driver in the system</p>
@@ -642,8 +642,8 @@ export default function AddDriver() {
                   </div>
                 )}
 
-                <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center backdrop-blur-[2px]">
-                  <Camera className="h-6 w-6 text-white drop-shadow-md transform scale-90 group-hover:scale-100 transition-transform" />
+                <div className="absolute inset-0 rounded-full bg-slate-200/80 dark:bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center backdrop-blur-[2px]">
+                  <Camera className="h-6 w-6 text-slate-700 dark:text-white drop-shadow-sm transform scale-90 group-hover:scale-100 transition-transform" />
                 </div>
 
                 {finalImageUrl && (

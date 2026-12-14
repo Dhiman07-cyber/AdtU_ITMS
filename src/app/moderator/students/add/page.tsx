@@ -792,8 +792,8 @@ export default function AddStudentForm() {
 
   if ((loading || permsLoading) && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
-        <div className="flex justify-between items-center mb-6">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
             <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -810,10 +810,10 @@ export default function AddStudentForm() {
   }
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       {/* Header */}
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground leading-tight pb-1">Add Student</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Register a new student in the system</p>
@@ -830,7 +830,7 @@ export default function AddStudentForm() {
 
       {/* Main Content */}
       <div className="w-full">
-        <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-2xl border border-white/10 p-10 hover:border-white/20 transition-all duration-300">
+        <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300">
           <div>
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Profile Photo Section - Moved to top center */}
@@ -851,8 +851,8 @@ export default function AddStudentForm() {
                     </div>
                   )}
 
-                  <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center">
-                    <Camera className="h-6 w-6 text-white drop-shadow-md transform scale-90 group-hover:scale-100 transition-transform" />
+                  <div className="absolute inset-0 rounded-full bg-slate-200/80 dark:bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center">
+                    <Camera className="h-6 w-6 text-slate-700 dark:text-white drop-shadow-sm transform scale-90 group-hover:scale-100 transition-transform" />
                   </div>
 
                   {finalImageUrl && (
@@ -903,7 +903,7 @@ export default function AddStudentForm() {
                       value={formData.gender}
                       onChange={(value) => setFormData(prev => ({ ...prev, gender: value }))}
                       placeholder="Select Gender"
-                      className="h-9 bg-blue-600/10 border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer"
+                      className="h-9 bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer"
                     >
                       <SelectItem value="male">Male</SelectItem>
                       <SelectItem value="female">Female</SelectItem>
@@ -1004,7 +1004,7 @@ export default function AddStudentForm() {
                       value={formData.semester}
                       onValueChange={(value) => handleRefChange('semester', value)}
                     >
-                      <SelectTrigger className="h-9 bg-blue-600/10 border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer">
+                      <SelectTrigger className="h-9 bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer">
                         <SelectValue placeholder="Select Semester" />
                       </SelectTrigger>
                       <SelectContent position="popper" side="bottom" align="start">
@@ -1043,7 +1043,7 @@ export default function AddStudentForm() {
                       value={formData.bloodGroup}
                       onChange={(value) => setFormData(prev => ({ ...prev, bloodGroup: value }))}
                       placeholder="Select Blood Group"
-                      className="h-9 bg-blue-600/10 border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer"
+                      className="h-9 bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-gray-900 dark:text-gray-100 cursor-pointer"
                     >
                       <SelectItem value="A+">A+</SelectItem>
                       <SelectItem value="A-">A-</SelectItem>

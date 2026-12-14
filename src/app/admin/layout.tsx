@@ -3,6 +3,7 @@
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import AdminLoading from './loading';
 
 export default function AdminLayout({
   children,
@@ -39,10 +40,9 @@ export default function AdminLayout({
     return () => clearTimeout(timeout);
   }, [currentUser, userData, loading, router]);
 
-  // Avoid showing double-loaders by returning null here. 
-  // The specific page components (like the Dashboard) will display their own tailored LoadingSpinners.
+  // Show lightweight layout skeleton immediately while auth settles
   if (loading || (currentUser && !userData)) {
-    return null;
+    return <AdminLoading />;
   }
 
   // Final gate

@@ -739,7 +739,7 @@ export const StudentReassignmentTab = forwardRef<StudentReassignmentTabRef, Stud
                       </div>
                     </div>
 
-                    {/* Right: Quick actions & Reassign button */}
+                    {/* Right: Select All */}
                     <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
                       <Button
                         size="sm"
@@ -747,29 +747,6 @@ export const StudentReassignmentTab = forwardRef<StudentReassignmentTabRef, Stud
                         className="h-7 text-xs bg-slate-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-700 font-semibold px-2.5 cursor-pointer border border-zinc-200 dark:border-zinc-700/60"
                       >
                         Select All
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={handleClearSelection}
-                        disabled={selectedStudents.size === 0}
-                        className="h-7 text-xs bg-slate-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400 font-semibold px-2.5 cursor-pointer border border-zinc-200 dark:border-zinc-700/60 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                      >
-                        Clear
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={selectedStudents.size === 0}
-                        onClick={() => setShowSuggestions(true)}
-                        className={cn(
-                          "hidden sm:inline-flex h-7 px-3 text-xs gap-1 font-bold shadow-xs cursor-pointer transition-all",
-                          selectedStudents.size > 0
-                            ? "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white"
-                            : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
-                        )}
-                      >
-                        <ArrowRightLeft className="w-3.5 h-3.5" />
-                        <span>Reassign ({selectedStudents.size})</span>
                       </Button>
                     </div>
                   </div>

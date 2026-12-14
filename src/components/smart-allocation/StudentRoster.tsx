@@ -90,7 +90,7 @@ export default function StudentRoster({
         className={cn(
           "px-3 pr-5 py-2 flex items-center gap-2 sm:gap-3 border-b",
           "hover:bg-muted/50 transition-colors cursor-pointer",
-          isSelected && "bg-purple-50 dark:bg-purple-950/30"
+          isSelected && "bg-blue-50 dark:bg-blue-950/30"
         )}
       >
         {/* Checkbox */}

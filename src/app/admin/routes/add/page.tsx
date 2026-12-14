@@ -237,9 +237,9 @@ export default function AddRoutePage() {
 
   if (authLoading && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
         <div className="itms-page-header-container">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-2">
             <div>
               <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
               <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -255,9 +255,9 @@ export default function AddRoutePage() {
   if (!currentUser || !userData || !['admin', 'moderator'].includes(userData.role)) return null;
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">Add Route</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Create a new bus route with stops</p>
@@ -273,17 +273,17 @@ export default function AddRoutePage() {
       </div>
 
       <div className="w-full">
-        <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-2xl border border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
+        <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300">
           <form onSubmit={handleSubmit} className="space-y-8">
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="relative">
-                <Label className="mb-1 block text-sm font-semibold text-gray-200">Route ID *</Label>
+                <Label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200">Route ID *</Label>
                 <div className="relative">
                   <Input
                     value={routeData.routeId}
                     onChange={(e) => handleInputChange('routeId', e.target.value)}
-                    className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 pr-10"
+                    className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 pr-10"
                     placeholder="e.g. 15"
                   />
                   {routeData.routeId !== defaultRouteId && (
@@ -301,20 +301,20 @@ export default function AddRoutePage() {
               </div>
 
               <div>
-                <Label className="mb-1 block text-sm font-semibold text-gray-200">Route Name *</Label>
+                <Label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200">Route Name *</Label>
                 <Input
                   value={routeData.routeName}
                   onChange={(e) => handleInputChange('routeName', e.target.value)}
-                  className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6"
+                  className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6"
                   placeholder="e.g. Route-1"
                 />
                 {errors.routeName && <p className="text-red-400 text-xs mt-1">{errors.routeName}</p>}
               </div>
 
               <div>
-                <Label className="mb-1 block text-sm font-semibold text-gray-200">Status *</Label>
+                <Label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200">Status *</Label>
                 <Select value={routeData.status} onValueChange={(val) => handleInputChange('status', val)}>
-                  <SelectTrigger className="bg-gray-800 border-gray-700 focus:border-purple-500 text-white py-6 cursor-pointer">
+                  <SelectTrigger className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 focus:border-purple-500 text-slate-900 dark:text-white py-6 cursor-pointer">
                     <SelectValue placeholder="Select Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -329,8 +329,8 @@ export default function AddRoutePage() {
             </div>
 
             {/* Stops */}
-            <div className="space-y-4 pt-4 border-t border-gray-800">
-              <Label className="text-lg font-semibold text-gray-200 flex items-center">
+            <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-gray-800">
+              <Label className="text-lg font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200 flex items-center">
                 <MapPin className="inline h-5 w-5 mr-2" />
                 Route Stops ({stops.length})
               </Label>
@@ -343,12 +343,12 @@ export default function AddRoutePage() {
                       value={currentStopInput}
                       onChange={(e) => setCurrentStopInput(e.target.value)}
                       onKeyPress={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStop(currentStopInput); } }}
-                      className="bg-gray-800 border-gray-700 text-white py-6"
+                      className="bg-slate-50 dark:bg-gray-800 border-slate-300 dark:border-gray-700 text-slate-900 dark:text-white py-6"
                     />
                     {showSuggestions && filteredSuggestions.length > 0 && (
                       <div className="absolute z-50 w-full mt-1 bg-gray-900 border border-gray-700 rounded-lg shadow-xl max-h-60 overflow-y-auto">
                         {filteredSuggestions.map((stop, i) => (
-                          <div key={i} className="px-4 py-2 hover:bg-gray-800 cursor-pointer text-gray-200" onClick={() => addStop(stop)}>
+                          <div key={i} className="px-4 py-2 hover:bg-gray-800 cursor-pointer text-slate-700 dark:text-slate-700 dark:text-gray-200" onClick={() => addStop(stop)}>
                             {stop}
                           </div>
                         ))}
@@ -372,23 +372,23 @@ export default function AddRoutePage() {
                       onDragStart={() => handleDragStart(i)}
                       onDragOver={(e) => handleDragOver(e, i)}
                       onDragEnd={handleDragEnd}
-                      className={`flex items-center gap-3 bg-gray-800/80 p-3 rounded-lg border border-gray-700/50 cursor-grab active:cursor-grabbing transition-all hover:bg-gray-800 ${draggedStopIndex === i ? 'opacity-50' : 'opacity-100'}`}
+                      className={`flex items-center gap-3 bg-slate-100 dark:bg-gray-800/80 p-3 rounded-lg border border-slate-200 dark:border-gray-700/50 cursor-grab active:cursor-grabbing transition-all hover:bg-gray-800 ${draggedStopIndex === i ? 'opacity-50' : 'opacity-100'}`}
                     >
                       <GripVertical className="h-5 w-5 text-gray-500 cursor-grab" />
                       <div className="bg-blue-600/20 text-blue-400 font-mono w-8 h-8 flex items-center justify-center rounded-lg text-sm">{stop.sequence}</div>
-                      <div className="flex-1 text-gray-200 font-medium">{stop.name} <span className="text-xs text-gray-500 ml-2 font-normal">({stop.stop_name})</span></div>
+                      <div className="flex-1 text-slate-700 dark:text-slate-700 dark:text-gray-200 font-medium">{stop.name} <span className="text-xs text-gray-500 ml-2 font-normal">({stop.stop_name})</span></div>
                       <button type="button" onClick={() => removeStop(i)} className="text-gray-400 hover:text-red-400 p-2 hover:bg-red-500/10 rounded-full transition"><X className="h-4 w-4" /></button>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-8 bg-gray-800/30 rounded border border-dashed border-gray-700 text-gray-500">
+                <div className="text-center py-8 bg-slate-100 dark:bg-gray-800/30 rounded border border-dashed border-slate-300 dark:border-gray-700 text-slate-500 dark:text-gray-500">
                   No stops added.
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3 pt-6 border-t border-gray-800 w-full">
+            <div className="grid grid-cols-3 gap-3 pt-6 border-t border-slate-200 dark:border-gray-800 w-full">
               <Button type="button" onClick={() => { setRouteData(prev => ({ ...prev, routeName: "", status: "active" })); setStops([]); }} className="bg-blue-600 hover:bg-blue-700 text-white w-full">Reset</Button>
               <Link href="/admin/routes" className="w-full block">
                 <Button type="button" className="bg-red-600 hover:bg-red-700 text-white w-full">Cancel</Button>

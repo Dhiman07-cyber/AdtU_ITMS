@@ -255,8 +255,8 @@ export default function AddRoutePage() {
 
   if ((authLoading || permsLoading) && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
-        <div className="flex justify-between items-center mb-6">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
             <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -277,10 +277,10 @@ export default function AddRoutePage() {
   }
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       {/* Header */}
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">Add Route</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Create a new bus route with stops</p>
@@ -297,12 +297,12 @@ export default function AddRoutePage() {
 
       {/* Main Content */}
       <div className="w-full">
-        <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] backdrop-blur-sm rounded-2xl shadow-2xl border border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
+        <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-10 hover:border-slate-300 dark:hover:border-white/20 transition-all duration-300">
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* Basic Information */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-1">
-                <Label htmlFor="routeId" className="block text-sm font-semibold text-gray-200 mb-2">
+                <Label htmlFor="routeId" className="block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200 mb-2">
                   Route ID *
                 </Label>
                 <div className="relative">
@@ -341,7 +341,7 @@ export default function AddRoutePage() {
               </div>
 
               <div className="md:col-span-1">
-                <Label htmlFor="routeName" className="block text-sm font-semibold text-gray-200 mb-2">
+                <Label htmlFor="routeName" className="block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200 mb-2">
                   Route Name *
                 </Label>
                 <Input
@@ -358,7 +358,7 @@ export default function AddRoutePage() {
 
 
               <div className="md:col-span-1">
-                <Label htmlFor="status" className="block text-sm font-semibold text-gray-200 mb-2">
+                <Label htmlFor="status" className="block text-sm font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200 mb-2">
                   Status *
                 </Label>
                 <Select value={routeData.status} onValueChange={(value) => setRouteData(prev => ({ ...prev, status: value }))} required>
@@ -377,7 +377,7 @@ export default function AddRoutePage() {
             {/* Stops Section */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <Label className="text-lg font-semibold text-gray-200">
+                <Label className="text-lg font-semibold text-slate-700 dark:text-slate-700 dark:text-gray-200">
                   <MapPin className="inline h-5 w-5 mr-2" />
                   Route Stops ({stops.length})
                 </Label>
@@ -412,7 +412,7 @@ export default function AddRoutePage() {
                             onClick={() => addStop(stop)}
                           >
                             <MapPin className="h-4 w-4 mr-2 text-blue-400" />
-                            <span className="text-gray-200">{stop}</span>
+                            <span className="text-slate-700 dark:text-slate-700 dark:text-gray-200">{stop}</span>
                           </div>
                         ))}
                       </div>
@@ -470,7 +470,7 @@ export default function AddRoutePage() {
                       <MapPin className="h-4 w-4 text-blue-400 flex-shrink-0" />
 
                       <div className="flex-1">
-                        <p className="text-gray-200 font-medium">{stop.name}</p>
+                        <p className="text-slate-700 dark:text-slate-700 dark:text-gray-200 font-medium">{stop.name}</p>
                         <p className="text-xs text-gray-500">ID: {stop.stop_name}</p>
                       </div>
 
@@ -487,16 +487,16 @@ export default function AddRoutePage() {
               )}
 
               {stops.length === 0 && (
-                <div className="text-center py-12 bg-gray-800/30 rounded-lg border-2 border-dashed border-gray-600">
+                <div className="text-center py-12 bg-slate-100 dark:bg-gray-800/30 rounded-lg border-2 border-dashed border-slate-300 dark:border-gray-600">
                   <MapPin className="h-12 w-12 mx-auto text-gray-600 mb-3" />
-                  <p className="text-gray-400">No stops added yet</p>
+                  <p className="text-slate-600 dark:text-gray-400 font-medium">No stops added yet</p>
                   <p className="text-sm text-gray-500 mt-1">Start typing to add stops to your route</p>
                 </div>
               )}
             </div>
 
             {/* Action Buttons */}
-            <div className="flex justify-end space-x-3 pt-6 border-t border-gray-700">
+            <div className="flex justify-end space-x-3 pt-6 border-t border-slate-200 dark:border-gray-700">
               <Button
                 type="button"
                 onClick={handleReset}

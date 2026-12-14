@@ -13,6 +13,8 @@ import {
   Command,
   GraduationCap,
   IdCard,
+  LayoutDashboard,
+  LogOut,
   Map,
   MessageSquareQuote,
   QrCode,
@@ -23,11 +25,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useSidebar } from "./AppShell";
 
 import { useTheme } from "@/components/theme-provider";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useAuth } from "@/contexts/auth-context";
 
 interface SidebarItem {
   href: string;
@@ -45,6 +49,12 @@ const adminNavGroups: NavGroup[] = [
   {
     name: "MANAGEMENT",
     items: [
+      {
+        href: "/admin",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        color: "text-sky-400",
+      },
       {
         href: "/admin/students",
         label: "Students",
@@ -66,28 +76,18 @@ const adminNavGroups: NavGroup[] = [
     ],
   },
   {
-    name: "LIFECYCLE",
-    items: [
-      { href: "/admin/applications", label: "Applications", icon: ClipboardList, color: "text-orange-400" },
-      { href: "/admin/renewal-service", label: "Pass Renewal", icon: RotateCcw, color: "text-amber-400" },
-      { href: "/admin/verification", label: "Verification", icon: QrCode, color: "text-cyan-400" },
-      { href: "/admin/smart-allocation", label: "Reassignment Hub", icon: ArrowLeftRight, color: "text-teal-400" },
-    ],
-  },
-  {
     name: "FLEET & OPS",
     items: [
       { href: "/admin/buses", label: "Buses", icon: Bus, color: "text-amber-400" },
       { href: "/admin/routes", label: "Routes", icon: RouteIcon, color: "text-emerald-400" },
-      { href: "/admin/fleet-map", label: "Fleet Map", icon: Map, color: "text-sky-400" },
+      { href: "/admin/fleet-map", label: "Fleet Management", icon: Map, color: "text-sky-400" },
     ],
   },
   {
     name: "SYSTEM",
     items: [
-      { href: "/admin/notifications", label: "Notifications", icon: Bell, color: "text-red-400" },
+      { href: "/admin/notifications", label: "Notifications", icon: Bell, color: "text-rose-400" },
       { href: "/admin/feedback", label: "Feedbacks", icon: MessageSquareQuote, color: "text-cyan-400" },
-      { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, color: "text-violet-400" },
     ],
   },
 ];
@@ -97,7 +97,10 @@ const adminAllHrefs = adminNavGroups.flatMap((group) => group.items.map((i) => i
 
 export default function AdminSidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const { collapsed, setCollapsed } = useSidebar();
+  const { signOut } = useAuth();
   const { theme } = useTheme();
 
   // Auto-collapse on small screens if resized below desktop breakpoint
@@ -122,7 +125,7 @@ export default function AdminSidebar() {
   return (
     <aside
       style={{
-        width: collapsed ? 64 : 220,
+        width: collapsed ? 76 : 220,
         willChange: "width",
         contain: "layout style paint",
         transform: "translate3d(0, 0, 0)",
@@ -130,9 +133,9 @@ export default function AdminSidebar() {
         overscrollBehavior: "contain",
       }}
       className={cn(
-        "fixed top-12 left-0 bottom-0 z-40",
-        "border-r",
-        theme === "dark" ? "border-white/10 bg-[#0B1224]" : "border-admin-border bg-admin-sidebar",
+        "fixed top-0 left-0 bottom-0 z-40 pt-2",
+        "border-r transition-colors duration-200",
+        "border-[#2A2B2E] bg-[#18191A] dark:border-white/5 dark:bg-[#0B1224]",
         "flex flex-col overflow-hidden overscroll-contain",
         "hidden md:flex",
         "transition-[width] duration-100 ease-linear"
@@ -141,7 +144,7 @@ export default function AdminSidebar() {
       {/* Header/Toggle Section */}
       <div
         className={cn(
-          "flex items-center px-3 py-2 h-13 shrink-0 border-b border-white/5",
+          "flex items-center px-3 py-2 h-13 shrink-0 border-b border-[#2A2B2E] dark:border-white/5",
           collapsed ? "justify-center" : "justify-between"
         )}
       >
@@ -153,26 +156,16 @@ export default function AdminSidebar() {
           >
             <div className="relative">
               <div className="absolute inset-0 bg-blue-500/10 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative p-1.5 rounded-lg bg-gradient-to-br from-blue-500/10 to-indigo-500/10 border border-blue-500/20 group-hover:border-blue-500/40 transition-colors">
-                <Command className="h-3.5 w-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+              <div className="relative p-1.5 rounded-lg bg-gradient-to-br from-blue-500/15 to-indigo-500/15 border-0 transition-colors">
+                <Command className="h-3.5 w-3.5 text-blue-300 dark:text-blue-400 group-hover:scale-110 transition-transform" />
               </div>
             </div>
             <div className="flex flex-col">
-              <span
-                className={cn(
-                  "text-[12px] font-bold leading-none tracking-tight group-hover:text-blue-400 transition-colors",
-                  theme === "dark" ? "text-zinc-100" : "text-admin-text"
-                )}
-              >
-                Administration
+              <span className="text-[12px] font-bold leading-none tracking-tight text-zinc-100 group-hover:text-blue-300 transition-colors">
+                AdtU ITMS
               </span>
-              <span
-                className={cn(
-                  "text-[10px] font-medium",
-                  theme === "dark" ? "text-zinc-400" : "text-admin-text-secondary"
-                )}
-              >
-                Control Center
+              <span className="text-[10px] font-medium text-zinc-400">
+                Admin Panel
               </span>
             </div>
           </Link>
@@ -181,12 +174,7 @@ export default function AdminSidebar() {
           variant="ghost"
           size="icon"
           onClick={() => setCollapsed(!collapsed)}
-          className={cn(
-            "h-6 w-6 rounded-md transition-colors",
-            theme === "dark"
-              ? "hover:bg-white/5 text-zinc-500 hover:text-zinc-200"
-              : "hover:bg-admin-hover text-admin-text-secondary hover:text-admin-text"
-          )}
+          className="h-6 w-6 rounded-md transition-colors hover:bg-white/10 text-zinc-400 hover:text-white"
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <ChevronsRight className="h-3.5 w-3.5" /> : <ChevronsLeft className="h-3.5 w-3.5" />}
@@ -197,12 +185,14 @@ export default function AdminSidebar() {
       <nav
         style={{ overscrollBehavior: "contain" }}
         className={cn(
-          "flex-1 px-2.5 overflow-y-auto no-scrollbar py-2.5 overscroll-contain",
-          collapsed ? "space-y-2" : "space-y-3"
+          "flex-1 overflow-y-auto no-scrollbar py-2.5 overscroll-contain",
+          collapsed ? "px-1.5 space-y-2.5" : "px-2.5 space-y-3"
         )}
       >
         {adminNavGroups.map((group) => (
-          <div key={group.name} className="space-y-0.5">
+          <div key={group.name} className={cn(
+            collapsed ? "space-y-2.5" : "space-y-1"
+          )}>
             {!collapsed && (
               <h3
                 className={cn(
@@ -213,10 +203,25 @@ export default function AdminSidebar() {
                 {group.name}
               </h3>
             )}
-            <div className={cn(collapsed ? "space-y-2" : "space-y-1")}>
+            <div className={cn(collapsed ? "space-y-2.5" : "space-y-1")}>
               {group.items.map((item) => {
                 const Icon = item.icon;
+                const smartTab = searchParams?.get("tab");
+                const isSmartAlloc = pathname?.startsWith("/admin/smart-allocation");
+                const isStudentContext =
+                  item.href === "/admin/students" &&
+                  (pathname?.startsWith("/admin/applications") ||
+                    pathname?.startsWith("/admin/renewal-service") ||
+                    pathname?.startsWith("/admin/verification") ||
+                    (isSmartAlloc && smartTab !== "drivers" && smartTab !== "buses"));
+                const isDriverContext =
+                  item.href === "/admin/drivers" && isSmartAlloc && smartTab === "drivers";
+                const isBusContext =
+                  item.href === "/admin/buses" && isSmartAlloc && smartTab === "buses";
                 const isActive =
+                  isStudentContext ||
+                  isDriverContext ||
+                  isBusContext ||
                   pathname === item.href ||
                   (item.href !== "/admin" &&
                     pathname?.startsWith(item.href) &&
@@ -227,21 +232,22 @@ export default function AdminSidebar() {
                 const linkContent = (
                   <Link
                     href={item.href}
+                    prefetch={true}
+                    onMouseEnter={() => router.prefetch(item.href)}
+                    onPointerDown={() => router.prefetch(item.href)}
                     className={cn(
-                      "group relative flex items-center gap-2.5 px-3 rounded-lg transition-colors duration-150 w-full select-none",
-                      collapsed ? "py-2 justify-center" : "py-1.5",
+                      "group relative flex items-center w-full select-none transition-colors",
+                      collapsed
+                        ? "py-2.5 px-1 rounded-xl flex-col justify-center gap-1.5"
+                        : "gap-2.5 px-3 py-1.5 rounded-lg",
                       "text-[12.5px] font-medium outline-none cursor-pointer",
                       isActive
-                        ? theme === "dark"
-                          ? "text-blue-400 bg-blue-400/10 font-semibold"
-                          : "text-admin-primary bg-admin-active font-semibold"
-                        : theme === "dark"
-                        ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
-                        : "text-admin-text-secondary hover:text-admin-text hover:bg-admin-hover"
+                        ? "text-white bg-[#3A3B3C] font-semibold dark:text-blue-400 dark:bg-blue-400/10"
+                        : "text-[#B0B3B8] hover:text-[#E4E6EB] hover:bg-[#3A3B3C]/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-white/5"
                     )}
                   >
-                    {isActive && (
-                      <div className="absolute left-0 top-1 bottom-1 w-[2.5px] bg-blue-500 rounded-r-full shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                    {isActive && !collapsed && (
+                      <div className="absolute left-0 top-1 bottom-1 w-[2.5px] bg-blue-400 dark:bg-blue-500 rounded-r-full" />
                     )}
 
                     <div
@@ -250,11 +256,17 @@ export default function AdminSidebar() {
                         collapsed ? "mx-auto" : ""
                       )}
                     >
-                      <Icon className={cn("h-4 w-4", isActive ? "text-blue-400" : item.color)} />
+                      <Icon className={cn("h-4 w-4", isActive ? "text-blue-300 dark:text-blue-400" : item.color)} />
                       {isActive && <div className="absolute inset-0 bg-blue-400/10 rounded-full" />}
                     </div>
 
-                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                    {collapsed ? (
+                      <span className="text-[9.5px] font-medium text-center leading-tight line-clamp-2">
+                        {item.label}
+                      </span>
+                    ) : (
+                      <span className="truncate flex-1">{item.label}</span>
+                    )}
                   </Link>
                 );
 
@@ -268,12 +280,7 @@ export default function AdminSidebar() {
                     <TooltipContent
                       side="right"
                       sideOffset={10}
-                      className={cn(
-                        "border text-xs font-semibold px-2.5 py-1 rounded-lg shadow-xl",
-                        theme === "dark"
-                          ? "bg-[#090a10] border-slate-700/50 text-slate-100"
-                          : "bg-admin-card border-admin-border text-admin-text"
-                      )}
+                      className="border text-xs font-semibold px-2.5 py-1 rounded-lg shadow-xl bg-[#1B2030] border-slate-700 text-zinc-100 dark:bg-[#090a10] dark:border-slate-700/50 dark:text-slate-100"
                     >
                       <span>{item.label}</span>
                     </TooltipContent>
@@ -285,124 +292,74 @@ export default function AdminSidebar() {
         ))}
       </nav>
 
-      {/* System & Footer Section (Pinned to Bottom) */}
-      <div className="mt-auto flex flex-col gap-0.5 px-2 pb-2 pt-1 border-t border-white/5">
+      {/* Bottom Controls: System Config, Theme Toggle & Sign Out */}
+      <div className="mt-auto px-2 pb-2.5 pt-2 border-t border-[#2A2B2E] dark:border-white/5">
         {collapsed ? (
-          <Tooltip key="sys-config-collapsed">
-            <TooltipTrigger asChild>
-              <Link
-                href="/admin/sys-renewal-config-x9k2p"
-                className={cn(
-                  "group relative flex items-center gap-2.5 px-2.5 rounded-lg transition-colors duration-200 py-1.5",
-                  "text-[12px] font-medium outline-none",
-                  pathname?.includes("sys-renewal-config")
-                    ? theme === "dark"
-                      ? "text-white bg-white/5"
-                      : "text-admin-text bg-admin-active"
-                    : theme === "dark"
-                    ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
-                    : "text-admin-text-secondary hover:text-admin-text hover:bg-admin-hover"
-                )}
-              >
-                <div className="relative flex items-center justify-center transition-transform duration-300 group-hover:rotate-90 mx-auto">
-                  <Settings
-                    className={cn(
-                      "h-3.5 w-3.5 transition-colors",
-                      theme === "dark"
-                        ? "text-zinc-400 group-hover:text-white"
-                        : "text-admin-text-secondary group-hover:text-admin-text"
-                    )}
-                  />
-                </div>
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent
-              side="right"
-              sideOffset={10}
-              className={cn(
-                "border text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xl",
-                theme === "dark"
-                  ? "bg-[#090a10] border-slate-700/50 text-slate-100"
-                  : "bg-white border-[#E5E7EB] text-[#111827]"
-              )}
-            >
-              <span>System Config</span>
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <Link
-            href="/admin/sys-renewal-config-x9k2p"
-            className={cn(
-              "group relative flex items-center gap-2.5 px-2 rounded-lg transition-colors duration-200 py-1",
-              "text-[12px] font-medium outline-none",
-              pathname?.includes("sys-renewal-config")
-                ? theme === "dark"
-                  ? "text-white bg-white/5"
-                  : "text-admin-text bg-admin-active"
-                : theme === "dark"
-                ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"
-                : "text-admin-text-secondary hover:text-admin-text hover:bg-admin-hover"
-            )}
-          >
-            <div className="relative flex items-center justify-center transition-transform duration-300 group-hover:rotate-90">
-              <Settings
-                className={cn(
-                  "h-3.5 w-3.5 transition-colors",
-                  theme === "dark"
-                    ? "text-zinc-400 group-hover:text-white"
-                    : "text-admin-text-secondary group-hover:text-admin-text"
-                )}
-              />
-            </div>
-            <div className="flex flex-col items-start leading-none">
-              <span className={cn(theme === "dark" ? "text-zinc-200" : "text-admin-text")}>
+          <div className="flex flex-col items-center gap-2">
+            <ThemeToggle
+              variant="icon"
+              className="p-2 [&_svg]:!h-[18px] [&_svg]:!w-[18px] bg-transparent hover:bg-white/10 text-zinc-300 border-0 shadow-none dark:bg-transparent dark:hover:bg-white/10 dark:text-amber-400 dark:border-0"
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  href="/admin/sys-renewal-config-x9k2p"
+                  className={cn(
+                    "group p-2 rounded-lg transition-colors cursor-pointer",
+                    pathname?.includes("sys-renewal-config")
+                      ? "text-white bg-[#3A3B3C] dark:bg-white/10"
+                      : "text-zinc-300 hover:text-white hover:bg-[#3A3B3C]/70 dark:hover:bg-white/10"
+                  )}
+                  aria-label="System Config"
+                >
+                  <Settings className="h-[18px] w-[18px] text-zinc-300 group-hover:text-white group-hover:rotate-90 transition-all duration-300" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs font-semibold bg-[#18191A] border-white/10 text-zinc-100">
                 System Config
-              </span>
-              <span
-                className={cn(
-                  "text-[8.5px] mt-0.5",
-                  theme === "dark" ? "text-zinc-400" : "text-admin-text-secondary"
-                )}
-              >
-                Core Settings
-              </span>
-            </div>
-          </Link>
-        )}
-
-        {/* Active Status Footer */}
-        {!collapsed ? (
-          <div className="px-2 pt-0.5 flex items-center justify-between">
-            <div className="flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] animate-pulse" />
-              <span
-                className={cn(
-                  "text-[8.5px] uppercase tracking-wider font-semibold",
-                  theme === "dark" ? "text-zinc-400" : "text-admin-text-secondary"
-                )}
-              >
-                Active
-              </span>
-            </div>
-            <span
-              className={cn(
-                "text-[8.5px] font-mono",
-                theme === "dark" ? "text-zinc-400" : "text-admin-text-secondary"
-              )}
-            >
-              v2.4.0
-            </span>
+              </TooltipContent>
+            </Tooltip>
           </div>
         ) : (
-          <div className="flex justify-center pt-0.5 opacity-60">
-            <span
-              className={cn(
-                "text-[8px] font-mono tracking-tighter",
-                theme === "dark" ? "text-zinc-400" : "text-admin-text-secondary"
-              )}
-            >
-              v2.4.0
-            </span>
+          <div className="flex items-center justify-around">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  href="/admin/sys-renewal-config-x9k2p"
+                  className={cn(
+                    "group p-2 rounded-lg transition-colors cursor-pointer",
+                    pathname?.includes("sys-renewal-config")
+                      ? "text-white bg-[#3A3B3C] dark:bg-white/10"
+                      : "text-zinc-300 hover:text-white hover:bg-[#3A3B3C]/70 dark:hover:bg-white/10"
+                  )}
+                  aria-label="System Config"
+                >
+                  <Settings className="h-[18px] w-[18px] text-zinc-300 group-hover:text-white group-hover:rotate-90 transition-all duration-300" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs font-semibold bg-[#18191A] border-white/10 text-zinc-100">
+                System Config
+              </TooltipContent>
+            </Tooltip>
+            <ThemeToggle
+              variant="icon"
+              className="p-2 [&_svg]:!h-[18px] [&_svg]:!w-[18px] bg-transparent hover:bg-white/10 text-zinc-300 border-0 shadow-none dark:bg-transparent dark:hover:bg-white/10 dark:text-amber-400 dark:border-0"
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="p-2 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors cursor-pointer shrink-0"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="h-[18px] w-[18px]" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs font-semibold bg-[#18191A] border-white/10 text-zinc-100">
+                Sign Out
+              </TooltipContent>
+            </Tooltip>
           </div>
         )}
       </div>

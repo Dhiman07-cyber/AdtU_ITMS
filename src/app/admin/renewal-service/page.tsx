@@ -45,7 +45,7 @@ import {
 } from 'lucide-react';
 import { useLocalAndServerSearch } from '@/hooks/useLocalAndServerSearch';
 import { useRouter } from 'next/navigation';
-import { useEffect,useMemo,useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
@@ -117,6 +117,23 @@ interface EnrichedTransaction extends Transaction {
   profilePhotoUrl: string;
   userId?: string; // Firestore document ID
 }
+
+const RENEWAL_CACHE_TTL_MS = 3 * 60 * 1000;
+const renewalPageCache: {
+  dashboardStats: any | null;
+  dashboardAt: number;
+  renewalRequests: RenewalRequest[] | null;
+  approvalAt: number;
+  history: Map<string, { transactions: any[]; enriched: EnrichedTransaction[]; totalPages: number; at: number }>;
+  studentUidByEnrollment: Map<string, string>;
+} = {
+  dashboardStats: null,
+  dashboardAt: 0,
+  renewalRequests: null,
+  approvalAt: 0,
+  history: new Map(),
+  studentUidByEnrollment: new Map(),
+};
 
 
 
@@ -365,10 +382,33 @@ export default function AdminRenewalServicePage() {
     setShowPaymentDetailModal(true);
   };
 
+  // Cache flags to prevent re-fetching / showing loading spinner when switching tabs
+  const loadedTabsRef = useRef<{
+    dashboard: boolean;
+    approval: boolean;
+    historyKey: string;
+    refreshVersion: number;
+  }>({
+    dashboard: false,
+    approval: false,
+    historyKey: '',
+    refreshVersion: 0,
+  });
+
   // Fetch dashboard analytics (admin-only)
   useEffect(() => {
     const fetchDashboardStats = async () => {
       if (!currentUser || !isAdmin || activeTab !== 'dashboard') return;
+      if (loadedTabsRef.current.dashboard && loadedTabsRef.current.refreshVersion === searchTrigger) return;
+      if (
+        renewalPageCache.dashboardStats &&
+        Date.now() - renewalPageCache.dashboardAt < RENEWAL_CACHE_TTL_MS
+      ) {
+        setDashboardStats(renewalPageCache.dashboardStats);
+        loadedTabsRef.current.dashboard = true;
+        loadedTabsRef.current.refreshVersion = searchTrigger;
+        return;
+      }
       setLoadingDashboard(true);
       try {
         const token = await currentUser.getIdToken();
@@ -378,6 +418,10 @@ export default function AdminRenewalServicePage() {
         if (response.ok) {
           const data = await response.json();
           setDashboardStats(data.stats);
+          renewalPageCache.dashboardStats = data.stats;
+          renewalPageCache.dashboardAt = Date.now();
+          loadedTabsRef.current.dashboard = true;
+          loadedTabsRef.current.refreshVersion = searchTrigger;
         }
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
@@ -390,6 +434,12 @@ export default function AdminRenewalServicePage() {
 
   // Manual refresh handler
   const handleManualRefresh = () => {
+    loadedTabsRef.current.dashboard = false;
+    loadedTabsRef.current.approval = false;
+    loadedTabsRef.current.historyKey = '';
+    renewalPageCache.dashboardAt = 0;
+    renewalPageCache.approvalAt = 0;
+    renewalPageCache.history.clear();
     setIsManualRefreshing(true);
     setSearchTrigger(prev => prev + 1);
     // Reset the flag after a short delay for visual feedback
@@ -402,6 +452,16 @@ export default function AdminRenewalServicePage() {
   useEffect(() => {
     const fetchRenewalRequests = async () => {
       if (!currentUser || activeTab !== 'approval') return;
+      if (loadedTabsRef.current.approval && loadedTabsRef.current.refreshVersion === searchTrigger) return;
+      if (
+        renewalPageCache.renewalRequests &&
+        Date.now() - renewalPageCache.approvalAt < RENEWAL_CACHE_TTL_MS
+      ) {
+        setRenewalRequests(renewalPageCache.renewalRequests);
+        loadedTabsRef.current.approval = true;
+        loadedTabsRef.current.refreshVersion = searchTrigger;
+        return;
+      }
 
       try {
         setLoadingRequests(true);
@@ -468,6 +528,10 @@ export default function AdminRenewalServicePage() {
         }));
 
         setRenewalRequests(requestsWithStudentData);
+        renewalPageCache.renewalRequests = requestsWithStudentData;
+        renewalPageCache.approvalAt = Date.now();
+        loadedTabsRef.current.approval = true;
+        loadedTabsRef.current.refreshVersion = searchTrigger;
       } catch (error) {
         console.error('Error fetching renewal requests:', error);
         toast.error('Failed to load renewal requests');
@@ -483,6 +547,20 @@ export default function AdminRenewalServicePage() {
   useEffect(() => {
     const fetchTransactions = async () => {
       if (!currentUser || activeTab !== 'history') return;
+
+      const historyKey = `${currentPage}|${filterYear}|${filterStudentId}|${filterPaymentMethod}|${filterStatus}`;
+      const cachedHistory = renewalPageCache.history.get(historyKey);
+      if (
+        cachedHistory &&
+        Date.now() - cachedHistory.at < RENEWAL_CACHE_TTL_MS
+      ) {
+        setTransactions(cachedHistory.transactions);
+        setEnrichedTransactions(cachedHistory.enriched);
+        setTotalPages(cachedHistory.totalPages);
+        loadedTabsRef.current.historyKey = `${historyKey}|${searchTrigger}`;
+        return;
+      }
+      if (loadedTabsRef.current.historyKey === `${historyKey}|${searchTrigger}`) return;
 
       setLoadingTransactions(true);
       try {
@@ -505,36 +583,74 @@ export default function AdminRenewalServicePage() {
         if (response.ok) {
           const data = await response.json();
           const rawTransactions = data.transactions || [];
+          const nextTotalPages = data.totalPages || 1;
           setTransactions(rawTransactions);
-          setTotalPages(data.totalPages || 1);
+          setTotalPages(nextTotalPages);
 
-          // Enrich transactions with student data (userId only)
-          const enriched = await Promise.all(
-            rawTransactions.map(async (transaction: any) => {
-              try {
-                if (transaction.studentId && typeof transaction.studentId === 'string' && transaction.studentId.trim() && transaction.studentId !== 'N/A') {
-                  const res = await fetch(`/api/students?enrollmentId=${encodeURIComponent(transaction.studentId.trim())}`, {
+          // Render immediately using student_uid / cached enrollment->uid map (avoid blocking on N+1 HTTP calls)
+          const immediateEnriched: EnrichedTransaction[] = rawTransactions.map((t: any) => {
+            const enroll = typeof t.studentId === 'string' ? t.studentId.trim() : '';
+            const cachedUid = enroll ? renewalPageCache.studentUidByEnrollment.get(enroll) : undefined;
+            return {
+              ...t,
+              userId: t.userId || t.student_uid || cachedUid,
+            };
+          });
+          setEnrichedTransactions(immediateEnriched);
+          setLoadingTransactions(false);
+          loadedTabsRef.current.historyKey = `${historyKey}|${searchTrigger}`;
+          renewalPageCache.history.set(historyKey, {
+            transactions: rawTransactions,
+            enriched: immediateEnriched,
+            totalPages: nextTotalPages,
+            at: Date.now(),
+          });
+
+          // Background-enrich only unique missing enrollmentIds without blocking the table
+          const missingEnrollments = Array.from(
+            new Set<string>(
+              immediateEnriched
+                .filter((t) => !t.userId && typeof t.studentId === 'string' && t.studentId.trim() && t.studentId !== 'N/A')
+                .map((t) => t.studentId.trim())
+            )
+          );
+
+          if (missingEnrollments.length > 0) {
+            Promise.all(
+              missingEnrollments.map(async (enroll) => {
+                try {
+                  const res = await fetch(`/api/students?enrollmentId=${encodeURIComponent(enroll)}`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                   });
-
                   if (res.ok) {
                     const students = await res.json();
                     if (Array.isArray(students) && students.length > 0) {
-                      return {
-                        ...transaction,
-                        userId: students[0].id || students[0].uid
-                      };
+                      const uid = students[0].id || students[0].uid;
+                      if (uid) renewalPageCache.studentUidByEnrollment.set(enroll, uid);
                     }
                   }
+                } catch {
+                  // non-blocking enrichment
                 }
-                return transaction;
-              } catch (error) {
-                console.error(`Error fetching student data for ${transaction.studentId}:`, error);
-                return transaction;
-              }
-            })
-          );
-          setEnrichedTransactions(enriched);
+              })
+            ).then(() => {
+              const updatedEnriched: EnrichedTransaction[] = rawTransactions.map((t: any) => {
+                const enroll = typeof t.studentId === 'string' ? t.studentId.trim() : '';
+                const cachedUid = enroll ? renewalPageCache.studentUidByEnrollment.get(enroll) : undefined;
+                return {
+                  ...t,
+                  userId: t.userId || t.student_uid || cachedUid,
+                };
+              });
+              setEnrichedTransactions(updatedEnriched);
+              renewalPageCache.history.set(historyKey, {
+                transactions: rawTransactions,
+                enriched: updatedEnriched,
+                totalPages: nextTotalPages,
+                at: Date.now(),
+              });
+            });
+          }
         }
       } catch (error) {
         console.error('Error fetching transactions:', error);
@@ -736,7 +852,7 @@ export default function AdminRenewalServicePage() {
     return (
       <div className="itms-admin-container space-y-6 animate-pulse">
         <div className="h-10 w-64 bg-slate-200 dark:bg-zinc-800 rounded-md" />
-        <div className="h-64 bg-slate-100 dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800" />
+        <div className="h-64 bg-slate-100 dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-gray-700" />
       </div>
     );
   }
@@ -777,16 +893,16 @@ export default function AdminRenewalServicePage() {
           <Button
             onClick={handleManualRefresh}
             disabled={isManualRefreshing}
-            className="group h-8 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 transition-transform duration-500 ${isManualRefreshing ? 'animate-spin' : 'group-hover:rotate-180'}`} />
             <span>Refresh</span>
           </Button>
           <Button
             onClick={() => setShowExportDialog(true)}
-            className="group h-8 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+            className="group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
             <span>Export</span>
           </Button>
         </div>
@@ -794,14 +910,14 @@ export default function AdminRenewalServicePage() {
 
         {/* Tabs - Custom Theme Tabs */}
         <div className="mb-4">
-          <div className="flex gap-2 border-b border-gray-700/30 px-4">
+          <div className="flex gap-2 border-b border-slate-200 dark:border-gray-700/30 px-4">
             {/* Dashboard Tab - Admin Only */}
             {isAdmin && (
               <button
                 onClick={() => setActiveTab('dashboard')}
                 className={`flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-lg font-semibold text-[10px] sm:text-xs transition-all border-b-2 cursor-pointer ${activeTab === 'dashboard'
                   ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 border-blue-500'
-                  : 'bg-transparent text-gray-400 hover:text-gray-200 border-transparent hover:bg-gray-800/30'
+                  : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-gray-400 dark:hover:text-gray-200 border-transparent dark:hover:bg-gray-800/30'
                   }`}
               >
                 <BarChart3 className="h-3.5 w-3.5" />
@@ -812,13 +928,13 @@ export default function AdminRenewalServicePage() {
               onClick={() => setActiveTab('approval')}
               className={`flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-lg font-semibold text-[10px] sm:text-xs transition-all border-b-2 cursor-pointer ${activeTab === 'approval'
                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 border-blue-500'
-                : 'bg-transparent text-gray-400 hover:text-gray-200 border-transparent hover:bg-gray-800/30'
+                : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-gray-400 dark:hover:text-gray-200 border-transparent dark:hover:bg-gray-800/30'
                 }`}
             >
               <CheckCircle className="h-3.5 w-3.5" />
               Payment Approval
               {renewalRequests.length > 0 && (
-                <Badge className="ml-1.5 bg-yellow-500 text-white text-[10px] px-1.5 py-0">
+                <Badge className="ml-1.5 bg-amber-500 text-white text-[10px] px-1.5 py-0">
                   {renewalRequests.length}
                 </Badge>
               )}
@@ -827,7 +943,7 @@ export default function AdminRenewalServicePage() {
               onClick={() => setActiveTab('history')}
               className={`flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-lg font-semibold text-[10px] sm:text-xs transition-all border-b-2 cursor-pointer ${activeTab === 'history'
                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 border-blue-500'
-                : 'bg-transparent text-gray-400 hover:text-gray-200 border-transparent hover:bg-gray-800/30'
+                : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-gray-400 dark:hover:text-gray-200 border-transparent dark:hover:bg-gray-800/30'
                 }`}
             >
               <History className="h-3.5 w-3.5" />
@@ -857,72 +973,72 @@ export default function AdminRenewalServicePage() {
                   {/* KPI Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     {/* Total Revenue */}
-                    <Card className="bg-gradient-to-br from-emerald-500/10 to-teal-500/15 border border-emerald-500/25 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 group">
+                    <Card className="bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-500/10 dark:to-teal-500/15 border border-emerald-200/90 dark:border-emerald-500/25 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 group">
                       <CardContent className="p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <div className="h-8 w-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <IndianRupee className="h-4 w-4 text-emerald-400" />
+                          <div className="h-8 w-8 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <IndianRupee className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                           </div>
-                          <div className="flex items-center gap-1 text-emerald-400">
+                          <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                             <ArrowUpRight className="h-3 w-3" />
                             <span className="text-[10px] font-bold">Revenue</span>
                           </div>
                         </div>
-                        <p className="text-xl font-black text-white tracking-tight">
+                        <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
                           ₹{(dashboardStats?.totalRevenue || 0).toLocaleString('en-IN')}
                         </p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Total Collection</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Total Collection</p>
                       </CardContent>
                     </Card>
 
                     {/* Completed Payments */}
-                    <Card className="bg-gradient-to-br from-blue-500/10 to-indigo-500/15 border border-blue-500/25 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300 group">
+                    <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/70 dark:from-blue-500/10 dark:to-indigo-500/15 border border-blue-200/90 dark:border-blue-500/25 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300 group">
                       <CardContent className="p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <div className="h-8 w-8 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <CheckCircle className="h-4 w-4 text-blue-400" />
+                          <div className="h-8 w-8 rounded-xl bg-blue-100 dark:bg-blue-500/20 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <CheckCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                           </div>
-                          <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-[9px] px-1.5 py-0">Verified</Badge>
+                          <Badge className="bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30 text-[9px] px-1.5 py-0">Verified</Badge>
                         </div>
-                        <p className="text-xl font-black text-white tracking-tight">
+                        <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
                           {dashboardStats?.completedCount || 0}
                         </p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Completed</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Completed</p>
                       </CardContent>
                     </Card>
 
                     {/* Pending Payments */}
-                    <Card className="bg-gradient-to-br from-amber-500/10 to-orange-500/15 border border-amber-500/25 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-300 group">
+                    <Card className="bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-amber-500/10 dark:to-orange-500/15 border border-amber-200/90 dark:border-amber-500/25 hover:shadow-lg hover:shadow-amber-500/10 transition-all duration-300 group">
                       <CardContent className="p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <div className="h-8 w-8 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <Clock className="h-4 w-4 text-amber-400" />
+                          <div className="h-8 w-8 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                           </div>
-                          <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 text-[9px] px-1.5 py-0">Pending</Badge>
+                          <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30 text-[9px] px-1.5 py-0">Pending</Badge>
                         </div>
-                        <p className="text-xl font-black text-white tracking-tight">
+                        <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
                           {dashboardStats?.pendingCount || 0}
                         </p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Awaiting</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Awaiting</p>
                       </CardContent>
                     </Card>
 
                     {/* Avg Payment */}
-                    <Card className="bg-gradient-to-br from-indigo-500/10 to-blue-500/15 border border-indigo-500/25 hover:shadow-lg hover:shadow-indigo-500/10 transition-all duration-300 group">
+                    <Card className="bg-gradient-to-br from-indigo-50 to-purple-50/70 dark:from-indigo-500/10 dark:to-blue-500/15 border border-indigo-200/90 dark:border-indigo-500/25 hover:shadow-lg hover:shadow-indigo-500/10 transition-all duration-300 group">
                       <CardContent className="p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <div className="h-8 w-8 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                            <Wallet className="h-4 w-4 text-indigo-400" />
+                          <div className="h-8 w-8 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <Wallet className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                           </div>
-                          <div className="flex items-center gap-1 text-indigo-400">
+                          <div className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400">
                             <TrendingUp className="h-3 w-3" />
                             <span className="text-[10px] font-bold">Avg</span>
                           </div>
                         </div>
-                        <p className="text-xl font-black text-white tracking-tight">
+                        <p className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
                           ₹{avgPayment.toLocaleString('en-IN')}
                         </p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Per Student</p>
+                        <p className="text-[10px] text-slate-500 dark:text-gray-400 mt-1 uppercase tracking-wider font-semibold">Per Student</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -969,19 +1085,19 @@ export default function AdminRenewalServicePage() {
                   {/* Charts Row */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Monthly Revenue Trend */}
-                    <Card className="lg:col-span-2 border border-zinc-800/50 shadow-xl bg-zinc-900/50">
+                    <Card className="lg:col-span-2 border border-slate-200/90 dark:border-gray-700/50 shadow-lg bg-white dark:bg-gray-800/60">
                       <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
                           <div>
-                            <CardTitle className="text-sm text-white flex items-center gap-2">
-                              <TrendingUp className="h-4 w-4 text-purple-400" />
+                            <CardTitle className="text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                              <TrendingUp className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                               Monthly Revenue
                             </CardTitle>
-                            <CardDescription className="text-[10px] text-gray-400 mt-0.5">
+                            <CardDescription className="text-[10px] text-slate-500 dark:text-gray-400 mt-0.5">
                               Payment collection trend for {new Date().getFullYear()}
                             </CardDescription>
                           </div>
-                          <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30 text-[9px]">
+                          <Badge className="bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30 text-[9px]">
                             FY {new Date().getFullYear()}
                           </Badge>
                         </div>
@@ -1029,63 +1145,61 @@ export default function AdminRenewalServicePage() {
                     </Card>
 
                     {/* Payment Method Breakdown */}
-                    <Card className="border border-zinc-800/50 shadow-xl bg-zinc-900/50">
+                    <Card className="border border-slate-200/90 dark:border-gray-700/50 shadow-lg bg-white dark:bg-gray-800/60">
                       <CardHeader className="pb-2">
-                        <CardTitle className="text-sm text-white flex items-center gap-2">
-                          <CreditCard className="h-4 w-4 text-pink-400" />
+                        <CardTitle className="text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                          <CreditCard className="h-4 w-4 text-pink-600 dark:text-pink-400" />
                           Payment Methods
                         </CardTitle>
-                        <CardDescription className="text-[10px] text-gray-400">Online vs Offline breakdown</CardDescription>
+                        <CardDescription className="text-[10px] text-slate-500 dark:text-gray-400">Online vs Offline breakdown</CardDescription>
                       </CardHeader>
                       <CardContent>
                         {(dashboardStats?.completedCount || 0) + (dashboardStats?.pendingCount || 0) > 0 ? (
                           <div className="space-y-4">
-                            {/* Collection Rate */}
-                            <div className="bg-zinc-800/50 rounded-xl p-3 border border-zinc-700/50">
-                              <div className="flex items-center justify-between mb-2">
-                                <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Collection Rate</span>
-                                <span className="text-sm font-black text-emerald-400">
-                                  {((dashboardStats?.completedCount || 0) / Math.max((dashboardStats?.completedCount || 0) + (dashboardStats?.pendingCount || 0), 1) * 100).toFixed(1)}%
+                            {/* Active Payment Gateway */}
+                            <div className="bg-slate-50 dark:bg-gray-800/60 rounded-xl p-3 border border-slate-200/80 dark:border-gray-700">
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-[10px] text-slate-500 dark:text-gray-400 font-semibold uppercase tracking-wider">Active Gateway</span>
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/20">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Razorpay
                                 </span>
                               </div>
-                              <div className="relative w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
-                                <div
-                                  className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-700"
-                                  style={{ width: `${(dashboardStats?.completedCount || 0) / Math.max((dashboardStats?.completedCount || 0) + (dashboardStats?.pendingCount || 0), 1) * 100}%` }}
-                                />
-                              </div>
+                              <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                                Online checkout &amp; offline verification enabled
+                              </p>
                             </div>
 
                             {/* Stats Breakdown */}
                             <div className="space-y-2">
-                              <div className="flex items-center justify-between bg-zinc-800/30 rounded-lg px-3 py-2 border border-zinc-700/30 hover:border-purple-500/30 transition-colors">
+                              <div className="flex items-center justify-between bg-slate-50/80 dark:bg-zinc-800/30 rounded-lg px-3 py-2 border border-slate-200/70 dark:border-zinc-700/30 hover:border-purple-400/50 dark:hover:border-purple-500/30 transition-colors">
                                 <div className="flex items-center gap-2">
                                   <div className="h-2 w-2 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(139,92,246,0.6)]" />
-                                  <span className="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Completed</span>
+                                  <span className="text-[10px] text-slate-700 dark:text-gray-300 font-bold uppercase tracking-wider">Completed</span>
                                 </div>
-                                <span className="text-sm font-black text-white">{dashboardStats?.completedCount || 0}</span>
+                                <span className="text-sm font-black text-slate-900 dark:text-white">{dashboardStats?.completedCount || 0}</span>
                               </div>
-                              <div className="flex items-center justify-between bg-zinc-800/30 rounded-lg px-3 py-2 border border-zinc-700/30 hover:border-amber-500/30 transition-colors">
+                              <div className="flex items-center justify-between bg-slate-50/80 dark:bg-zinc-800/30 rounded-lg px-3 py-2 border border-slate-200/70 dark:border-zinc-700/30 hover:border-amber-400/50 dark:hover:border-amber-500/30 transition-colors">
                                 <div className="flex items-center gap-2">
                                   <div className="h-2 w-2 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
-                                  <span className="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Pending</span>
+                                  <span className="text-[10px] text-slate-700 dark:text-gray-300 font-bold uppercase tracking-wider">Pending</span>
                                 </div>
-                                <span className="text-sm font-black text-white">{dashboardStats?.pendingCount || 0}</span>
+                                <span className="text-sm font-black text-slate-900 dark:text-white">{dashboardStats?.pendingCount || 0}</span>
                               </div>
-                              <div className="flex items-center justify-between bg-zinc-800/30 rounded-lg px-3 py-2 border border-zinc-700/30 hover:border-emerald-500/30 transition-colors">
+                              <div className="flex items-center justify-between bg-slate-50/80 dark:bg-zinc-800/30 rounded-lg px-3 py-2 border border-slate-200/70 dark:border-zinc-700/30 hover:border-emerald-400/50 dark:hover:border-emerald-500/30 transition-colors">
                                 <div className="flex items-center gap-2">
                                   <div className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-                                  <span className="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Total Revenue</span>
+                                  <span className="text-[10px] text-slate-700 dark:text-gray-300 font-bold uppercase tracking-wider">Total Revenue</span>
                                 </div>
-                                <span className="text-sm font-black text-emerald-400">₹{(dashboardStats?.totalRevenue || 0).toLocaleString('en-IN')}</span>
+                                <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">₹{(dashboardStats?.totalRevenue || 0).toLocaleString('en-IN')}</span>
                               </div>
                             </div>
 
                             {/* Revenue per completed */}
-                            <div className="pt-2 border-t border-zinc-700/30">
+                            <div className="pt-2 border-t border-slate-200/80 dark:border-zinc-700/30">
                               <div className="flex items-center justify-between">
-                                <span className="text-[10px] text-gray-500 font-medium">Avg Revenue / Payment</span>
-                                <span className="text-xs font-bold text-purple-400">₹{avgPayment.toLocaleString('en-IN')}</span>
+                                <span className="text-[10px] text-slate-500 font-medium">Avg Revenue / Payment</span>
+                                <span className="text-xs font-bold text-purple-600 dark:text-purple-400">₹{avgPayment.toLocaleString('en-IN')}</span>
                               </div>
                             </div>
                           </div>
@@ -1102,13 +1216,13 @@ export default function AdminRenewalServicePage() {
 
                   {/* Monthly Detail Table */}
                   {dashboardStats?.monthlyData && dashboardStats.monthlyData.some(d => d.amount > 0) && (
-                    <Card className="border border-zinc-800/50 shadow-xl bg-zinc-900/50">
+                    <Card className="border border-slate-200/90 dark:border-gray-700/50 shadow-lg bg-white dark:bg-gray-800/60">
                       <CardHeader className="pb-2">
-                        <CardTitle className="text-sm text-white flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-indigo-400" />
+                        <CardTitle className="text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                           Monthly Breakdown
                         </CardTitle>
-                        <CardDescription className="text-[10px] text-gray-400">Revenue collected per month</CardDescription>
+                        <CardDescription className="text-[10px] text-slate-500 dark:text-gray-400">Revenue collected per month</CardDescription>
                       </CardHeader>
                       <CardContent className="pt-0">
                         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-2">
@@ -1116,12 +1230,12 @@ export default function AdminRenewalServicePage() {
                             <div
                               key={m.name}
                               className={`rounded-xl p-2.5 text-center border transition-all duration-200 hover:scale-105 ${m.amount > 0
-                                ? 'bg-gradient-to-b from-purple-500/15 to-purple-500/5 border-purple-500/30 hover:border-purple-400/50'
-                                : 'bg-zinc-800/30 border-zinc-700/30 opacity-60'
+                                ? 'bg-purple-50 dark:bg-gradient-to-b dark:from-purple-500/15 dark:to-purple-500/5 border-purple-200 dark:border-purple-500/30 hover:border-purple-400'
+                                : 'bg-slate-50 dark:bg-zinc-800/30 border-slate-200/80 dark:border-zinc-700/30 opacity-70'
                                 }`}
                             >
-                              <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider mb-1">{m.name}</p>
-                              <p className={`text-xs font-black ${m.amount > 0 ? 'text-purple-300' : 'text-gray-600'}`}>
+                              <p className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-1">{m.name}</p>
+                              <p className={`text-xs font-black ${m.amount > 0 ? 'text-purple-700 dark:text-purple-300' : 'text-slate-400 dark:text-gray-600'}`}>
                                 {m.amount > 0 ? `₹${m.amount >= 1000 ? `${(m.amount / 1000).toFixed(1)}k` : m.amount}` : '—'}
                               </p>
                             </div>
@@ -1136,9 +1250,9 @@ export default function AdminRenewalServicePage() {
           )}
 
             {/* Payment Approval Tab */}
-          <TabsContent value="approval" className="mt-0 px-0 py-4">
-            <Card className="border border-zinc-800/50 shadow-xl bg-zinc-900/50 overflow-hidden p-0 max-w-[90vw] sm:max-w-full mx-auto">
-              <CardHeader className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/50 dark:to-emerald-950/50 border-t-2 border-t-green-500 pb-3 pt-3 m-0 rounded-t-lg">
+          <TabsContent value="approval" className="mt-0 px-0 py-2">
+            <Card className="border border-[#D0D5DD] dark:border-gray-800 shadow-xl bg-white dark:bg-gray-900 overflow-hidden p-0 py-0 min-h-[calc(100dvh-210px)] flex flex-col max-w-[90vw] sm:max-w-full mx-auto">
+              <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border-t-2 border-t-blue-500 pb-3 pt-3 m-0 rounded-t-lg">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-base text-gray-900 dark:text-gray-100">Pending Renewal Requests</CardTitle>
@@ -1152,7 +1266,7 @@ export default function AdminRenewalServicePage() {
                       placeholder="Search student, enrollment, bus..."
                       value={renewalSearchQuery}
                       onChange={(e) => setRenewalSearchQuery(e.target.value)}
-                      className="pl-9 pr-8 h-9 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+                      className="pl-9 pr-8 h-9 text-xs bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700"
                     />
                     {isRenewalSearching && (
                       <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-zinc-400" />
@@ -1173,12 +1287,12 @@ export default function AdminRenewalServicePage() {
                   <div className="flex flex-col items-center justify-center gap-3 text-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-slate-300">Loading Renewal Requests...</p>
-                      <p className="text-[10px] text-zinc-500">Fetching pending approvals...</p>
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Loading Renewal Requests...</p>
+                      <p className="text-[10px] text-slate-500 dark:text-zinc-500">Fetching pending approvals...</p>
                     </div>
                   </div>
                 ) : searchedRenewalRequests.length === 0 ? (
-                  <div className="text-center py-6 text-sm text-gray-500">
+                  <div className="text-center py-10 bg-slate-50/80 dark:bg-gray-800/40 rounded-xl border border-dashed border-slate-200 dark:border-gray-700 text-sm text-slate-500 dark:text-gray-400">
                     {renewalSearchQuery ? 'No matching renewal requests found' : 'No pending renewal requests'}
                   </div>
                 ) : (
@@ -1310,8 +1424,8 @@ export default function AdminRenewalServicePage() {
           </TabsContent>
 
           {/* Transaction History Tab */}
-          <TabsContent value="history" className="mt-0 px-0 py-4 max-w-[90vw] sm:max-w-full mx-auto">
-            <Card className="border border-zinc-200 dark:border-zinc-800 shadow-xl bg-white dark:bg-zinc-950 overflow-hidden p-0">
+          <TabsContent value="history" className="mt-0 px-0 py-2 max-w-[90vw] sm:max-w-full mx-auto">
+            <Card className="border border-[#D0D5DD] dark:border-gray-800 shadow-xl bg-white dark:bg-gray-900 overflow-hidden p-0 py-0 min-h-[calc(100dvh-210px)] flex flex-col">
               <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border-t-2 border-t-blue-500 pb-3 pt-3 m-0 rounded-t-lg px-4">
                 <CardTitle className="text-base text-gray-900 dark:text-gray-100 font-bold">Transaction History</CardTitle>
                 <CardDescription className="text-xs text-gray-600 dark:text-gray-400">
@@ -1325,10 +1439,10 @@ export default function AdminRenewalServicePage() {
                   <div>
                     <Label className="text-[10px] text-gray-500 dark:text-gray-400 mb-1 block">Year</Label>
                     <Select value={filterYear} onValueChange={setFilterYear}>
-                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-zinc-900 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-zinc-800 h-8 text-[10px]">
+                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-gray-700 h-8 text-[10px]">
                         <SelectValue placeholder="Select a year" />
                       </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                      <SelectContent className="bg-white dark:bg-gray-800 border-zinc-200 dark:border-gray-700">
                         <SelectItem value="default" className="text-[10px]">Select a year</SelectItem>
                         {Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i).map(year => (
                           <SelectItem key={year} value={year.toString()} className="text-[10px]">
@@ -1342,10 +1456,10 @@ export default function AdminRenewalServicePage() {
                   <div>
                     <Label className="text-[10px] text-gray-500 dark:text-gray-400 mb-1 block">Payment Method</Label>
                     <Select value={filterPaymentMethod} onValueChange={setFilterPaymentMethod}>
-                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-zinc-900 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-zinc-800 h-8 text-[10px]">
+                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-gray-700 h-8 text-[10px]">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                      <SelectContent className="bg-white dark:bg-gray-800 border-zinc-200 dark:border-gray-700">
                         <SelectItem value="all" className="text-[10px]">All Methods</SelectItem>
                         <SelectItem value="online" className="text-[10px]">Online (Razorpay)</SelectItem>
                         <SelectItem value="offline" className="text-[10px]">Offline (Manual)</SelectItem>
@@ -1357,10 +1471,10 @@ export default function AdminRenewalServicePage() {
                   <div>
                     <Label className="text-[10px] text-gray-500 dark:text-gray-400 mb-1 block">Status</Label>
                     <Select value={filterStatus} onValueChange={setFilterStatus}>
-                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-zinc-900 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-zinc-800 h-8 text-[10px]">
+                      <SelectTrigger className="w-full bg-zinc-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-gray-700 h-8 text-[10px]">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                      <SelectContent className="bg-white dark:bg-gray-800 border-zinc-200 dark:border-gray-700">
                         <SelectItem value="all" className="text-[10px]">All Statuses</SelectItem>
                         <SelectItem value="Completed" className="text-[10px]">Completed</SelectItem>
                         <SelectItem value="Duplicate_Pending_Refund" className="text-[10px] text-amber-500 dark:text-amber-400 font-bold">Duplicate Payment — Review Required</SelectItem>
@@ -1378,7 +1492,7 @@ export default function AdminRenewalServicePage() {
                       placeholder="Enter enrollment ID"
                       value={filterStudentId}
                       onChange={(e) => setFilterStudentId(e.target.value)}
-                      className="w-full bg-zinc-50 dark:bg-zinc-900 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-zinc-800 h-8 text-[10px] placeholder:text-gray-500"
+                      className="w-full bg-zinc-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border-zinc-200 dark:border-gray-700 h-8 text-[10px] placeholder:text-gray-500"
                     />
                   </div>
 
@@ -1401,19 +1515,19 @@ export default function AdminRenewalServicePage() {
                   <div className="flex flex-col items-center justify-center gap-3 text-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-slate-300">Loading Transactions...</p>
-                      <p className="text-[10px] text-zinc-500">Fetching payment records...</p>
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Loading Transactions...</p>
+                      <p className="text-[10px] text-slate-500 dark:text-zinc-500">Fetching payment records...</p>
                     </div>
                   </div>
                 ) : enrichedTransactions.length === 0 ? (
-                  <div className="text-center py-12 bg-gray-50 dark:bg-zinc-900/50 rounded-xl border border-dashed border-gray-300 dark:border-zinc-800 mx-4">
+                  <div className="text-center py-12 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 mx-4">
                     <Receipt className="h-10 w-10 text-gray-400 mx-auto mb-2" />
                     <p className="text-gray-500 dark:text-gray-400 text-sm">No transactions found</p>
                   </div>
                 ) : (
                   <div className="overflow-x-auto pb-6 -mx-2 no-scrollbar">
                     <div className="w-full space-y-3 px-2 min-w-[800px]">
-                      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-2 items-center w-full px-4 py-3 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl mb-3 pl-5 shadow-sm">
+                      <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-2 items-center w-full px-4 py-3 bg-zinc-100 dark:bg-gray-800 border border-zinc-200 dark:border-gray-700 rounded-xl mb-3 pl-5 shadow-sm">
                         <div className="col-span-5">
                           <p className="text-[9px] font-extrabold text-gray-600 dark:text-gray-300 uppercase tracking-wider pl-5">Student Information</p>
                         </div>
@@ -1451,7 +1565,7 @@ export default function AdminRenewalServicePage() {
                         <div
                           key={index}
                           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
-                          className={`relative bg-white dark:bg-zinc-900/60 border ${
+                          className={`relative bg-white dark:bg-gray-800/60 border ${
                             isDuplicate
                               ? 'border-amber-300 dark:border-amber-800/60 hover:border-amber-500 dark:hover:border-amber-400 bg-amber-500/[0.02]'
                               : isUnresolvedReview
@@ -1460,7 +1574,7 @@ export default function AdminRenewalServicePage() {
                               ? 'border-slate-300 dark:border-slate-800/60 hover:border-slate-500 dark:hover:border-slate-400 bg-slate-500/[0.02]'
                               : isRefundDenied
                               ? 'border-rose-300 dark:border-rose-800/60 hover:border-rose-500 dark:hover:border-rose-400 bg-rose-500/[0.02]'
-                              : 'border-zinc-200 dark:border-zinc-800 hover:border-blue-400 dark:hover:border-blue-500'
+                              : 'border-zinc-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500'
                           } rounded-lg shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden`}
                         >
                           <div className={`absolute left-0 top-0 bottom-0 w-1 ${
@@ -1518,7 +1632,7 @@ export default function AdminRenewalServicePage() {
 
                             {/* Payment ID */}
                             <div className="col-span-3">
-                              <div className="group/id flex items-center gap-1.5 bg-gray-50 dark:bg-zinc-900/50 rounded-lg px-2 py-0.5 border border-zinc-200 dark:border-zinc-800 hover:border-blue-400 dark:hover:border-blue-500/50 transition-colors h-7 w-fit max-w-[120px]">
+                              <div className="group/id flex items-center gap-1.5 bg-gray-50 dark:bg-gray-800/60 rounded-lg px-2 py-0.5 border border-zinc-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500/50 transition-colors h-7 w-fit max-w-[120px]">
                                 <p className="text-[8px] font-mono text-gray-500 dark:text-gray-400 truncate flex-1">{transaction.paymentId}</p>
                                 <Copy className="h-2.5 w-2.5 text-gray-400 group-hover/id:text-blue-500 cursor-pointer flex-shrink-0" onClick={(e) => {
                                   e.stopPropagation();
@@ -1672,22 +1786,22 @@ export default function AdminRenewalServicePage() {
         </Tabs>
 
         <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-          <DialogContent className="w-[90%] sm:w-full max-w-3xl max-h-[90vh] overflow-y-auto border-zinc-800 bg-zinc-950/95 p-0 top-[8%] translate-y-0 shadow-2xl shadow-black/50 rounded-2xl gap-0 z-[150] mt-2">
+          <DialogContent className="w-[90%] sm:w-full max-w-3xl max-h-[90vh] overflow-y-auto border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/95 p-0 top-[8%] translate-y-0 shadow-2xl rounded-2xl gap-0 z-[150] mt-2">
             <DialogTitle className="sr-only">Renewal Request Details</DialogTitle>
             <DialogDescription className="sr-only">Review details for this renewal request.</DialogDescription>
 
             {/* Modal Header with Gradient */}
-            <div className="relative bg-gradient-to-r from-slate-950 via-indigo-950/50 to-slate-950 border-b border-white/10 p-6">
+            <div className="relative bg-gradient-to-r from-indigo-50 via-white to-purple-50 dark:from-slate-950 dark:via-indigo-950/50 dark:to-slate-950 border-b border-slate-200 dark:border-white/10 p-6">
 
 
               <div className="flex items-center gap-5">
                 <div className="relative">
-                  <div className="absolute -inset-1 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full opacity-70 blur-md"></div>
+                  <div className="absolute -inset-1 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full opacity-40 dark:opacity-70 blur-md"></div>
                   <Avatar
                     src={safeImageSrc(selectedRequest?.studentData?.profilePhotoUrl)}
                     name={selectedRequest?.studentName || 'Student'}
                     size="xl"
-                    className="relative h-16 w-16 sm:h-20 sm:w-20 ring-4 ring-black/50 shadow-xl"
+                    className="relative h-16 w-16 sm:h-20 sm:w-20 ring-4 ring-white dark:ring-black/50 shadow-xl"
                   />
                   <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
                     <Badge className="bg-amber-500/90 hover:bg-amber-600 text-white border-0 shadow-lg px-2 py-0.5 text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap">
@@ -1697,12 +1811,12 @@ export default function AdminRenewalServicePage() {
                 </div>
 
                 <div className="space-y-1">
-                  <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{selectedRequest?.studentName}</h2>
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">{selectedRequest?.studentName}</h2>
                   <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3 text-xs sm:text-sm">
-                    <span className="font-mono text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                    <span className="font-mono text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-500/20">
                       {selectedRequest?.enrollmentId}
                     </span>
-                    <span className="text-zinc-400 flex items-center gap-1 hidden sm:flex">
+                    <span className="text-slate-500 dark:text-zinc-400 flex items-center gap-1 hidden sm:flex">
                       <Clock className="h-3.5 w-3.5" />
                       {selectedRequest?.createdAt?.toDate ? new Date(selectedRequest.createdAt.toDate()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Just now'}
                     </span>
@@ -1716,27 +1830,27 @@ export default function AdminRenewalServicePage() {
               <div className="grid grid-cols-1 gap-4">
                 {/* Personal Info */}
                 <div className="space-y-4">
-                  <h3 className="text-[10px] sm:text-xs font-semibold text-zinc-500 uppercase tracking-widest pl-1">Personal Details</h3>
-                  <div className="bg-white/5 border border-white/5 rounded-xl p-4 space-y-3 hover:bg-white/[0.07] transition-colors">
+                  <h3 className="text-[10px] sm:text-xs font-semibold text-slate-500 dark:text-zinc-500 uppercase tracking-widest pl-1">Personal Details</h3>
+                  <div className="bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/5 rounded-xl p-4 space-y-3 hover:bg-slate-100/70 dark:hover:bg-white/[0.07] transition-colors">
                     <div className="grid grid-cols-[24px_1fr] gap-3 items-start">
-                      <div className="w-6 h-6 rounded-md bg-zinc-800 flex items-center justify-center text-zinc-400">
+                      <div className="w-6 h-6 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-transparent flex items-center justify-center text-slate-500 dark:text-zinc-400">
                         <User className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs text-zinc-500">Full Contact</p>
-                        <p className="text-xs sm:text-sm font-medium text-zinc-200 truncate">{selectedRequest?.studentEmail || selectedRequest?.studentData?.email || 'No email'}</p>
-                        <p className="text-[10px] sm:text-sm text-zinc-400 mt-0.5">{selectedRequest?.studentData?.phoneNumber || 'No phone'}</p>
+                        <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-500">Full Contact</p>
+                        <p className="text-xs sm:text-sm font-medium text-slate-900 dark:text-zinc-200 truncate">{selectedRequest?.studentEmail || selectedRequest?.studentData?.email || 'No email'}</p>
+                        <p className="text-[10px] sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">{selectedRequest?.studentData?.phoneNumber || 'No phone'}</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-[24px_1fr] gap-3 items-start">
-                      <div className="w-6 h-6 rounded-md bg-zinc-800 flex items-center justify-center text-zinc-400">
+                      <div className="w-6 h-6 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-transparent flex items-center justify-center text-slate-500 dark:text-zinc-400">
                         <FileText className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs text-zinc-500">Academic Info</p>
-                        <p className="text-xs sm:text-sm font-medium text-zinc-200 line-clamp-1">{selectedRequest?.studentData?.faculty || 'N/A'}</p>
-                        <p className="text-[10px] sm:text-sm text-zinc-400 mt-0.5">Session: {selectedRequest?.studentData?.sessionStartYear}-{selectedRequest?.studentData?.sessionEndYear}</p>
+                        <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-500">Academic Info</p>
+                        <p className="text-xs sm:text-sm font-medium text-slate-900 dark:text-zinc-200 line-clamp-1">{selectedRequest?.studentData?.faculty || 'N/A'}</p>
+                        <p className="text-[10px] sm:text-sm text-slate-600 dark:text-zinc-400 mt-0.5">Session: {selectedRequest?.studentData?.sessionStartYear}-{selectedRequest?.studentData?.sessionEndYear}</p>
                       </div>
                     </div>
                   </div>
@@ -1744,19 +1858,19 @@ export default function AdminRenewalServicePage() {
 
                 {/* Transport Info */}
                 <div className="space-y-4">
-                  <h3 className="text-[10px] sm:text-xs font-semibold text-zinc-500 uppercase tracking-widest pl-1">Transport Allocation</h3>
-                  <div className="bg-white/5 border border-white/5 rounded-xl p-4 space-y-3 hover:bg-white/[0.07] transition-colors h-fit">
+                  <h3 className="text-[10px] sm:text-xs font-semibold text-slate-500 dark:text-zinc-500 uppercase tracking-widest pl-1">Transport Allocation</h3>
+                  <div className="bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/5 rounded-xl p-4 space-y-3 hover:bg-slate-100/70 dark:hover:bg-white/[0.07] transition-colors h-fit">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-indigo-800 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
                           <CreditCard className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="text-[10px] sm:text-xs text-zinc-500">Assigned Bus</p>
-                          <p className="text-xs sm:text-sm font-bold text-white">{getBusDisplay(selectedRequest?.studentData?.busAssigned || selectedRequest?.studentData?.busId || 'N/A')}</p>
+                          <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-500">Assigned Bus</p>
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{getBusDisplay(selectedRequest?.studentData?.busAssigned || selectedRequest?.studentData?.busId || 'N/A')}</p>
                         </div>
                       </div>
-                      <Badge variant="outline" className="bg-zinc-800 border-zinc-700 text-zinc-300 text-[10px] sm:text-xs">
+                      <Badge variant="outline" className="bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 text-[10px] sm:text-xs">
                         {selectedRequest?.studentData?.shift || 'Morning'} Shift
                       </Badge>
                     </div>
@@ -1765,15 +1879,15 @@ export default function AdminRenewalServicePage() {
               </div>
 
               {/* Payment Details Ticket */}
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800">
+              <div className="relative overflow-hidden rounded-2xl bg-slate-50 dark:bg-gradient-to-br dark:from-zinc-900 dark:to-zinc-950 border border-slate-200 dark:border-gray-700">
                 {/* Decorative Elements */}
-                <div className="absolute top-0 right-0 -mt-8 -mr-8 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl"></div>
-                <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl"></div>
+                <div className="hidden dark:block absolute top-0 right-0 -mt-8 -mr-8 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl"></div>
+                <div className="hidden dark:block absolute bottom-0 left-0 -mb-8 -ml-8 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl"></div>
 
                 <div className="relative p-5">
                   <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                      <IndianRupee className="h-4 w-4 text-emerald-500" />
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <IndianRupee className="h-4 w-4 text-emerald-600 dark:text-emerald-500" />
                       Payment Summary
                     </h3>
                     {selectedRequest?.receiptImageUrl && (
@@ -1781,7 +1895,7 @@ export default function AdminRenewalServicePage() {
                         variant="outline"
                         size="sm"
                         onClick={() => window.open(selectedRequest?.receiptImageUrl, '_blank')}
-                        className="h-7 text-[10px] border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 text-zinc-300 hover:text-white"
+                        className="h-7 text-[10px] border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-gray-800/60 dark:hover:bg-zinc-800 dark:text-zinc-300 dark:hover:text-white"
                       >
                         <Eye className="h-3 w-3 mr-1.5" />
                         View Receipt
@@ -1789,39 +1903,39 @@ export default function AdminRenewalServicePage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-y-5 gap-x-4 border-t border-dashed border-zinc-800 pt-5">
+                  <div className="grid grid-cols-2 gap-y-5 gap-x-4 border-t border-dashed border-slate-200 dark:border-gray-700 pt-5">
                     {/* Duration */}
                     <div>
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Duration</p>
-                      <p className="text-lg sm:text-xl font-bold text-white">{selectedRequest?.durationYears} Year<span className="text-zinc-600 text-sm font-normal">(s)</span></p>
+                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Duration</p>
+                      <p className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">{selectedRequest?.durationYears} Year<span className="text-slate-500 dark:text-zinc-600 text-sm font-normal">(s)</span></p>
                     </div>
 
                     {/* Amount */}
                     <div className="text-right">
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Amount Paid</p>
-                      <p className="text-lg sm:text-xl font-bold text-emerald-400">₹{selectedRequest?.totalFee?.toLocaleString('en-IN')}</p>
+                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Amount Paid</p>
+                      <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400">₹{selectedRequest?.totalFee?.toLocaleString('en-IN')}</p>
                     </div>
 
                     {/* Date */}
                     <div>
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Date</p>
-                      <p className="text-xs sm:text-sm font-mono text-zinc-300">
+                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Date</p>
+                      <p className="text-xs sm:text-sm font-mono text-slate-700 dark:text-zinc-300">
                         {selectedRequest?.createdAt?.toDate ? new Date(selectedRequest.createdAt.toDate()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}
                       </p>
                     </div>
 
                     {/* Payment Mode */}
                     <div className="text-right">
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Payment Mode</p>
-                      <Badge className="bg-emerald-500/20 text-emerald-400 border-0 capitalize text-[10px] sm:text-xs">
+                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Payment Mode</p>
+                      <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-0 capitalize text-[10px] sm:text-xs">
                         {selectedRequest?.paymentMode || 'Offline'}
                       </Badge>
                     </div>
 
                     {/* Transaction Ref */}
                     <div className={selectedRequest?.paidAt ? "col-span-1 pt-2" : "col-span-2 pt-2"}>
-                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Transaction Reference</p>
-                      <p className="text-[10px] sm:text-sm font-mono text-zinc-400 break-all bg-zinc-900/50 p-2 rounded border border-zinc-800/50">
+                      <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Transaction Reference</p>
+                      <p className="text-[10px] sm:text-sm font-mono text-slate-700 dark:text-zinc-400 break-all bg-white dark:bg-gray-800/60 p-2 rounded border border-slate-200 dark:border-gray-700/50">
                         {selectedRequest?.transactionId || 'N/A'}
                       </p>
                     </div>
@@ -1829,8 +1943,8 @@ export default function AdminRenewalServicePage() {
                     {/* Paid At (Offline only) */}
                     {selectedRequest?.paidAt && (
                       <div className="col-span-1 pt-2 text-right">
-                        <p className="text-[9px] sm:text-[10px] uppercase font-bold text-zinc-600 mb-1">Payment Date/Time</p>
-                        <p className="text-[10px] sm:text-sm font-mono text-amber-400 break-all bg-zinc-900/50 p-2 rounded border border-zinc-800/50">
+                        <p className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-600 mb-1">Payment Date/Time</p>
+                        <p className="text-[10px] sm:text-sm font-mono text-amber-600 dark:text-amber-400 break-all bg-white dark:bg-gray-800/60 p-2 rounded border border-slate-200 dark:border-gray-700/50">
                           {(() => {
                             try {
                               return new Date(selectedRequest.paidAt).toLocaleString('en-IN', {
@@ -1853,7 +1967,7 @@ export default function AdminRenewalServicePage() {
             </div>
 
             {/* Action Footer */}
-            <div className="p-4 bg-zinc-950/80 border-t border-white/5 flex gap-3 justify-end sticky bottom-0 z-10">
+            <div className="p-4 bg-slate-50 dark:bg-gray-900/80 border-t border-slate-200 dark:border-white/5 flex gap-3 justify-end sticky bottom-0 z-10">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -1886,18 +2000,18 @@ export default function AdminRenewalServicePage() {
         </Dialog>
 
         <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
-          <DialogContent className="w-[90%] sm:w-full max-w-md bg-zinc-950/95 border-zinc-800 shadow-2xl p-0 gap-0 rounded-2xl overflow-hidden">
+          <DialogContent className="w-[90%] sm:w-full max-w-md bg-white dark:bg-gray-900/95 border-slate-200 dark:border-gray-700 shadow-2xl p-0 gap-0 rounded-2xl overflow-hidden">
             <DialogTitle className="sr-only">Reject Renewal Request</DialogTitle>
             <DialogDescription className="sr-only">Provide a reason for rejecting this renewal request.</DialogDescription>
 
-            <div className="bg-gradient-to-r from-red-950/40 via-red-900/20 to-red-950/40 border-b border-red-500/20 p-6">
+            <div className="bg-red-50 dark:bg-gradient-to-r dark:from-red-950/40 dark:via-red-900/20 dark:to-red-950/40 border-b border-red-200 dark:border-red-500/20 p-6">
               <div className="flex items-center gap-3 mb-1">
-                <div className="h-10 w-10 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="h-5 w-5 text-red-500" />
+                <div className="h-10 w-10 rounded-full bg-red-100 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-500" />
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white">Reject Request</h3>
-                  <p className="text-zinc-400 text-xs sm:text-sm leading-tight">
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">Reject Request</h3>
+                  <p className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm leading-tight">
                     This action cannot be undone. Please provide a valid reason.
                   </p>
                 </div>
@@ -1906,24 +2020,24 @@ export default function AdminRenewalServicePage() {
 
             <div className="p-6 space-y-4">
               <div>
-                <Label className="text-zinc-300 text-xs sm:text-sm font-medium mb-2 block">Rejection Reason</Label>
+                <Label className="text-slate-700 dark:text-zinc-300 text-xs sm:text-sm font-medium mb-2 block">Rejection Reason</Label>
                 <Textarea
                   placeholder="e.g. Invalid payment receipt, Incorrect amount paid..."
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  className="bg-zinc-900/50 border-zinc-700 text-zinc-100 placeholder:text-zinc-600 focus:border-red-500/50 focus:ring-red-500/20 min-h-[120px] resize-none rounded-xl p-3 text-sm focus-visible:ring-1 focus-visible:ring-offset-0"
+                  className="bg-slate-50 dark:bg-gray-800/60 border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:border-red-500/50 focus:ring-red-500/20 min-h-[120px] resize-none rounded-xl p-3 text-sm focus-visible:ring-1 focus-visible:ring-offset-0"
                 />
               </div>
             </div>
 
-            <div className="p-4 bg-zinc-900/50 border-t border-white/5 flex gap-3 justify-end">
+            <div className="p-4 bg-slate-50 dark:bg-gray-800/60 border-t border-slate-200 dark:border-white/5 flex gap-3 justify-end">
               <Button
                 variant="outline"
                 onClick={() => {
                   setShowRejectDialog(false);
                   setRejectionReason('');
                 }}
-                className="bg-transparent border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 hover:border-zinc-600 text-xs sm:text-sm h-9"
+                className="bg-white dark:bg-transparent border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs sm:text-sm h-9"
               >
                 Cancel
               </Button>
@@ -1957,22 +2071,22 @@ export default function AdminRenewalServicePage() {
 
         {/* Export Payments Dialog */}
         <Dialog open={showExportDialog} onOpenChange={setShowExportDialog}>
-          <DialogContent className="w-[90%] sm:w-full max-w-md bg-zinc-950/95 border-zinc-800 shadow-2xl p-6 rounded-2xl overflow-hidden">
+          <DialogContent className="w-[90%] sm:w-full max-w-md bg-white dark:bg-gray-900/95 border-slate-200 dark:border-gray-700 shadow-2xl p-6 rounded-2xl overflow-hidden">
             <DialogHeader>
-              <DialogTitle className="text-white text-lg font-bold">Export Payment Data</DialogTitle>
-              <DialogDescription className="text-zinc-400 text-xs sm:text-sm">
+              <DialogTitle className="text-slate-900 dark:text-white text-lg font-bold">Export Payment Data</DialogTitle>
+              <DialogDescription className="text-slate-600 dark:text-zinc-400 text-xs sm:text-sm">
                 Select the academic session you want to export. The export covers payments made from July (start year) to June (end year).
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 my-4">
               <div>
-                <Label className="text-zinc-300 text-xs sm:text-sm font-medium mb-2 block">Academic Session</Label>
+                <Label className="text-slate-700 dark:text-zinc-300 text-xs sm:text-sm font-medium mb-2 block">Academic Session</Label>
                 <Select value={exportSession} onValueChange={setExportSession}>
-                  <SelectTrigger className="w-full bg-zinc-900 border-zinc-700 text-zinc-100 h-10 text-sm">
+                  <SelectTrigger className="w-full bg-slate-50 dark:bg-gray-800 border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 h-10 text-sm">
                     <SelectValue placeholder="Select a session" />
                   </SelectTrigger>
-                  <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-100">
+                  <SelectContent className="bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-700 text-slate-900 dark:text-zinc-100">
                     {exportSessionOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value} className="text-sm">
                         {opt.label}
@@ -1987,7 +2101,7 @@ export default function AdminRenewalServicePage() {
               <Button
                 variant="outline"
                 onClick={() => setShowExportDialog(false)}
-                className="bg-transparent border-zinc-700 text-zinc-400 hover:text-white hover:bg-zinc-800 hover:border-zinc-600 text-xs sm:text-sm h-9"
+                className="bg-white dark:bg-transparent border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs sm:text-sm h-9"
               >
                 Cancel
               </Button>

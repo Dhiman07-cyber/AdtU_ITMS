@@ -4,20 +4,17 @@ import NotificationCardV2 from "@/components/NotificationCardV2";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent } from "@/components/ui/card";
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger
-} from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useToast } from "@/contexts/toast-context";
 import {
 	Bell,
 	Inbox,
+	Loader2,
 	Plus,
 	RefreshCw,
+	Search,
 	Send,
 	ShieldCheck,
 	Truck
@@ -56,6 +53,7 @@ export default function ModeratorNotificationsPage() {
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Warm the lazy create/edit form chunk during idle time so first open is instant.
   useEffect(() => {
@@ -111,15 +109,23 @@ export default function ModeratorNotificationsPage() {
     else if (n.sender.userRole === 'driver') driverNotificationsCount.push(n);
   }
 
-  // Filtered list for the active tab
+  // Filtered list for the active tab + search query
   const filteredNotifications = (() => {
+    let baseList = receivedNotifications;
     switch (activeTab) {
-      case 'admin': return adminNotificationsCount;
-      case 'driver': return driverNotificationsCount;
-      case 'sent': return sentNotifications;
+      case 'admin': baseList = adminNotificationsCount; break;
+      case 'driver': baseList = driverNotificationsCount; break;
+      case 'sent': baseList = sentNotifications; break;
       case 'all':
-      default: return receivedNotifications;
+      default: baseList = receivedNotifications; break;
     }
+    if (!searchQuery.trim()) return baseList;
+    const q = searchQuery.toLowerCase();
+    return baseList.filter((n) =>
+      (n.title || '').toLowerCase().includes(q) ||
+      (n.content || '').toLowerCase().includes(q) ||
+      (n.sender?.userName || '').toLowerCase().includes(q)
+    );
   })();
 
   // Handlers
@@ -215,118 +221,152 @@ export default function ModeratorNotificationsPage() {
         </p>
       </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="all" value={activeTab} onValueChange={(v) => setActiveTab(v as TabType)} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 h-auto min-h-10 sm:h-10 p-1 bg-muted/60 dark:bg-zinc-900/60 border border-white/5 rounded-xl gap-0.5 sm:gap-1">
-          <TabsTrigger
-            value="all"
-            className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-all"
-          >
-            <Inbox className="h-3.5 w-3.5 shrink-0" />
-            <span>All</span>
-            {receivedNotifications.length > 0 && (
-              <Badge variant="secondary" className="ml-0.5 sm:ml-1 text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 h-4 min-w-4 flex items-center justify-center shrink-0 rounded-full font-bold">
-                {receivedNotifications.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger
-            value="admin"
-            className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-all"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">Admins</span>
-            <span className="hidden sm:inline">From Admins</span>
-            {adminNotificationsCount.length > 0 && (
-              <Badge variant="secondary" className="ml-0.5 sm:ml-1 text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 h-4 min-w-4 flex items-center justify-center shrink-0 rounded-full font-bold">
-                {adminNotificationsCount.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger
-            value="driver"
-            className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-all"
-          >
-            <Truck className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">Drivers</span>
-            <span className="hidden sm:inline">From Drivers</span>
-            {driverNotificationsCount.length > 0 && (
-              <Badge variant="secondary" className="ml-0.5 sm:ml-1 text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 h-4 min-w-4 flex items-center justify-center shrink-0 rounded-full font-bold">
-                {driverNotificationsCount.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger
-            value="sent"
-            className="flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 py-1.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-lg transition-all"
-          >
-            <Send className="h-3.5 w-3.5 shrink-0" />
-            <span>Sent</span>
-            {sentNotifications.length > 0 && (
-              <Badge variant="secondary" className="ml-0.5 sm:ml-1 text-[9px] sm:text-[10px] px-1 sm:px-1.5 py-0 h-4 min-w-4 flex items-center justify-center shrink-0 rounded-full font-bold">
-                {sentNotifications.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-        </TabsList>
+      {/* Main White Card (Feedback Management Nested Pattern) */}
+      <Card className="bg-white dark:bg-[#0d1117] border-[#D0D5DD] dark:border-gray-800 shadow-sm py-0 min-h-[calc(100dvh-130px)] flex flex-col">
+        <CardContent className="p-4 sm:p-5 space-y-4 flex-1 flex flex-col">
+          {/* Top Controls: Search Left + 4 Filter Tabs Right */}
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div className="relative flex-1 w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="Search notifications..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 h-9 text-xs sm:text-sm bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700 text-slate-900 dark:text-white"
+              />
+            </div>
 
-          {/* Tab Content */}
-          <TabsContent value={activeTab} className="mt-3 pt-4">
-            {loading && notifications.length === 0 ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-28 rounded-xl bg-card/40 border border-border/40 animate-pulse" />
-                ))}
+            <div className="flex w-full md:w-auto gap-1 bg-[#EAECEF] dark:bg-[#161b22] p-1 rounded-xl border border-[#D0D5DD] dark:border-gray-800 overflow-x-auto no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setActiveTab('all')}
+                className={cn(
+                  "flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                  activeTab === 'all'
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5"
+                )}
+              >
+                <Inbox className="h-3.5 w-3.5 shrink-0" />
+                <span>All</span>
+                {receivedNotifications.length > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 text-[10px] px-1.5 py-0 h-4 min-w-4 rounded-full font-bold">
+                    {receivedNotifications.length}
+                  </Badge>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className={cn(
+                  "flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                  activeTab === 'admin'
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5"
+                )}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Admins</span>
+                <span className="hidden sm:inline">From Admins</span>
+                {adminNotificationsCount.length > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 text-[10px] px-1.5 py-0 h-4 min-w-4 rounded-full font-bold">
+                    {adminNotificationsCount.length}
+                  </Badge>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('driver')}
+                className={cn(
+                  "flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                  activeTab === 'driver'
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5"
+                )}
+              >
+                <Truck className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Drivers</span>
+                <span className="hidden sm:inline">From Drivers</span>
+                {driverNotificationsCount.length > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 text-[10px] px-1.5 py-0 h-4 min-w-4 rounded-full font-bold">
+                    {driverNotificationsCount.length}
+                  </Badge>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('sent')}
+                className={cn(
+                  "flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                  activeTab === 'sent'
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5"
+                )}
+              >
+                <Send className="h-3.5 w-3.5 shrink-0" />
+                <span>Sent</span>
+                {sentNotifications.length > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 text-[10px] px-1.5 py-0 h-4 min-w-4 rounded-full font-bold">
+                    {sentNotifications.length}
+                  </Badge>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Content Area */}
+          {loading && notifications.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-16">
+              <Loader2 className="h-10 w-10 animate-spin text-blue-600 dark:text-blue-500 mb-4" />
+              <p className="text-slate-500 dark:text-gray-400 text-sm">Loading notifications...</p>
+            </div>
+          ) : filteredNotifications.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-16 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-[#161b22] dark:to-[#1c2128] border border-slate-300/80 dark:border-gray-700/60">
+              <div className="h-14 w-14 bg-white/90 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 border border-slate-200 dark:border-gray-700 shadow-xs">
+                {activeTab === 'admin' ? (
+                  <ShieldCheck className="h-6 w-6 text-slate-500 dark:text-zinc-400" />
+                ) : activeTab === 'driver' ? (
+                  <Truck className="h-6 w-6 text-slate-500 dark:text-zinc-400" />
+                ) : activeTab === 'sent' ? (
+                  <Send className="h-6 w-6 text-slate-500 dark:text-zinc-400" />
+                ) : (
+                  <Inbox className="h-6 w-6 text-slate-500 dark:text-zinc-400" />
+                )}
               </div>
-            ) : filteredNotifications.length === 0 ? (
-              <Card>
-                <CardContent className="py-30">
-                  <div className="text-center">
-                    <div className="mx-auto w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
-                      {activeTab === 'admin' ? (
-                        <ShieldCheck className="h-5 w-5 text-gray-400" />
-                      ) : activeTab === 'driver' ? (
-                        <Truck className="h-5 w-5 text-gray-400" />
-                      ) : activeTab === 'sent' ? (
-                        <Send className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <Inbox className="h-5 w-5 text-gray-400" />
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-                      {activeTab === 'admin'
-                        ? 'No notifications from admins'
-                        : activeTab === 'driver'
-                          ? 'No notifications from drivers'
-                          : activeTab === 'sent'
-                            ? 'No sent notifications'
-                            : 'No notifications yet'}
-                    </p>
-                    {activeTab === 'all' && (
-                      <Button onClick={() => setCreateDialogOpen(true)} className="h-8 text-xs">
-                        Create your first notification
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-3">
-                {filteredNotifications.map((notification) => (
-                  <div key={notification.id} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 100px' }}>
-                    <NotificationCardV2
-                      notification={notification}
-                      onMarkAsRead={handleMarkAsRead}
-                      onEdit={handleEdit}
-                      onDeleteGlobally={handleDeleteGlobally}
-                      onRefresh={refresh}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+              <h3 className="text-base font-semibold text-slate-800 dark:text-gray-200">
+                {searchQuery.trim()
+                  ? 'No matching notifications'
+                  : activeTab === 'admin'
+                    ? 'No notifications from admins'
+                    : activeTab === 'driver'
+                      ? 'No notifications from drivers'
+                      : activeTab === 'sent'
+                        ? 'No sent notifications'
+                        : 'No notifications yet'}
+              </h3>
+              <p className="text-slate-600 dark:text-gray-400 mt-1 text-xs sm:text-sm max-w-xs text-center">
+                {searchQuery.trim()
+                  ? 'Try adjusting your search keywords.'
+                  : 'Notifications will appear here once received or sent.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredNotifications.map((notification) => (
+                <div key={notification.id} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 100px' }}>
+                  <NotificationCardV2
+                    notification={notification}
+                    onMarkAsRead={handleMarkAsRead}
+                    onEdit={handleEdit}
+                    onDeleteGlobally={handleDeleteGlobally}
+                    onRefresh={refresh}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
         {/* Create Notification Dialog — mounted only when opened to defer its chunk */}
         {createDialogOpen && (

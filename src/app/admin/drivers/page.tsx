@@ -301,6 +301,12 @@ export default function AdminDriversHub() {
     }
   };
 
+  useEffect(() => {
+    const onExport = () => handleExportDrivers();
+    window.addEventListener("itms:drivers-export", onExport);
+    return () => window.removeEventListener("itms:drivers-export", onExport);
+  });
+
   // Role-Specific Metrics: Drivers
   const metrics = useMemo(() => {
     let total = drivers.length;
@@ -439,8 +445,8 @@ export default function AdminDriversHub() {
   if (authLoading && !currentUser) {
     return (
       <div className="itms-admin-container space-y-6 animate-pulse">
-        <div className="h-10 w-64 bg-slate-200 dark:bg-zinc-800 rounded-md" />
-        <div className="h-64 bg-slate-100 dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800" />
+        <div className="h-10 w-64 bg-slate-200 dark:bg-gray-800 rounded-md" />
+        <div className="h-64 bg-slate-100 dark:bg-gray-900 rounded-xl border border-slate-200 dark:border-gray-800" />
       </div>
     );
   }
@@ -470,94 +476,84 @@ export default function AdminDriversHub() {
 
           {/* Desktop Toolbar */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
-            <Link href="/admin/drivers/add">
-              <Button className="bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 shadow-sm transition-all duration-200 hover:scale-105 hover:shadow-lg rounded-lg px-3 py-1.5 text-xs h-9 cursor-pointer gap-1.5">
-                <Plus className="h-4 w-4" />
-                <span>Add Driver</span>
-              </Button>
-            </Link>
-            <ExportButton
-              onClick={handleExportDrivers}
-              label="Export"
-              className="h-9 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
-            />
             <Button
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="h-9 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
+              className="group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RefreshCw
                 className={cn(
                   "h-3.5 w-3.5 transition-transform duration-500",
-                  isRefreshing && "animate-spin"
+                  isRefreshing ? "animate-spin" : "group-hover:rotate-180"
                 )}
               />
               <span>Refresh</span>
             </Button>
+            <ExportButton onClick={handleExportDrivers} />
           </div>
         </div>
 
         {/* ── TOP 4 ROLE-SPECIFIC CONTROL CARDS (DRIVERS) ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mt-4 sm:mt-5">
-          <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-            <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-              <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shrink-0 sm:order-2">
+          <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+            <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+              <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shrink-0">
                 <Users className="w-4 h-4" />
               </div>
-              <div className="min-w-0 flex-1 sm:order-1">
+              <div className="min-w-0 w-full">
                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                   Total Drivers
                 </p>
-                <p className="text-base sm:text-xl md:text-2xl font-black text-foreground mt-0.5 leading-tight">
+                <p className="text-base sm:text-lg md:text-xl font-black text-foreground mt-0.5 leading-tight">
                   {metrics.total}
                 </p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-            <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0 sm:order-2">
+          <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+            <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
-              <div className="min-w-0 flex-1 sm:order-1">
+              <div className="min-w-0 w-full">
                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                   Active Access
                 </p>
-                <p className="text-base sm:text-xl md:text-2xl font-black text-emerald-500 mt-0.5 leading-tight">
+                <p className="text-base sm:text-lg md:text-xl font-black text-emerald-500 mt-0.5 leading-tight">
                   {metrics.activeCount}
                 </p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-            <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0 sm:order-2">
+          <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+            <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shrink-0">
                 <UserX className="w-4 h-4" />
               </div>
-              <div className="min-w-0 flex-1 sm:order-1">
+              <div className="min-w-0 w-full">
                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                   Access Suspended
                 </p>
-                <p className="text-base sm:text-xl md:text-2xl font-black text-rose-500 mt-0.5 leading-tight">
+                <p className="text-base sm:text-lg md:text-xl font-black text-rose-500 mt-0.5 leading-tight">
                   {metrics.suspendedCount}
                 </p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-white/60 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-            <CardContent className="p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:justify-between">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20 shrink-0 sm:order-2">
+          <Card className="bg-white dark:bg-gray-900 border-border shadow-xs py-0">
+            <CardContent className="p-2.5 sm:p-3 flex flex-col items-center justify-center text-center gap-1">
+              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20 shrink-0">
                 <Bus className="w-4 h-4" />
               </div>
-              <div className="min-w-0 flex-1 sm:order-1">
+              <div className="min-w-0 w-full">
                 <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
                   Fleet Assigned
                 </p>
-                <p className="text-base sm:text-xl md:text-2xl font-black text-purple-500 mt-0.5 leading-tight">
+                <p className="text-base sm:text-lg md:text-xl font-black text-purple-500 mt-0.5 leading-tight">
                   {metrics.assignedCount}
                 </p>
               </div>
@@ -567,7 +563,7 @@ export default function AdminDriversHub() {
       </div>
 
       {/* ── SEARCH & FILTERS ── */}
-      <Card className="bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+      <Card className="bg-white dark:bg-gray-900 border-border shadow-sm">
         <CardContent className="p-4 space-y-4">
           <div className="flex flex-col md:flex-row gap-3">
             {/* Search Input */}
@@ -581,7 +577,7 @@ export default function AdminDriversHub() {
                 placeholder="Search drivers by name, phone, employee ID, license, assigned bus..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 pr-24 h-9 text-xs w-full bg-slate-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700/60 rounded-lg"
+                className="pl-9 pr-24 h-9 text-xs w-full bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700 rounded-lg"
               />
               <div className="absolute right-2.5 top-2 flex items-center gap-1.5">
                 {isServerFallback && (
@@ -603,10 +599,10 @@ export default function AdminDriversHub() {
             {/* Filter Dropdowns */}
             <div className="grid grid-cols-2 md:flex items-center gap-2">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-9 text-xs w-full md:w-[135px] bg-slate-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700/60">
+                <SelectTrigger className="h-9 text-xs w-full md:w-[135px] bg-slate-50 dark:bg-gray-800/70 border-zinc-200 dark:border-gray-700/60">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
-                <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                <SelectContent className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800">
                   <SelectItem value="all" className="text-xs">
                     All Statuses
                   </SelectItem>
@@ -620,10 +616,10 @@ export default function AdminDriversHub() {
               </Select>
 
               <Select value={assignmentFilter} onValueChange={setAssignmentFilter}>
-                <SelectTrigger className="h-9 text-xs w-full md:w-[145px] bg-slate-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700/60">
+                <SelectTrigger className="h-9 text-xs w-full md:w-[145px] bg-slate-50 dark:bg-gray-800/70 border-zinc-200 dark:border-gray-700/60">
                   <SelectValue placeholder="Fleet Role" />
                 </SelectTrigger>
-                <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                <SelectContent className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800">
                   <SelectItem value="all" className="text-xs">
                     All Drivers
                   </SelectItem>
@@ -637,10 +633,10 @@ export default function AdminDriversHub() {
               </Select>
 
               <Select value={experienceFilter} onValueChange={setExperienceFilter}>
-                <SelectTrigger className="h-9 text-xs w-full md:w-[130px] bg-slate-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700/60">
+                <SelectTrigger className="h-9 text-xs w-full md:w-[130px] bg-slate-50 dark:bg-gray-800/70 border-zinc-200 dark:border-gray-700/60">
                   <SelectValue placeholder="Experience" />
                 </SelectTrigger>
-                <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                <SelectContent className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800">
                   <SelectItem value="all" className="text-xs">
                     All Experience
                   </SelectItem>
@@ -681,7 +677,7 @@ export default function AdminDriversHub() {
           </div>
 
           {/* ── DRIVERS TABLE ── */}
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs relative">
+          <div className="rounded-xl border border-slate-300/80 dark:border-gray-800 bg-[#EEF1F4] dark:bg-transparent overflow-hidden shadow-xs relative">
             {isPaginating && (
               <div className="absolute top-0 left-0 right-0 z-20 h-1 bg-blue-500/10 dark:bg-blue-400/10 overflow-hidden">
                 <div className="animate-progress w-full h-full bg-blue-500 dark:bg-blue-400 origin-left-right" />
@@ -697,8 +693,8 @@ export default function AdminDriversHub() {
                   <col className="w-[12%]" />
                   <col className="w-[8%]" />
                 </colgroup>
-                <TableHeader className="bg-slate-50 dark:bg-zinc-800/50">
-                  <TableRow className="h-9 border-b border-zinc-200 dark:border-zinc-800">
+                <TableHeader className="bg-[#E3E7EC] dark:bg-gray-800/50">
+                  <TableRow className="h-9 border-b border-zinc-200 dark:border-gray-800">
                     <TableHead className="w-[26%] text-[11px] font-bold py-2">Driver</TableHead>
                     <TableHead className="w-[18%] text-[11px] font-bold py-2">Contact Details</TableHead>
                     <TableHead className="w-[18%] text-[11px] font-bold py-2">Employee & License</TableHead>
@@ -735,7 +731,7 @@ export default function AdminDriversHub() {
                       return (
                         <TableRow
                           key={driver.id}
-                          className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition-colors border-b border-zinc-100 dark:border-zinc-800/60"
+                          className="hover:bg-slate-50/60 dark:hover:bg-gray-800/40 transition-colors border-b border-zinc-100 dark:border-gray-800/60"
                         >
                           {/* Driver Name & Email */}
                           <TableCell className="py-2.5 overflow-hidden">
@@ -744,7 +740,7 @@ export default function AdminDriversHub() {
                                 src={safeImageSrc(driver.profilePhotoUrl)}
                                 name={driver.name || driver.fullName}
                                 size="sm"
-                                className="flex-shrink-0 border border-zinc-200 dark:border-zinc-700"
+                                className="flex-shrink-0 border border-zinc-200 dark:border-gray-700"
                               />
                               <div className="min-w-0 flex-1">
                                 <div className="text-xs font-bold text-foreground truncate">
@@ -840,19 +836,19 @@ export default function AdminDriversHub() {
                                 <DropdownMenuTrigger asChild>
                                   <Button
                                     variant="ghost"
-                                    className="h-7 w-7 p-0 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg"
+                                    className="h-7 w-7 p-0 cursor-pointer hover:bg-zinc-100 dark:hover:bg-gray-800 rounded-lg"
                                   >
                                     <MoreHorizontal className="h-3.5 w-3.5" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent
                                   align="end"
-                                  className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-xl rounded-xl w-48 p-1"
+                                  className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800 shadow-xl rounded-xl w-48 p-1"
                                 >
                                   <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase px-2 py-1">
                                     Driver Controls
                                   </DropdownMenuLabel>
-                                  <DropdownMenuSeparator className="bg-zinc-100 dark:bg-zinc-800" />
+                                  <DropdownMenuSeparator className="bg-zinc-100 dark:bg-gray-800" />
                                   <DropdownMenuItem
                                     onClick={() => handleToggleStatus(driver)}
                                     className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
@@ -887,7 +883,7 @@ export default function AdminDriversHub() {
                                       Edit Profile
                                     </Link>
                                   </DropdownMenuItem>
-                                  <DropdownMenuSeparator className="bg-zinc-100 dark:bg-zinc-800" />
+                                  <DropdownMenuSeparator className="bg-zinc-100 dark:bg-gray-800" />
                                   <DropdownMenuItem
                                     onClick={() =>
                                       setDeleteItem({
@@ -914,7 +910,7 @@ export default function AdminDriversHub() {
 
             {/* Pagination Footer */}
             {filteredDrivers.length > 0 && (
-              <div className="pt-3 pb-2.5 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-200/60 dark:border-zinc-800/60 px-4 bg-white dark:bg-zinc-900/50">
+              <div className="pt-3 pb-2.5 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-zinc-200/60 dark:border-gray-800/60 px-4 bg-white dark:bg-gray-900/50">
                 <div className="text-xs text-zinc-500 dark:text-zinc-400 font-mono">
                   Showing{" "}
                   <strong className="text-zinc-700 dark:text-zinc-200 font-semibold">
@@ -934,13 +930,13 @@ export default function AdminDriversHub() {
                     size="sm"
                     onClick={handlePrevPage}
                     disabled={validatedPage <= 1 || isPaginating}
-                    className="text-xs border bg-white dark:bg-zinc-800 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-700/80 rounded-lg px-3 h-8 cursor-pointer flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="text-xs border bg-white dark:bg-gray-800 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-700/80 rounded-lg px-3 h-8 cursor-pointer flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>Previous</span>
                   </Button>
 
-                  <div className="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-800/80 text-[11px] font-medium font-mono text-zinc-700 dark:text-zinc-300 border border-zinc-200/50 dark:border-zinc-700/50">
+                  <div className="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-gray-800/80 text-[11px] font-medium font-mono text-zinc-700 dark:text-zinc-300 border border-zinc-200/50 dark:border-gray-700/50">
                     Page {validatedPage} of {totalPages}
                   </div>
 
@@ -950,7 +946,7 @@ export default function AdminDriversHub() {
                     size="sm"
                     onClick={handleNextPage}
                     disabled={validatedPage >= totalPages || isPaginating}
-                    className="text-xs border bg-white dark:bg-zinc-800 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-700/80 rounded-lg px-3 h-8 cursor-pointer flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="text-xs border bg-white dark:bg-gray-800 text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-700/80 rounded-lg px-3 h-8 cursor-pointer flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {isPaginating ? (
                       <>
@@ -976,15 +972,15 @@ export default function AdminDriversHub() {
         open={Boolean(statusConfirmItem)}
         onOpenChange={(open) => !open && setStatusConfirmItem(null)}
       >
-        <DialogContent className="bg-slate-900 border-zinc-800 text-slate-100 max-w-md">
+        <DialogContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-gray-800 text-slate-900 dark:text-slate-100 max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
               <div
                 className={cn(
                   "p-2.5 rounded-xl border",
                   statusConfirmItem?.targetStatus === "suspended"
-                    ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                    : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    ? "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30"
+                    : "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                 )}
               >
                 {statusConfirmItem?.targetStatus === "suspended" ? (
@@ -993,23 +989,23 @@ export default function AdminDriversHub() {
                   <UserCheck className="w-5 h-5" />
                 )}
               </div>
-              <DialogTitle className="text-base font-bold text-white">
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
                 {statusConfirmItem?.targetStatus === "suspended"
                   ? "Revoke Driver Portal Access"
                   : "Restore Driver Portal Access"}
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-slate-400 pt-2">
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-2">
               {statusConfirmItem?.targetStatus === "suspended" ? (
                 <>
                   Are you sure you want to temporarily revoke portal access for{" "}
-                  <strong className="text-white">{statusConfirmItem?.name}</strong>? They will be
+                  <strong className="text-slate-900 dark:text-white">{statusConfirmItem?.name}</strong>? They will be
                   immediately blocked from starting trips, scanning passes, or viewing driver interfaces.
                 </>
               ) : (
                 <>
                   Restore portal access for{" "}
-                  <strong className="text-white">{statusConfirmItem?.name}</strong>? Their operational
+                  <strong className="text-slate-900 dark:text-white">{statusConfirmItem?.name}</strong>? Their operational
                   privileges will resume immediately.
                 </>
               )}
@@ -1022,7 +1018,7 @@ export default function AdminDriversHub() {
               size="sm"
               onClick={() => setStatusConfirmItem(null)}
               disabled={updatingStatus}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700 text-xs"
+              className="bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-gray-700 text-xs"
             >
               Cancel
             </Button>
@@ -1055,17 +1051,17 @@ export default function AdminDriversHub() {
 
       {/* ── DELETE DRIVER MODAL ── */}
       <Dialog open={Boolean(deleteItem)} onOpenChange={(open) => !open && setDeleteItem(null)}>
-        <DialogContent className="bg-slate-900 border-zinc-800 text-slate-100 max-w-md">
+        <DialogContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-gray-800 text-slate-900 dark:text-slate-100 max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30">
+              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <DialogTitle className="text-base font-bold text-white">Delete Driver Profile</DialogTitle>
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">Delete Driver Profile</DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-slate-400 pt-2">
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-2">
               Are you sure you want to permanently delete{" "}
-              <strong className="text-white">{deleteItem?.name}</strong>? This action will remove
+              <strong className="text-slate-900 dark:text-white">{deleteItem?.name}</strong>? This action will remove
               all driver profile records and assignments permanently.
             </DialogDescription>
           </DialogHeader>
@@ -1076,7 +1072,7 @@ export default function AdminDriversHub() {
               size="sm"
               onClick={() => setDeleteItem(null)}
               disabled={isDeleting}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700 text-xs"
+              className="bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-gray-700 text-xs"
             >
               Cancel
             </Button>

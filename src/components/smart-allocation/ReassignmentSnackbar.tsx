@@ -57,7 +57,7 @@ interface ReassignmentSnackbarProps {
  * - Auto-dismiss after countdown (finalizes changes)
  *
  * Features:
- * - Neon purple animated progress bar
+ * - Neon blue animated progress bar
  * - Dark glassmorphism design
  * - Smooth entrance/exit animations
  * - Clear countdown timer
@@ -143,14 +143,14 @@ export default function ReassignmentSnackbar({
           className="fixed bottom-6 right-6 z-[9999]"
         >
           {/* Backdrop blur glow */}
-          <div className="absolute inset-0 bg-purple-500/20 blur-xl rounded-2xl" />
+          <div className="absolute inset-0 bg-blue-500/20 blur-xl rounded-2xl" />
 
           {/* Main Card */}
-          <div className="relative bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/50 rounded-2xl shadow-2xl shadow-purple-500/10 overflow-hidden min-w-[380px]">
+          <div className="relative bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/50 rounded-2xl shadow-2xl shadow-blue-500/10 overflow-hidden min-w-[380px]">
             {/* Animated Progress Bar */}
             <div className="absolute top-0 left-0 right-0 h-1 bg-zinc-800">
               <motion.div
-                className="h-full bg-gradient-to-r from-purple-500 via-pink-500 to-purple-500 relative overflow-hidden"
+                className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-500 relative overflow-hidden"
                 initial={{ width: "100%" }}
                 animate={{ width: `${progressPercentage}%` }}
                 transition={{ duration: 1, ease: "linear" }}
@@ -165,7 +165,7 @@ export default function ReassignmentSnackbar({
               {/* Header */}
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
                     <Check className="w-5 h-5 text-white" />
                   </div>
                   <div>
@@ -181,9 +181,9 @@ export default function ReassignmentSnackbar({
 
                 {/* Timer */}
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-zinc-800/80 rounded-lg border border-zinc-700/50">
-                  <Clock className="w-3.5 h-3.5 text-purple-400" />
+                  <Clock className="w-3.5 h-3.5 text-blue-400" />
                   <motion.span
-                    className="text-sm font-mono font-bold text-purple-400 min-w-[2.5rem] text-center"
+                    className="text-sm font-mono font-bold text-blue-400 min-w-[2.5rem] text-center"
                     key={secondsRemaining}
                     initial={{ scale: 1.2 }}
                     animate={{ scale: 1 }}
@@ -201,7 +201,7 @@ export default function ReassignmentSnackbar({
                   <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-zinc-300 leading-relaxed">
                     Changes auto-finalize in{" "}
-                    <span className="font-bold text-purple-400">
+                    <span className="font-bold text-blue-400">
                       {Math.floor(secondsRemaining / 60)}:
                       {String(secondsRemaining % 60).padStart(2, "0")}
                     </span>
@@ -245,9 +245,9 @@ export default function ReassignmentSnackbar({
                   disabled={isReverting}
                   className={cn(
                     "flex-1 h-9 text-xs font-semibold",
-                    "bg-gradient-to-r from-purple-600 to-pink-600",
-                    "hover:from-purple-700 hover:to-pink-700",
-                    "text-white shadow-lg shadow-purple-500/20",
+                    "bg-gradient-to-r from-blue-600 to-indigo-600",
+                    "hover:from-blue-700 hover:to-indigo-700",
+                    "text-white shadow-lg shadow-blue-500/20",
                     "transition-all duration-200",
                   )}
                 >
@@ -258,8 +258,8 @@ export default function ReassignmentSnackbar({
             </div>
 
             {/* Decorative corner glow */}
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-purple-500/20 rounded-full blur-2xl pointer-events-none" />
-            <div className="absolute -bottom-8 -left-8 w-20 h-20 bg-pink-500/15 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute -top-8 -right-8 w-24 h-24 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-8 -left-8 w-20 h-20 bg-indigo-500/15 rounded-full blur-2xl pointer-events-none" />
           </div>
         </motion.div>
       )}

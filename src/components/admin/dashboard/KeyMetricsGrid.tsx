@@ -50,8 +50,8 @@ const MetricCard = ({
 
   return (
     <Card className={cn(
-      "relative overflow-hidden group transition-all duration-500 hover:cursor-pointer",
-      theme === 'dark' ? "border-white/5 bg-[#0a0b14] hover:bg-[#0f101f]" : "border-[#E5E7EB] bg-white hover:bg-gray-50",
+      "relative overflow-hidden group transition-all duration-500 hover:cursor-pointer shadow-md shadow-slate-900/5",
+      theme === 'dark' ? "border-white/5 bg-[#11192C] hover:bg-[#162038]" : "border-[#CFD6DF] bg-[#F7F9FB] hover:bg-[#F2F5F8]",
       className
     )}>
       <CardContent className="p-2 md:p-2.5 flex flex-col items-center justify-center text-center">
@@ -65,10 +65,10 @@ const MetricCard = ({
         </div>
 
         <div className="space-y-0.5 w-full">
-          <h3 className={cn("text-[10px] font-bold", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>{title}</h3>
+          <h3 className={cn("text-[10px] font-bold", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#475569]")}>{title}</h3>
           <div className="flex flex-col items-center">
-            <span className={cn("text-2xl font-bold", theme === 'dark' ? "text-white" : "text-[#111827]")}>{value}</span>
-            {subValue && <span className={cn("text-[10px] font-semibold", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>{subValue}</span>}
+            <span className={cn("text-2xl font-bold", theme === 'dark' ? "text-[#E4E6EB]" : "text-[#1E293B]")}>{value}</span>
+            {subValue && <span className={cn("text-[10px] font-semibold", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#64748B]")}>{subValue}</span>}
           </div>
         </div>
 
@@ -85,8 +85,8 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-9 gap-3 mb-8">
       {/* Primary Revenue/Payment Card - Spans 5/9 columns (~55%) and 2 rows on large screens */}
       <Card className={cn(
-        "md:col-span-2 lg:col-span-5 lg:row-span-2 relative overflow-hidden group shadow-2xl transition-all duration-500 min-h-[220px] md:min-h-0",
-        theme === 'dark' ? "border-white/5 bg-[#0a0b14] hover:bg-[#0f101f]" : "border-[#E5E7EB] bg-white hover:bg-gray-50"
+        "md:col-span-2 lg:col-span-5 lg:row-span-2 relative overflow-hidden group shadow-lg shadow-slate-900/5 dark:shadow-2xl transition-all duration-500 min-h-[220px] md:min-h-0",
+        theme === 'dark' ? "border-white/5 bg-[#11192C] hover:bg-[#162038]" : "border-[#CFD6DF] bg-[#F7F9FB] hover:bg-[#F2F5F8]"
       )}>
         {/* Background Watermark - Scaled down and opacity lowered on mobile to prevent overlap */}
         <div className="absolute top-12 sm:top-16 right-0 p-3 sm:p-8 opacity-5 sm:opacity-10 pointer-events-none select-none overflow-hidden group-hover:opacity-15 transition-opacity">
@@ -105,7 +105,7 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
                 theme === 'dark' ? "bg-emerald-500/10 border-emerald-500/20" : "bg-emerald-50 border-emerald-200"
               )}>
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-bold text-emerald-400">
+                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                   {role === 'admin' ? 'Real-time Revenue' : 'Payment Processing'}
                 </span>
               </div>
@@ -121,12 +121,12 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
             </div>
 
             <div className="space-y-1">
-              <h3 className={cn("text-xs sm:text-sm font-bold", theme === 'dark' ? "text-slate-400" : "text-[#6B7280]")}>
+              <h3 className={cn("text-xs sm:text-sm font-bold", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#475569]")}>
                 {role === 'admin' ? 'Total Cumulative Revenue' : 'Online vs Offline Preference'}
               </h3>
               <div className="flex items-baseline gap-4">
                 {role === 'admin' ? (
-                  <span className={cn("text-3xl sm:text-3xl md:text-4xl font-bold tracking-tight", theme === 'dark' ? "text-white" : "text-[#111827]")}>
+                  <span className={cn("text-3xl sm:text-3xl md:text-4xl font-bold tracking-tight", theme === 'dark' ? "text-[#E4E6EB]" : "text-[#1E293B]")}>
                     {stats.totalRevenue ? stats.totalRevenue.toLocaleString('en-IN', {
                       style: 'currency',
                       currency: 'INR',
@@ -136,12 +136,12 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
                 ) : (
                   <div className="flex items-center gap-6">
                     <div className="flex flex-col">
-                      <span className="text-2xl sm:text-3xl font-bold text-indigo-400">{stats.onlinePayments || 0}</span>
+                      <span className="text-2xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400">{stats.onlinePayments || 0}</span>
                       <span className={cn("text-[10px] font-bold", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Online</span>
                     </div>
                     <div className={cn("h-8 sm:h-10 w-px mx-2", theme === 'dark' ? "bg-white/10" : "bg-[#E5E7EB]")} />
                     <div className="flex flex-col">
-                      <span className="text-2xl sm:text-3xl font-bold text-emerald-400">{stats.offlinePayments || 0}</span>
+                      <span className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400">{stats.offlinePayments || 0}</span>
                       <span className={cn("text-[10px] font-bold", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Offline</span>
                     </div>
                   </div>
@@ -153,29 +153,29 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
           {/* Metrics Grid: 3 balanced columns on mobile so all 3 items stay in 1 row */}
           <div className={cn("grid grid-cols-3 gap-2 sm:gap-3 mt-4 sm:mt-4 pt-3 sm:pt-3 border-t", theme === 'dark' ? "border-white/5" : "border-[#E5E7EB]")}>
             <div className="space-y-0.5 sm:space-y-1 hover:cursor-pointer min-w-0">
-              <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>System Bus Fee</span>
-              <div className={cn("text-sm sm:text-xl font-bold truncate", theme === 'dark' ? "text-white" : "text-[#111827]")}>₹{typeof stats.systemBusFee === 'number' ? stats.systemBusFee.toLocaleString('en-IN') : '...'}</div>
+              <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-[#B0B3B8]" : "text-[#475569]")}>System Bus Fee</span>
+              <div className={cn("text-sm sm:text-xl font-bold truncate", theme === 'dark' ? "text-[#E4E6EB]" : "text-[#1E293B]")}>₹{typeof stats.systemBusFee === 'number' ? stats.systemBusFee.toLocaleString('en-IN') : '...'}</div>
             </div>
             {role === 'admin' ? (
               <>
                 <div className="space-y-0.5 sm:space-y-1 hover:cursor-pointer min-w-0">
                   <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Online Payments</span>
-                  <div className="text-sm sm:text-xl font-bold text-indigo-400 truncate">{stats.onlinePayments || 0}</div>
+                  <div className="text-sm sm:text-xl font-bold text-indigo-600 dark:text-indigo-400 truncate">{stats.onlinePayments || 0}</div>
                 </div>
                 <div className="space-y-0.5 sm:space-y-1 hover:cursor-pointer min-w-0">
                   <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Offline Payments</span>
-                  <div className="text-sm sm:text-xl font-bold text-emerald-400 truncate">{stats.offlinePayments || 0}</div>
+                  <div className="text-sm sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 truncate">{stats.offlinePayments || 0}</div>
                 </div>
               </>
             ) : (
               <>
                 <div className="space-y-0.5 sm:space-y-1 min-w-0">
                   <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Currency</span>
-                  <div className="text-sm sm:text-xl font-bold text-cyan-400 truncate">INR</div>
+                  <div className="text-sm sm:text-xl font-bold text-cyan-600 dark:text-cyan-400 truncate">INR</div>
                 </div>
                 <div className="space-y-0.5 sm:space-y-1 min-w-0">
                   <span className={cn("text-[9px] sm:text-[10px] font-bold truncate block", theme === 'dark' ? "text-slate-500" : "text-[#6B7280]")}>Payment Gateway</span>
-                  <div className="text-sm sm:text-xl font-bold text-orange-400 truncate">Razorpay</div>
+                  <div className="text-sm sm:text-xl font-bold text-orange-600 dark:text-orange-400 truncate">Razorpay</div>
                 </div>
               </>
             )}
@@ -216,7 +216,7 @@ export default function KeyMetricsGrid({ stats, role = 'admin' }: { stats: Dashb
         value={stats.totalDrivers}
         subValue="Operational"
         icon={UserCheck}
-        color="bg-gradient-to-br from-indigo-600 to-purple-600 shadow-indigo-600/20"
+        color="bg-gradient-to-br from-indigo-600 to-blue-600 shadow-indigo-600/20"
         className="lg:col-span-2"
       />
     </div>

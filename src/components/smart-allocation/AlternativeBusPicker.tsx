@@ -106,9 +106,9 @@ export default function AlternativeBusPicker({
         className="max-w-xl bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 p-0 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden"
       >
         {/* Header — same gradient as ReassignmentPanel */}
-        <DialogHeader className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-r from-purple-50 via-pink-50 to-purple-50 dark:from-purple-950/30 dark:via-pink-950/30 dark:to-purple-950/30 flex-shrink-0">
+        <DialogHeader className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-blue-950/30 dark:via-indigo-950/30 dark:to-blue-950/30 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg">
               <Bus className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -118,7 +118,7 @@ export default function AlternativeBusPicker({
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 <span className="font-semibold text-zinc-700 dark:text-zinc-300">{currentBus.busNumber}</span> is full for{" "}
                 <span className="font-semibold">{applicantName}</span>
-                {applicantStopName ? <> at <MapPin className="w-3 h-3 inline text-purple-500" /> {applicantStopName}</> : ""}
+                {applicantStopName ? <> at <MapPin className="w-3 h-3 inline text-blue-500" /> {applicantStopName}</> : ""}
               </p>
             </div>
           </div>
@@ -156,8 +156,8 @@ export default function AlternativeBusPicker({
                   className={cn(
                     "group relative transition-all duration-300 rounded-xl p-4 shadow-lg border cursor-pointer",
                     selectedBusId === bus.id
-                      ? "border-purple-500 bg-purple-500/5 shadow-[0_0_20px_-5px_rgba(168,85,247,0.25)] dark:bg-purple-950/20 dark:border-purple-500"
-                      : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800/80 hover:border-purple-500/50 hover:shadow-[0_0_20px_-5px_rgba(168,85,247,0.15)]"
+                      ? "border-blue-500 bg-blue-500/5 shadow-[0_0_20px_-5px_rgba(168,85,247,0.25)] dark:bg-blue-950/20 dark:border-blue-500"
+                      : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800/80 hover:border-blue-500/50 hover:shadow-[0_0_20px_-5px_rgba(168,85,247,0.15)]"
                   )}
                   onClick={() => !submitting && handleSelect(bus.id)}
                 >
@@ -167,8 +167,8 @@ export default function AlternativeBusPicker({
                       <div className={cn(
                         "w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg border transition-colors",
                         selectedBusId === bus.id
-                          ? "bg-purple-500 border-purple-400 text-white"
-                          : "bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-purple-500 group-hover:text-purple-400"
+                          ? "bg-blue-500 border-blue-400 text-white"
+                          : "bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-blue-500 group-hover:text-blue-400"
                       )}>
                         {selectedBusId === bus.id ? (
                           <Check className="w-5 h-5" />
@@ -216,8 +216,8 @@ export default function AlternativeBusPicker({
                       className={cn(
                         "h-8 text-[11px] font-bold shadow-sm transition-all",
                         selectedBusId === bus.id
-                          ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white border-0"
-                          : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:border-purple-400 hover:text-purple-600 dark:hover:text-purple-400"
+                          ? "bg-gradient-to-r from-blue-600 to-indigo-500 text-white border-0"
+                          : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400"
                       )}
                     >
                       {selectedBusId === bus.id ? "Staging…" : "Select"}
@@ -258,7 +258,7 @@ export default function AlternativeBusPicker({
                           ? "bg-red-500"
                           : loadPercent > 70
                             ? "bg-amber-500"
-                            : "bg-gradient-to-r from-purple-600 to-pink-500"
+                            : "bg-gradient-to-r from-blue-600 to-indigo-500"
                       )}
                     />
                   </div>

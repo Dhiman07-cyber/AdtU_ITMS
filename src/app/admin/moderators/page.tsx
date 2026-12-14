@@ -655,25 +655,24 @@ export default function ModeratorManagementHub() {
                 <span>Add Moderator</span>
               </Button>
             </Link>
-            <ExportButton
-              onClick={handleExportModerators}
-              label="Export"
-              className="h-9 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
-            />
             <Button
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="h-9 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
+              className="group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RefreshCw
                 className={cn(
                   "h-3.5 w-3.5 transition-transform duration-500",
-                  isRefreshing && "animate-spin"
+                  isRefreshing ? "animate-spin" : "group-hover:rotate-180"
                 )}
               />
               <span>Refresh</span>
             </Button>
+            <ExportButton
+              onClick={handleExportModerators}
+              label="Export"
+            />
           </div>
         </div>
       </div>
@@ -1263,15 +1262,15 @@ export default function ModeratorManagementHub() {
         open={Boolean(statusConfirmItem)}
         onOpenChange={(open) => !open && setStatusConfirmItem(null)}
       >
-        <DialogContent className="bg-slate-900 border-zinc-800 text-slate-100 max-w-md">
+        <DialogContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-slate-100 max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
               <div
                 className={cn(
                   "p-2.5 rounded-xl border",
                   statusConfirmItem?.targetStatus === "suspended"
-                    ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                    : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    ? "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30"
+                    : "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                 )}
               >
                 {statusConfirmItem?.targetStatus === "suspended" ? (
@@ -1280,23 +1279,23 @@ export default function ModeratorManagementHub() {
                   <UserCheck className="w-5 h-5" />
                 )}
               </div>
-              <DialogTitle className="text-base font-bold text-white">
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
                 {statusConfirmItem?.targetStatus === "suspended"
                   ? "Revoke Moderator Portal Access"
                   : "Restore Moderator Portal Access"}
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-slate-400 pt-2">
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-2">
               {statusConfirmItem?.targetStatus === "suspended" ? (
                 <>
                   Are you sure you want to temporarily revoke portal access for{" "}
-                  <strong className="text-white">{statusConfirmItem?.name}</strong>? They will be
+                  <strong className="text-slate-900 dark:text-white">{statusConfirmItem?.name}</strong>? They will be
                   immediately blocked from viewing or executing any moderator actions.
                 </>
               ) : (
                 <>
                   Restore portal access for{" "}
-                  <strong className="text-white">{statusConfirmItem?.name}</strong>? Their assigned
+                  <strong className="text-slate-900 dark:text-white">{statusConfirmItem?.name}</strong>? Their assigned
                   permissions and portal privileges will resume immediately.
                 </>
               )}
@@ -1309,7 +1308,7 @@ export default function ModeratorManagementHub() {
               size="sm"
               onClick={() => setStatusConfirmItem(null)}
               disabled={updatingStatus}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700 text-xs"
+              className="bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-zinc-700 text-xs"
             >
               Cancel
             </Button>
@@ -1342,17 +1341,17 @@ export default function ModeratorManagementHub() {
 
       {/* ── DELETE CONFIRMATION MODAL ── */}
       <Dialog open={Boolean(deleteItem)} onOpenChange={(open) => !open && setDeleteItem(null)}>
-        <DialogContent className="bg-slate-900 border-zinc-800 text-slate-100 max-w-md">
+        <DialogContent className="bg-white dark:bg-slate-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-slate-100 max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30">
+              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <DialogTitle className="text-base font-bold text-white">Delete Moderator</DialogTitle>
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">Delete Moderator</DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-slate-400 pt-2">
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-2">
               Are you sure you want to permanently delete{" "}
-              <strong className="text-white">{deleteItem?.name}</strong>? This action will remove
+              <strong className="text-slate-900 dark:text-white">{deleteItem?.name}</strong>? This action will remove
               all permissions, assignments, and account records. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -1363,7 +1362,7 @@ export default function ModeratorManagementHub() {
               size="sm"
               onClick={() => setDeleteItem(null)}
               disabled={isDeleting}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border-zinc-700 text-xs"
+              className="bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-zinc-700 text-xs"
             >
               Cancel
             </Button>

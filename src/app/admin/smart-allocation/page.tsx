@@ -229,7 +229,7 @@ function ReassignmentHubContent() {
         {/* Tab Switcher (Full Width on mobile) & Desktop History/Export Buttons */}
         <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
           {/* Segmented Switcher Pills (Takes Full Width on mobile screens) */}
-          <div className="w-full md:w-auto flex items-center h-8.5 sm:h-8 p-0.5 rounded-lg bg-slate-900/60 dark:bg-slate-900/80 border border-slate-700/50 backdrop-blur-md shadow-inner">
+          <div className="w-full md:w-auto flex items-center h-8.5 sm:h-8 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/50 shadow-inner">
             {/* Tab: Students */}
             <button
               type="button"
@@ -238,7 +238,7 @@ function ReassignmentHubContent() {
                 "flex-1 md:flex-initial justify-center h-7.5 sm:h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer",
                 activeTab === "students"
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/40"
               )}
             >
               <GraduationCap className="w-3.5 h-3.5" />
@@ -253,7 +253,7 @@ function ReassignmentHubContent() {
                 "flex-1 md:flex-initial justify-center h-7.5 sm:h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer",
                 activeTab === "drivers"
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/40"
               )}
             >
               <UserCog className="w-3.5 h-3.5" />
@@ -273,7 +273,7 @@ function ReassignmentHubContent() {
                 "flex-1 md:flex-initial justify-center h-7.5 sm:h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer",
                 activeTab === "buses"
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/40"
               )}
             >
               <Bus className="w-3.5 h-3.5" />
@@ -356,7 +356,7 @@ function ReassignmentHubContent() {
             label: "Reassignment History",
             icon: History,
             onClick: () => setShowHistoryModal(true),
-            color: "bg-purple-600 text-white",
+            color: "bg-teal-600 text-white",
           },
           {
             label: "Export Allocations",

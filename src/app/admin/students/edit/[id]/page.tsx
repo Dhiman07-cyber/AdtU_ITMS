@@ -498,7 +498,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       {/* Main Content */}
       <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 pb-10 overflow-hidden">
         {isDataLoading ? (
-          <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-2xl border border-white/10 p-4 sm:p-10 space-y-6 animate-pulse">
+          <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-10 space-y-6 animate-pulse">
             <div className="flex justify-center mb-6">
               <div className="h-24 w-24 rounded-full bg-white/5" />
             </div>
@@ -511,7 +511,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
             <div className="h-32 bg-white/5 rounded-lg" />
           </div>
         ) : (
-          <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-2xl border border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
+          <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-10 hover:border-white/20 transition-all duration-300">
             <form onSubmit={handleSubmit} className="space-y-3">
             {/* Profile Photo Section */}
             <div className="flex flex-col items-center mb-8">
@@ -564,7 +564,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.name}
                     onChange={handleInputChange}
                     required
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                   {errors.name && <p className="text-red-500 text-[10px] mt-1">{errors.name}</p>}
                 </div>
@@ -576,10 +576,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.gender}
                     onValueChange={(value) => handleSelectChange('gender', value)}
                   >
-                    <SelectTrigger className="h-9 w-full bg-blue-600/10 border-blue-500/20 text-white">
+                    <SelectTrigger className="h-9 w-full bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-white">
                       <SelectValue placeholder="Select Gender" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0E0F12] border-white/10 text-white">
+                    <SelectContent className="bg-white dark:bg-[#0E0F12] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
                       <SelectItem value="male">Male</SelectItem>
                       <SelectItem value="female">Female</SelectItem>
                       <SelectItem value="other">Other</SelectItem>
@@ -596,7 +596,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     onChange={(value) => handleDateChange('dob', value)}
                     required
                     validationType="dob-student"
-                    className="h-9 w-full bg-white/5 border-white/10 text-white"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
                   />
                   {errors.dob && <p className="text-red-500 text-[10px] mt-1">{errors.dob}</p>}
                 </div>
@@ -610,7 +610,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.phone}
                     onChange={handleInputChange}
                     required
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                   {/* Fixed phone input syntax */}
                   {errors.phone && <p className="text-red-500 text-[10px] mt-1">{errors.phone}</p>}
@@ -624,7 +624,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     name="email"
                     value={formData.email}
                     readOnly
-                    className="h-9 bg-white/5 border-white/10 text-white/50 cursor-not-allowed"
+                    className="h-9 bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white/50 cursor-not-allowed"
                   />
                 </div>
 
@@ -636,7 +636,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     name="alternatePhone"
                     value={formData.alternatePhone}
                     onChange={handleInputChange}
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                 </div>
 
@@ -647,7 +647,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     name="address"
                     value={formData.address}
                     onChange={handleInputChange}
-                    className="resize-none w-full text-xs min-h-[110px] bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="resize-none w-full text-xs min-h-[110px] bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                 </div>
               </div>
@@ -672,7 +672,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.parentName}
                     onChange={handleInputChange}
                     required
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                 </div>
 
@@ -685,7 +685,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.parentPhone}
                     onChange={handleInputChange}
                     required
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                 </div>
 
@@ -696,10 +696,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.semester}
                     onValueChange={(value) => handleSelectChange('semester', value)}
                   >
-                    <SelectTrigger className="h-9 w-full bg-blue-600/10 border-blue-500/20 text-white">
+                    <SelectTrigger className="h-9 w-full bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-white">
                       <SelectValue placeholder="Select Semester" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0E0F12] border-white/10 text-white">
+                    <SelectContent className="bg-white dark:bg-[#0E0F12] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => {
                         const label = sem === 1 ? '1st Semester' : sem === 2 ? '2nd Semester' : sem === 3 ? '3rd Semester' : `${sem}th Semester`;
                         return <SelectItem key={sem} value={label}>{label}</SelectItem>;
@@ -717,7 +717,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.enrollmentId}
                     onChange={handleInputChange}
                     required
-                    className="h-9 w-full bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-blue-500/50"
+                    className="h-9 w-full bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-white/20 focus:border-blue-500/50"
                   />
                 </div>
 
@@ -728,10 +728,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.bloodGroup}
                     onValueChange={(value) => handleSelectChange('bloodGroup', value)}
                   >
-                    <SelectTrigger className="h-9 w-full bg-blue-600/10 border-blue-500/20 text-white">
+                    <SelectTrigger className="h-9 w-full bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-white">
                       <SelectValue placeholder="Select Blood Group" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0E0F12] border-white/10 text-white">
+                    <SelectContent className="bg-white dark:bg-[#0E0F12] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
                       {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
                         <SelectItem key={bg} value={bg}>{bg}</SelectItem>
                       ))}
@@ -747,7 +747,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     name="approvedBy"
                     value={formatApprovedBy(formData.approvedBy)}
                     readOnly
-                    className="bg-white/5 w-full border-white/10 text-white/50 cursor-not-allowed h-9"
+                    className="bg-slate-100 dark:bg-white/5 w-full border-slate-300 dark:border-white/10 text-slate-500 dark:text-white/50 cursor-not-allowed h-9"
                   />
                   <p className="text-[10px] text-gray-500 mt-0.5">This field is auto-filled and cannot be changed.</p>
                 </div>
@@ -756,7 +756,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
 
             {/* BUS SERVICE SESSION DETAILS */}
             <div className="mt-8 pt-6 border-t border-white/10">
-              <h3 className="text-sm font-semibold mb-4 text-white flex items-center gap-2">
+              <h3 className="text-sm font-semibold mb-4 text-slate-900 dark:text-white flex items-center gap-2">
                 <div className="w-1.5 h-4 bg-blue-500 rounded-full"></div>
                 Bus Service Session Details
               </h3>
@@ -769,10 +769,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.shift}
                     onValueChange={(value) => handleSelectChange('shift', value)}
                   >
-                    <SelectTrigger className="h-9 w-full bg-blue-600/10 border-blue-500/20 text-white">
+                    <SelectTrigger className="h-9 w-full bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-white">
                       <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0E0F12] border-white/10 text-white">
+                    <SelectContent className="bg-white dark:bg-[#0E0F12] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
                       <SelectItem value="Morning">Morning Shift</SelectItem>
                       <SelectItem value="Evening">Evening Shift</SelectItem>
                     </SelectContent>
@@ -848,10 +848,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
                     value={formData.pickupPoint}
                     onValueChange={(value) => handleSelectChange('pickupPoint', value)}
                   >
-                    <SelectTrigger className="h-9 w-full bg-blue-600/10 border-blue-500/20 text-white capitalize">
+                    <SelectTrigger className="h-9 w-full bg-slate-50 dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-white capitalize">
                       <SelectValue placeholder={formData.pickupPoint || "Select Pickup Point"} />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#0E0F12] border-white/10 text-white">
+                    <SelectContent className="bg-white dark:bg-[#0E0F12] border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
                       {(() => {
                         const route = routes.find(r =>
                           (r.routeId === formData.routeId) ||

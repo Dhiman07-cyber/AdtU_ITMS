@@ -32,7 +32,7 @@ import {
 	Users,
 	X
 } from "lucide-react";
-import { useEffect,useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 // =============================================================================
@@ -224,7 +224,7 @@ export default function ReassignmentPanel({
   // 1. Pre-Analysis: Calculate Compatibility Map (Static for session)
   // This tells us for each student, WHICH buses are physically possible (Route/Shift)
   // We do NOT check capacity here, because capacity changes dynamically during edits.
-  const { studentOptions, assignableStudents, unassignable } = (() => {
+  const { studentOptions, assignableStudents, unassignable } = useMemo(() => {
     const options = new Map<string, BusData[]>();
     const assignable: ProcessedStudent[] = [];
     const unassignableList: { student: StudentData; reason: string }[] = [];
@@ -262,7 +262,7 @@ export default function ReassignmentPanel({
     });
 
     return { studentOptions: options, assignableStudents: assignable, unassignable: unassignableList };
-  })();
+  }, [selectedStudents, allBuses, currentBus.id]);
 
 
   // 3. Initial Allocation (Run once on mount)
@@ -502,10 +502,10 @@ export default function ReassignmentPanel({
         className="max-w-2xl bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 p-0 shadow-2xl flex flex-col h-[90vh] overflow-hidden sm:max-h-[90vh] mt-5"
       >
         {/* Header */}
-        <DialogHeader className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-r from-purple-50 via-pink-50 to-purple-50 dark:from-purple-950/30 dark:via-pink-950/30 dark:to-purple-950/30 flex-shrink-0">
+        <DialogHeader className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-blue-950/30 dark:via-indigo-950/30 dark:to-blue-950/30 flex-shrink-0">
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg">
                 <Bus className="w-5 h-5 text-white" />
               </div>
               <div>
@@ -602,10 +602,10 @@ export default function ReassignmentPanel({
                     <div className="space-y-4 pb-10">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                          <span className="w-2 h-6 bg-gradient-to-b from-purple-500 to-pink-500 rounded-full" />
+                          <span className="w-2 h-6 bg-gradient-to-b from-blue-500 to-indigo-600 rounded-full" />
                           Proposed Assignment
                         </h3>
-                        <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700 border-purple-200">
+                        <Badge variant="outline" className="text-xs bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/20">
                           Moving {totalMoving} students
                         </Badge>
                       </div>
@@ -630,18 +630,18 @@ export default function ReassignmentPanel({
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: idx * 0.05 }}
-                              className="group relative transition-all duration-300 rounded-xl p-4 shadow-lg border bg-zinc-900 border-zinc-800/80 hover:border-purple-500/50 hover:shadow-[0_0_20px_-5px_rgba(168,85,247,0.15)]"
+                              className="group relative transition-all duration-300 rounded-xl p-4 shadow-sm dark:shadow-lg border bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800/80 hover:border-blue-400 dark:hover:border-blue-500/50 hover:shadow-[0_0_20px_-5px_rgba(37,99,235,0.15)]"
                             >
                               {/* Bus Header */}
                               <div className="flex items-start justify-between mb-4 relative z-10">
                                 <div className="flex items-start gap-3">
-                                  <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg border bg-zinc-800 border-zinc-700 text-purple-400 group-hover:text-purple-300">
+                                  <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm dark:shadow-lg border bg-blue-50 dark:bg-zinc-800 border-blue-200 dark:border-zinc-700 text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300">
                                     <Bus className="w-5 h-5" />
                                   </div>
                                   <div>
                                     <div className="flex items-center gap-2 mb-1">
-                                      <h4 className="font-bold text-lg text-white tracking-tight">{item.bus.busNumber}</h4>
-                                      <Badge variant="outline" className="text-[10px] h-5 border-zinc-700 text-zinc-400 font-normal">
+                                      <h4 className="font-bold text-lg text-slate-900 dark:text-white tracking-tight">{item.bus.busNumber}</h4>
+                                      <Badge variant="outline" className="text-[10px] h-5 border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 font-normal">
                                         {item.bus.routeName}
                                       </Badge>
                                     </div>
@@ -660,30 +660,30 @@ export default function ReassignmentPanel({
                               {/* Progress Stats */}
                               <div className="grid grid-cols-2 gap-4 mb-3 px-1">
                                 <div>
-                                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold mb-1">Current Load</div>
-                                  <div className="text-sm font-medium text-zinc-300">
-                                    {currentPercent.toFixed(0)}% <span className="text-zinc-500 text-xs">({baseTotal})</span>
+                                  <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-500 font-bold mb-1">Current Load</div>
+                                  <div className="text-sm font-medium text-slate-700 dark:text-zinc-300">
+                                    {currentPercent.toFixed(0)}% <span className="text-slate-500 dark:text-zinc-500 text-xs">({baseTotal})</span>
                                   </div>
                                 </div>
                                 <div className="text-right">
-                                  <div className="text-[10px] uppercase tracking-wider text-purple-400 font-bold mb-1">Projected</div>
-                                  <div className="text-sm font-bold text-white">
-                                    {projectedPercent.toFixed(0)}% <span className="text-zinc-500 text-xs font-normal">({projectedTotal})</span>
+                                  <div className="text-[10px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-bold mb-1">Projected</div>
+                                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                                    {projectedPercent.toFixed(0)}% <span className="text-slate-500 dark:text-zinc-500 text-xs font-normal">({projectedTotal})</span>
                                   </div>
                                 </div>
                               </div>
 
-                              <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden mb-4 border border-zinc-700/50">
+                              <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-4 border border-slate-300/60 dark:border-zinc-700/50">
                                 <motion.div
                                   initial={{ width: `${currentPercent}%` }}
                                   animate={{ width: `${projectedPercent}%` }}
-                                  className={cn("h-full rounded-full transition-all duration-1000", projectedPercent > 90 ? "bg-red-500" : "bg-gradient-to-r from-purple-600 to-pink-500")}
+                                  className={cn("h-full rounded-full transition-all duration-1000", projectedPercent > 90 ? "bg-red-500" : "bg-gradient-to-r from-blue-600 to-indigo-500")}
                                 />
                               </div>
 
                               {/* Students List */}
                               <div className="space-y-2">
-                                <div className="text-[10px] uppercase font-bold text-zinc-500 tracking-widest flex items-center gap-2 pl-1 mb-1">
+                                <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-500 tracking-widest flex items-center gap-2 pl-1 mb-1">
                                   <Users className="w-3 h-3" />
                                   Receiving {addedCount} student{addedCount > 1 ? "s" : ""}
                                 </div>
@@ -696,11 +696,11 @@ export default function ReassignmentPanel({
                                         setActiveStudentId(s.id);
                                         setBusStopSelections({});
                                       }}
-                                      className="py-1 px-2.5 bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-zinc-200 text-[11px] font-bold shadow-sm transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-100"
+                                      className="py-1 px-2.5 bg-white hover:bg-slate-100 dark:bg-zinc-800/80 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-[11px] font-bold shadow-sm transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-100"
                                     >
                                       {s.fullName}
                                       {s.overrideStopName && (
-                                        <span className="text-[9px] text-purple-400 bg-purple-500/10 px-1 rounded ml-1">
+                                        <span className="text-[9px] text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1 rounded ml-1">
                                           {s.overrideStopName}
                                         </span>
                                       )}
@@ -731,7 +731,7 @@ export default function ReassignmentPanel({
                       className={cn(
                         "py-2.5 text-sm font-bold transition-all relative px-3 rounded-t-lg hover:bg-white/50 dark:hover:bg-zinc-800/70 cursor-pointer",
                         assignmentTab === "current"
-                          ? "text-purple-600 dark:text-purple-400 border-b-2 border-purple-600 dark:border-purple-400"
+                          ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
                           : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
                       )}
                     >
@@ -742,7 +742,7 @@ export default function ReassignmentPanel({
                       className={cn(
                         "py-2.5 text-sm font-bold transition-all relative px-3 rounded-t-lg hover:bg-white/50 dark:hover:bg-zinc-800/70 cursor-pointer",
                         assignmentTab === "other"
-                          ? "text-purple-600 dark:text-purple-400 border-b-2 border-purple-600 dark:border-purple-400"
+                          ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
                           : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
                       )}
                     >
@@ -839,20 +839,20 @@ export default function ReassignmentPanel({
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: idx * 0.03 }}
                             className={cn(
-                              "group relative transition-all duration-300 rounded-xl p-4 shadow-lg border bg-zinc-900 border-zinc-700/60 hover:border-purple-500/50 hover:shadow-[0_0_20px_-5px_rgba(168,85,247,0.1)]",
+                              "group relative transition-all duration-300 rounded-xl p-4 shadow-sm dark:shadow-lg border bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-700/60 hover:border-blue-400 dark:hover:border-blue-500/50 hover:shadow-[0_0_20px_-5px_rgba(37,99,235,0.1)]",
                               isFull && "opacity-60 cursor-not-allowed"
                             )}
                           >
                             {/* Bus Header */}
                             <div className="flex items-start justify-between mb-4">
                               <div className="flex items-start gap-3">
-                                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-zinc-800 border border-zinc-700 text-purple-400 group-hover:text-purple-300 shadow-lg">
+                                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-blue-50 dark:bg-zinc-800 border border-blue-200 dark:border-zinc-700 text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 shadow-sm dark:shadow-lg">
                                   <Bus className="w-5 h-5" />
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2 mb-0.5">
-                                    <h4 className="font-bold text-white tracking-tight">{bus.busNumber}</h4>
-                                    <Badge variant="outline" className="text-[10px] h-4 border-zinc-700 text-zinc-400 font-normal">
+                                    <h4 className="font-bold text-slate-900 dark:text-white tracking-tight">{bus.busNumber}</h4>
+                                    <Badge variant="outline" className="text-[10px] h-4 border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 font-normal">
                                       {bus.routeName}
                                     </Badge>
                                   </div>
@@ -869,32 +869,32 @@ export default function ReassignmentPanel({
                             {/* Progress Stats */}
                             <div className="grid grid-cols-2 gap-4 mb-3 px-1">
                               <div>
-                                <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-bold mb-1">Current Load</div>
-                                <div className="text-sm font-medium text-zinc-300">
-                                  {currentPercent.toFixed(0)}% <span className="text-zinc-500 text-xs">({baseTotal})</span>
+                                <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-500 font-bold mb-1">Current Load</div>
+                                <div className="text-sm font-medium text-slate-700 dark:text-zinc-300">
+                                  {currentPercent.toFixed(0)}% <span className="text-slate-500 dark:text-zinc-500 text-xs">({baseTotal})</span>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="text-[10px] uppercase tracking-wider text-purple-400 font-bold mb-1">Projected</div>
-                                <div className="text-sm font-bold text-white">
-                                  {projectedPercent.toFixed(0)}% <span className="text-zinc-500 text-xs font-normal">({projectedTotal})</span>
+                                <div className="text-[10px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-bold mb-1">Projected</div>
+                                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                                  {projectedPercent.toFixed(0)}% <span className="text-slate-500 dark:text-zinc-500 text-xs font-normal">({projectedTotal})</span>
                                 </div>
                               </div>
                             </div>
 
-                            <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden mb-4 border border-zinc-700/50">
+                            <div className="h-1.5 w-full bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-4 border border-slate-300/60 dark:border-zinc-700/50">
                               <motion.div
                                 initial={{ width: `${currentPercent}%` }}
                                 animate={{ width: `${projectedPercent}%` }}
-                                className={cn("h-full rounded-full transition-all duration-1000", projectedPercent > 90 ? "bg-red-500" : "bg-gradient-to-r from-purple-600 to-pink-500")}
+                                className={cn("h-full rounded-full transition-all duration-1000", projectedPercent > 90 ? "bg-red-500" : "bg-gradient-to-r from-blue-600 to-indigo-500")}
                               />
                             </div>
 
                             {/* Selection Logic */}
-                            <div className="p-3 rounded-lg bg-zinc-950/50 border border-zinc-800/50">
+                            <div className="p-3 rounded-lg bg-white dark:bg-zinc-950/50 border border-slate-200 dark:border-zinc-800/50">
                               {assignmentTab === "current" && (
                                 <div className="mb-3">
-                                  <label className="text-[10px] uppercase font-bold text-zinc-500 flex items-center gap-1.5 pl-0.5 mb-1.5">
+                                  <label className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-500 flex items-center gap-1.5 pl-0.5 mb-1.5">
                                     Shift Option
                                   </label>
                                   {bus.shift?.toLowerCase() === "both" ? (
@@ -905,13 +905,13 @@ export default function ReassignmentPanel({
                                       <SelectTrigger 
                                         onDoubleClick={(e) => e.stopPropagation()}
                                         onPointerDown={(e) => e.stopPropagation()}
-                                        className="w-full h-9 bg-zinc-800 border-zinc-700 text-zinc-200 cursor-pointer"
+                                        className="w-full h-9 bg-slate-50 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-zinc-200 cursor-pointer"
                                       >
                                         <SelectValue />
                                       </SelectTrigger>
                                       <SelectContent 
                                         onDoubleClick={(e) => e.stopPropagation()}
-                                        className="bg-zinc-900 border-zinc-800 text-zinc-100"
+                                        className="bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100"
                                       >
                                         <SelectItem value="Morning">Morning</SelectItem>
                                         <SelectItem value="Evening">Evening</SelectItem>
@@ -921,7 +921,7 @@ export default function ReassignmentPanel({
                                     <Input 
                                       readOnly 
                                       value={bus.shift?.toLowerCase() === "evening" ? "Evening" : "Morning"} 
-                                      className="h-9 w-full bg-zinc-800/50 border-zinc-700 text-zinc-400 cursor-not-allowed font-medium text-sm" 
+                                      className="h-9 w-full bg-slate-100 dark:bg-zinc-800/50 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 cursor-not-allowed font-medium text-sm" 
                                     />
                                   )}
                                 </div>
@@ -930,7 +930,7 @@ export default function ReassignmentPanel({
                               {assignmentTab === "other" ? (
                                 <div className="space-y-3">
                                   <div className="space-y-1.5 ">
-                                    <label className="text-[10px] uppercase font-bold text-zinc-500 flex items-center gap-1.5 pl-0.5">
+                                    <label className="text-[10px] uppercase font-bold text-slate-500 dark:text-zinc-500 flex items-center gap-1.5 pl-0.5">
                                       <MapPin className="w-3 h-3" />
                                       Select Stop (Compulsory)
                                     </label>
@@ -941,16 +941,16 @@ export default function ReassignmentPanel({
                                       <SelectTrigger 
                                         onDoubleClick={(e) => e.stopPropagation()}
                                         onPointerDown={(e) => e.stopPropagation()}
-                                        className="w-full h-9 bg-zinc-800 border-zinc-700 text-zinc-200 focus:ring-purple-500 transition-all cursor-pointer"
+                                        className="w-full h-9 bg-slate-50 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 text-slate-900 dark:text-zinc-200 focus:ring-blue-500 transition-all cursor-pointer"
                                       >
                                         <SelectValue placeholder="Choose a destination stop..." />
                                       </SelectTrigger>
                                       <SelectContent 
                                         onDoubleClick={(e) => e.stopPropagation()}
-                                        className="bg-zinc-900 border-zinc-800 text-zinc-100"
+                                        className="bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100"
                                       >
                                         {busStops.map(stop => (
-                                          <SelectItem key={stop.id} value={stop.id} className="focus:bg-zinc-800 focus:text-white cursor-pointer">
+                                          <SelectItem key={stop.id} value={stop.id} className="focus:bg-slate-100 dark:focus:bg-zinc-800 focus:text-slate-900 dark:focus:text-white cursor-pointer">
                                             {stop.name}
                                           </SelectItem>
                                         ))}
@@ -974,7 +974,7 @@ export default function ReassignmentPanel({
                                       setBusStopSelections({});
                                       toast.success(`Assigned to ${bus.busNumber} at ${selectedStop?.name}`);
                                     }}
-                                    className="w-full bg-purple-600/90 hover:bg-purple-600 text-white h-9 shadow-lg shadow-purple-500/10 font-bold text-xs transition-all duration-300"
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white h-9 shadow-lg shadow-blue-500/10 font-bold text-xs transition-all duration-300"
                                   >
                                     Assign to this Bus
                                   </Button>
@@ -994,7 +994,7 @@ export default function ReassignmentPanel({
                                     setActiveStudentId(null);
                                     toast.success(`Assigned to ${bus.busNumber}`);
                                   }}
-                                  className="w-full bg-purple-600/90 hover:bg-purple-600 text-white h-9 shadow-lg shadow-purple-500/10 font-bold text-xs transition-all duration-300"
+                                  className="w-full bg-blue-600 hover:bg-blue-700 text-white h-9 shadow-lg shadow-blue-500/10 font-bold text-xs transition-all duration-300"
                                 >
                                   Select Bus
                                 </Button>
@@ -1026,14 +1026,19 @@ export default function ReassignmentPanel({
           <div className="flex items-center gap-3">
             {!activeStudent ? (
               <>
-                <Button variant="outline" onClick={onClose} disabled={isProcessing} className="h-9">
+                <Button
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={isProcessing}
+                  className="h-9 bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 dark:border-zinc-700"
+                >
                   <X className="w-4 h-4 mr-2" />
                   Cancel
                 </Button>
                 <Button
                   onClick={handleConfirm}
                   disabled={totalMoving === 0 || isProcessing}
-                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white h-9 min-w-[120px]"
+                  className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white h-9 min-w-[120px]"
                 >
                   {isProcessing ? (
                     <>

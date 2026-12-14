@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useState, useTransition } from "react";
+import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
 
@@ -49,7 +49,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return "dark";
   });
   const [isMounted, setIsMounted] = useState(false);
-  const [, startTransition] = useTransition();
 
   useEffect(() => {
     setIsMounted(true);
@@ -70,16 +69,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = (newTheme: Theme) => {
-    startTransition(() => {
-      setThemeState(newTheme);
-      applyThemeToDOM(newTheme);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-        document.cookie = `${THEME_STORAGE_KEY}=${newTheme}; path=/; max-age=31536000; SameSite=Lax`;
-      } catch (e) {
-        console.warn("Could not persist theme to storage:", e);
-      }
-    });
+    const root = typeof document !== "undefined" ? document.documentElement : null;
+    if (root) {
+      root.classList.add("theme-switching");
+    }
+    applyThemeToDOM(newTheme);
+    setThemeState(newTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, newTheme);
+      document.cookie = `${THEME_STORAGE_KEY}=${newTheme}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch (e) {
+      console.warn("Could not persist theme to storage:", e);
+    }
+    if (root) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          root.classList.remove("theme-switching");
+        });
+      });
+    }
   };
 
   const toggleTheme = () => {

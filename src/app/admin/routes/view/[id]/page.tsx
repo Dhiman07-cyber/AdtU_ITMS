@@ -172,8 +172,8 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
         <div className="itms-page-header-container max-w-5xl mx-auto w-full">
           <div className="flex items-center justify-between mb-8 gap-2">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white mb-1 leading-tight pb-1">Route Details</h1>
-              <p className="text-gray-400 text-xs hidden md:block">Fetching checkpoints...</p>
+              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-1 leading-tight pb-1">Route Details</h1>
+              <p className="text-slate-500 dark:text-gray-400 text-xs hidden md:block">Loading route details...</p>
             </div>
             <Link
               href="/admin/routes"
@@ -239,10 +239,10 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
 
   if (!route) {
     return (
-      <div className="mt-15 min-h-screen flex items-center justify-center bg-[#010717]">
+      <div className="mt-15 min-h-screen flex items-center justify-center bg-[#E8EBED] dark:bg-[#010717]">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-white">Route not found</h1>
-          <Link href="/admin/routes" className="text-purple-400 hover:text-purple-300 mt-4 inline-block">
+          <Link href="/admin/routes" className="text-purple-400 hover:text-purple-700 dark:text-purple-300 mt-4 inline-block">
             ← Back to Routes
           </Link>
         </div>
@@ -256,8 +256,8 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
       <div className="itms-page-header-container max-w-5xl mx-auto w-full">
         <div className="flex items-center justify-between mb-8 gap-2">
           <div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white mb-1 leading-tight pb-1">Route Details</h1>
-            <p className="text-gray-400 text-xs hidden md:block">Detailed information about {route.routeName}</p>
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-1 leading-tight pb-1">Route Details</h1>
+            <p className="text-slate-500 dark:text-gray-400 text-xs hidden md:block">Detailed information about {route.routeName}</p>
           </div>
           <div className="flex items-center space-x-2">
             <Link
@@ -286,11 +286,11 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
 
       {/* Main Content */}
       <main className="max-w-5xl mx-auto w-full">
-        <div className="bg-gray-900/50 rounded-2xl shadow-xl border border-gray-700/50 p-6">
+        <div className="bg-white dark:bg-gray-900/50 rounded-2xl shadow-sm dark:shadow-xl border border-slate-200 dark:border-gray-700/50 p-6">
           {/* Premium Route Information Dashboard */}
           <div className="mb-8">
             {/* Hero Section */}
-            <div className="relative bg-gray-800/60 rounded-xl p-4 border border-gray-700/30 mb-6">
+            <div className="relative bg-slate-50 dark:bg-gray-800/60 rounded-xl p-4 border border-slate-200 dark:border-gray-700/30 mb-6">
 
               <div className="relative z-10">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4 min-w-0">
@@ -306,17 +306,17 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
                     </div>
 
                     <div className="min-w-0">
-                      <h2 className="text-lg md:text-xl font-bold text-white mb-1 truncate">{route.routeName}</h2>
+                      <h2 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white mb-1 truncate">{route.routeName}</h2>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${(route.status?.toLowerCase() === 'active' || !route.status)
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
-                          : 'bg-red-500/20 text-red-300 border border-red-500/50'
+                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/50'
+                          : 'bg-red-500/20 text-red-700 dark:text-red-300 border border-red-500/50'
                           }`}>
                           <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${(route.status?.toLowerCase() === 'active' || !route.status) ? 'bg-emerald-400' : 'bg-red-400'
                             }`} />
                           {route.status || 'Active'}
                         </span>
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-500/20 text-blue-300 border border-blue-500/50">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/50">
                           <Hash className="h-3 w-3 mr-1.5" />
                           {route.routeId}
                         </span>
@@ -327,11 +327,11 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
                   {/* Route Statistics */}
                   <div className="text-center w-full sm:w-auto mt-2 sm:mt-0">
                     <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-lg p-3 border border-gray-700/50">
-                      <h3 className="text-sm font-bold text-white mb-1">Route Statistics</h3>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Route Statistics</h3>
                       <div className="flex items-center justify-center space-x-4">
                         <div className="text-center">
                           <p className="text-[10px] md:text-xs text-gray-400">Total Stops</p>
-                          <p className="text-sm md:text-lg font-bold text-emerald-300">{route.stops?.length || route.totalStops || 0}</p>
+                          <p className="text-sm md:text-lg font-bold text-emerald-700 dark:text-emerald-300">{route.stops?.length || route.totalStops || 0}</p>
                         </div>
                       </div>
                     </div>
@@ -346,9 +346,9 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
               <div className="bg-emerald-500/10 rounded-lg p-3 border border-emerald-500/20">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-400 mb-1">Stops</p>
-                    <p className="text-lg font-bold text-white">{route.stops?.length || (route as any).totalStops || 0}</p>
-                    <p className="text-xs text-emerald-300">waypoints</p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">Stops</p>
+                    <p className="text-lg font-bold text-slate-900 dark:text-white">{route.stops?.length || (route as any).totalStops || 0}</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300">waypoints</p>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center">
                     <MapPin className="h-4 w-4 text-emerald-400" />
@@ -360,11 +360,11 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
               <div className="bg-purple-500/10 rounded-lg p-3 border border-purple-500/20">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-400 mb-1">Buses</p>
-                    <p className="text-lg font-bold text-white">
+                    <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">Buses</p>
+                    <p className="text-lg font-bold text-slate-900 dark:text-white">
                       {buses.filter(bus => bus.routeId === route.id || bus.routeId === route.routeId).length}
                     </p>
-                    <p className="text-xs text-purple-300">assigned</p>
+                    <p className="text-xs text-purple-700 dark:text-purple-300">assigned</p>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-purple-500/15 flex items-center justify-center">
                     <User className="h-4 w-4 text-purple-400" />
@@ -376,11 +376,11 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
               <div className="bg-orange-500/10 rounded-lg p-3 border border-orange-500/20">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-400 mb-1">Driver</p>
-                    <p className="text-lg font-bold text-white">
+                    <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">Driver</p>
+                    <p className="text-lg font-bold text-slate-900 dark:text-white">
                       {getDriverName() !== 'No Driver Assigned' ? 'Assigned' : 'Available'}
                     </p>
-                    <p className="text-xs text-orange-300">status</p>
+                    <p className="text-xs text-orange-700 dark:text-orange-300">status</p>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-orange-500/15 flex items-center justify-center">
                     <Activity className="h-4 w-4 text-orange-400" />
@@ -392,14 +392,14 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
             {/* Additional Information */}
             <div className="space-y-6">
               {/* Assigned Buses Table */}
-              <div className="bg-gray-800/60 rounded-xl p-4 border border-gray-700/30">
-                <h3 className="text-sm font-bold text-white mb-4 flex items-center">
+              <div className="bg-slate-50 dark:bg-gray-800/60 rounded-xl p-4 border border-slate-200 dark:border-gray-700/30">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center">
                   <Activity className="h-4 w-4 mr-2 text-blue-400" />
                   Assigned Buses Details
                 </h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-gray-300">
-                    <thead className="text-gray-400 uppercase bg-gray-800/40 border-b border-gray-700/50">
+                  <table className="w-full text-left text-xs text-slate-700 dark:text-gray-300">
+                    <thead className="text-slate-600 dark:text-gray-400 uppercase bg-slate-100 dark:bg-gray-800/40 border-b border-slate-200 dark:border-gray-700/50">
                       <tr>
                         <th className="px-3 py-3 whitespace-nowrap md:px-6">Sl. no</th>
                         <th className="px-3 py-3 whitespace-nowrap md:px-6 md:border-l border-gray-700/30">Bus ID</th>
@@ -442,23 +442,23 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
               </div>
 
               {/* Route Detailed Information */}
-              <div className="bg-gray-800/60 rounded-xl p-4 border border-gray-700/30">
-                <h3 className="text-sm font-bold text-white mb-3 flex items-center">
+              <div className="bg-slate-50 dark:bg-gray-800/60 rounded-xl p-4 border border-slate-200 dark:border-gray-700/30">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center">
                   <MapPin className="h-4 w-4 mr-2 text-green-400" />
                   Route Information
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 md:gap-0">
                   <div className="flex justify-between md:flex-col md:items-start md:justify-center items-center py-2 md:py-4 border-b md:border-b-0 md:border-r border-gray-700/50 md:border-gray-600/40 md:px-8">
-                    <span className="text-xs text-gray-400 md:mb-1.5 uppercase tracking-wider">Route ID</span>
-                    <span className="text-sm text-white font-semibold">{formatId(route.routeId)}</span>
+                    <span className="text-xs text-slate-500 dark:text-gray-400 md:mb-1.5 uppercase tracking-wider">Route ID</span>
+                    <span className="text-sm text-slate-900 dark:text-white font-semibold">{formatId(route.routeId)}</span>
                   </div>
                   <div className="flex justify-between md:flex-col md:items-start md:justify-center items-center py-2 md:py-4 border-b md:border-b-0 md:border-r border-gray-700/50 md:border-gray-600/40 md:px-8">
-                    <span className="text-xs text-gray-400 md:mb-1.5 uppercase tracking-wider">Total Stops</span>
-                    <span className="text-sm text-white font-semibold">{route.stops?.length || (route as any).totalStops || 0}</span>
+                    <span className="text-xs text-slate-500 dark:text-gray-400 md:mb-1.5 uppercase tracking-wider">Total Stops</span>
+                    <span className="text-sm text-slate-900 dark:text-white font-semibold">{route.stops?.length || (route as any).totalStops || 0}</span>
                   </div>
                   <div className="flex justify-between md:flex-col md:items-start md:justify-center items-center py-2 md:py-4 md:px-8">
-                    <span className="text-xs text-gray-400 md:mb-1.5 uppercase tracking-wider">Last Updated</span>
-                    <span className="text-sm text-white font-semibold">{formatTimestamp(route.updatedAt)}</span>
+                    <span className="text-xs text-slate-500 dark:text-gray-400 md:mb-1.5 uppercase tracking-wider">Last Updated</span>
+                    <span className="text-sm text-slate-900 dark:text-white font-semibold">{formatTimestamp(route.updatedAt)}</span>
                   </div>
                 </div>
               </div>
@@ -466,7 +466,7 @@ export default function ViewRoutePage({ params }: { params: Promise<{ id: string
           </div>
 
           {/* Route Journey Section */}
-          <div className="mt-8 pt-8 border-t border-gray-700">
+          <div className="mt-8 pt-8 border-t border-slate-200 dark:border-gray-700">
             <RouteJourney
               stops={route.stops || []}
               routeName={route.routeName}

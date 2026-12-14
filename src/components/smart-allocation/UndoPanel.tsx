@@ -157,7 +157,7 @@ export default function UndoPanel({ reassignmentService, onUndo }: UndoPanelProp
         {processing && (
           <div className="p-3 border-t border-zinc-800">
             <div className="flex items-center gap-2 text-sm text-gray-400">
-              <div className="w-4 h-4 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
               Processing undo...
             </div>
           </div>

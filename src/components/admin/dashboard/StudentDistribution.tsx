@@ -34,20 +34,20 @@ export default function StudentDistribution({ distribution, totalStudents }: Stu
   const activeData = hoveredShift === 'Morning' ? morningData : hoveredShift === 'Evening' ? eveningData : null;
 
   return (
-    <Card className="relative overflow-hidden bg-[#0a0b14] border-white/5 shadow-2xl h-full transition-colors duration-300 hover:bg-[#0f101f] flex flex-col">
+    <Card className="relative overflow-hidden bg-[#F7F9FB] dark:bg-[#11192C] border-[#CFD6DF] dark:border-slate-700/60 shadow-lg shadow-slate-900/5 dark:shadow-2xl h-full transition-colors duration-300 dark:hover:bg-[#162038] flex flex-col">
       <CardContent className="p-4 md:p-6 pt-2 md:pt-2 flex-1 flex flex-col">
         {/* Compact Header */}
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
               <Users className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
-              <h3 className="text-sm font-bold text-white">Student Shift Matrix</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Student Shift Matrix</h3>
               <p className="text-[10px] text-slate-500 font-bold leading-none mt-1">Campus Enrollment</p>
             </div>
           </div>
-          <Badge className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20 text-[10px] font-bold px-2.5 py-0.5">
+          <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20 text-[10px] font-bold px-2.5 py-0.5">
             {totalStudents} Total
           </Badge>
         </div>
@@ -57,14 +57,14 @@ export default function StudentDistribution({ distribution, totalStudents }: Stu
           {/* Pure SVG Donut Chart Container */}
           <div className="relative w-48 h-48 flex-shrink-0 flex items-center justify-center group">
             {/* Elegant Inner Decorative Center Disc */}
-            <div className="absolute w-[108px] h-[108px] rounded-full border border-white/5 bg-[#0a0b14] shadow-inner flex flex-col items-center justify-center z-20 transition-all duration-700 pointer-events-none">
+            <div className="absolute w-[108px] h-[108px] rounded-full border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#11192C] shadow-inner flex flex-col items-center justify-center z-20 transition-all duration-700 pointer-events-none">
               <span className={cn(
-                "text-3xl font-bold drop-shadow-lg transition-all duration-500",
-                hoveredShift === 'Morning' ? "text-amber-400" : hoveredShift === 'Evening' ? "text-indigo-400" : "text-white"
+                "text-3xl font-bold drop-shadow-xs transition-all duration-500",
+                hoveredShift === 'Morning' ? "text-amber-600 dark:text-amber-400" : hoveredShift === 'Evening' ? "text-indigo-600 dark:text-indigo-400" : "text-slate-900 dark:text-white"
               )}>
                 {activeData ? activeData.value : totalStudents}
               </span>
-              <span className="text-[10px] font-bold text-slate-400 mt-0.5">
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
                 {activeData ? activeData.name : "Students"}
               </span>
             </div>
@@ -151,11 +151,15 @@ export default function StudentDistribution({ distribution, totalStudents }: Stu
           <div className="flex-1 flex flex-col gap-4 w-full md:max-w-[280px]">
             <motion.div 
                animate={{ 
-                 scale: hoveredShift === 'Morning' ? 1.05 : 1,
-                 x: hoveredShift === 'Morning' ? 10 : 0,
-                 backgroundColor: hoveredShift === 'Morning' ? 'rgba(245, 158, 11, 0.08)' : 'rgba(255, 255, 255, 0.03)'
+                 scale: hoveredShift === 'Morning' ? 1.03 : 1,
+                 x: hoveredShift === 'Morning' ? 6 : 0,
                }}
-               className="flex items-center p-3.5 rounded-3xl border border-white/5 hover:border-amber-500/20 transition-all group overflow-hidden relative hover:cursor-pointer"
+               className={cn(
+                 "flex items-center p-3.5 rounded-3xl border transition-all group overflow-hidden relative hover:cursor-pointer",
+                 hoveredShift === 'Morning'
+                   ? "bg-amber-50/90 border-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30"
+                   : "bg-[#E8EBED] border-[#CFD6DF] hover:border-amber-300/80 dark:bg-[#172136] dark:border-slate-700/60 dark:hover:border-amber-500/20"
+               )}
                onMouseEnter={() => setHoveredShift('Morning')}
                onMouseLeave={() => setHoveredShift(null)}
             >
@@ -166,24 +170,28 @@ export default function StudentDistribution({ distribution, totalStudents }: Stu
                 "w-11 h-11 rounded-2xl border flex items-center justify-center mr-4 transition-all",
                 hoveredShift === 'Morning' ? "bg-amber-500/20 border-amber-500/40" : "bg-amber-500/10 border-amber-500/20"
               )}>
-                <Sun className="w-5 h-5 text-amber-500" />
+                <Sun className="w-5 h-5 text-amber-600 dark:text-amber-500" />
               </div>
               <div className="flex flex-col">
                 <span className="text-[10px] font-bold text-slate-500 mb-0.5">Morning Batch</span>
                 <div className="flex items-baseline gap-2">
-                   <span className="text-xl font-bold text-white">{morningData.value}</span>
-                   <span className="text-[10px] font-bold text-amber-500/60">{morningPercent}%</span>
+                   <span className="text-xl font-bold text-slate-900 dark:text-white">{morningData.value}</span>
+                   <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500/80">{morningPercent}%</span>
                 </div>
               </div>
             </motion.div>
 
             <motion.div 
                animate={{ 
-                 scale: hoveredShift === 'Evening' ? 1.05 : 1,
-                 x: hoveredShift === 'Evening' ? 10 : 0,
-                 backgroundColor: hoveredShift === 'Evening' ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255, 255, 255, 0.03)'
+                 scale: hoveredShift === 'Evening' ? 1.03 : 1,
+                 x: hoveredShift === 'Evening' ? 6 : 0,
                }}
-               className="flex items-center p-3.5 rounded-3xl border border-white/5 hover:border-indigo-500/20 transition-all group overflow-hidden relative hover:cursor-pointer"
+               className={cn(
+                 "flex items-center p-3.5 rounded-3xl border transition-all group overflow-hidden relative hover:cursor-pointer",
+                 hoveredShift === 'Evening'
+                   ? "bg-indigo-50/90 border-indigo-300 dark:bg-indigo-500/10 dark:border-indigo-500/30"
+                   : "bg-[#E8EBED] border-[#CFD6DF] hover:border-indigo-300/80 dark:bg-[#172136] dark:border-slate-700/60 dark:hover:border-indigo-500/20"
+               )}
                onMouseEnter={() => setHoveredShift('Evening')}
                onMouseLeave={() => setHoveredShift(null)}
             >
@@ -194,13 +202,13 @@ export default function StudentDistribution({ distribution, totalStudents }: Stu
                 "w-11 h-11 rounded-2xl border flex items-center justify-center mr-4 transition-all",
                 hoveredShift === 'Evening' ? "bg-indigo-500/20 border-indigo-500/40" : "bg-indigo-500/10 border-indigo-500/20"
               )}>
-                <Moon className="w-5 h-5 text-indigo-500" />
+                <Moon className="w-5 h-5 text-indigo-600 dark:text-indigo-500" />
               </div>
               <div className="flex flex-col">
                 <span className="text-[10px] font-bold text-slate-500 mb-0.5">Evening Batch</span>
                 <div className="flex items-baseline gap-2">
-                   <span className="text-xl font-bold text-white">{eveningData.value}</span>
-                   <span className="text-[10px] font-bold text-indigo-500/60">{eveningPercent}%</span>
+                   <span className="text-xl font-bold text-slate-900 dark:text-white">{eveningData.value}</span>
+                   <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-500/80">{eveningPercent}%</span>
                 </div>
               </div>
             </motion.div>

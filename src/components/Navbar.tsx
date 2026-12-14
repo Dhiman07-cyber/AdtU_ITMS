@@ -18,7 +18,6 @@ import { useNotifications } from '@/contexts/NotificationContext';
 import { useTransportEntitlement } from "@/hooks/useTransportEntitlement";
 import { safeImageSrc } from "@/lib/security/url-sanitizer";
 import { cn } from "@/lib/utils";
-import { AnimatePresence,motion } from "motion/react";
 import {
 	ArrowLeftRight,
 	Bell,
@@ -170,7 +169,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
 
   return (
     <nav
-      className="fixed top-0 left-0 right-0 z-[9999] bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-b border-rose-100/70 dark:border-[rgba(255,255,255,0.06)] shadow-sm transition-colors duration-200"
+      className="fixed top-0 left-0 right-0 z-[9999] bg-white dark:bg-neutral-900 border-b border-rose-100/70 dark:border-[rgba(255,255,255,0.06)] shadow-sm transition-colors duration-200"
       role="navigation"
       aria-label="Main navigation"
     >
@@ -180,7 +179,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
             {/* App Logo + Name */}
             <Link
               href={getDashboardPath()}
-              className="flex items-center space-x-1.5 hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 focus-visible:ring-offset-theme-bg rounded-lg px-1"
+              className="flex items-center space-x-1.5 min-h-[44px] hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-accent focus-visible:ring-offset-2 focus-visible:ring-offset-theme-bg rounded-lg px-1"
               aria-label={`${appName} - Go to Dashboard`}
             >
               <div className="bg-rose-500/10 dark:bg-blue-500/20 p-1.5 rounded-lg transition-colors">
@@ -204,7 +203,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                   variant="ghost"
                   size="icon"
                   className={cn(
-                    "relative rounded-full hover:bg-slate-100 dark:hover:bg-white/10 h-8 w-8 transition-colors focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-blue-500",
+                    "relative rounded-full hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 sm:h-9 sm:w-9 transition-colors focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-blue-500",
                     pathname === `/${userData.role}/notifications`
                       ? "bg-rose-500 dark:bg-blue-600 text-white"
                       : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -228,7 +227,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-all duration-200 h-8 w-8",
+                  "rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors duration-200 h-10 w-10",
                   isMobileMenuOpen && "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white"
                 )}
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -245,7 +244,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-all duration-200 hover:scale-105 h-8 w-8 focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-blue-500"
+                    className="rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-transform duration-200 hover:scale-105 h-9 w-9 focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-blue-500"
                     aria-label="User menu"
                   >
                     <User className="h-3.5 w-3.5" />
@@ -253,22 +252,22 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-60 z-[10000] backdrop-blur-xl bg-theme-surface/95 border border-white/10 shadow-2xl rounded-xl p-1 animate-in fade-in-0 zoom-in-95"
+                  className="w-60 z-[10000] bg-white dark:bg-[#0f1219] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 shadow-2xl rounded-xl p-1 animate-in fade-in-0 zoom-in-95"
                 >
                   <DropdownMenuLabel className="font-normal p-2">
                     <div className="flex items-start space-x-3">
-                      <div className="w-8 h-8 bg-gradient-to-br from-theme-accent to-theme-accent-3 rounded-xl shadow-lg ring-1 ring-white/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <div className="w-8 h-8 bg-gradient-to-br from-rose-500 to-red-600 dark:from-blue-500 dark:to-purple-600 rounded-xl shadow-lg ring-1 ring-black/5 dark:ring-white/20 flex items-center justify-center flex-shrink-0 mt-0.5">
                         <User className="h-4 w-4 text-white" />
                       </div>
                       <div className="flex-1 min-w-0 space-y-0.5">
-                        <p className="text-sm font-semibold text-theme-text truncate leading-none">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate leading-none">
                           {googleName}
                         </p>
-                        <p className="text-[10px] text-theme-text-secondary truncate font-medium">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate font-medium">
                           {userData?.email || currentUser?.email}
                         </p>
                         <div className="pt-1">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/20 capitalize shadow-sm">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/20 capitalize shadow-sm">
                             {needsApplication ? "New User" : (userData?.role || "User")}
                           </span>
                         </div>
@@ -278,18 +277,18 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
 
                   {userData?.role && userData.role !== 'admin' && (
                     <>
-                      <DropdownMenuSeparator className="bg-white/10 mx-1 my-1" />
+                      <DropdownMenuSeparator className="bg-slate-200 dark:bg-white/10 mx-1 my-1" />
                       <DropdownMenuItem
                         onClick={() => router.push(`/${userData.role}/profile`)}
-                        className="flex items-center gap-3 cursor-pointer mx-1 rounded-lg text-sm text-theme-text focus:bg-theme-accent/10 focus:text-theme-accent transition-all duration-200 px-3 py-2"
+                        className="flex items-center gap-3 cursor-pointer mx-1 rounded-lg text-sm text-slate-700 dark:text-slate-200 focus:bg-slate-100 dark:focus:bg-white/10 focus:text-slate-900 dark:focus:text-white transition-colors duration-150 px-3 py-2"
                       >
-                        <User className="h-4 w-4 opacity-70 text-white" />
-                        <span className="font-medium text-white">Profile</span>
+                        <User className="h-4 w-4 opacity-70 text-slate-600 dark:text-white" />
+                        <span className="font-medium">Profile</span>
                       </DropdownMenuItem>
                     </>
                   )}
 
-                  <DropdownMenuSeparator className="bg-white/10 mx-1 my-1" />
+                  <DropdownMenuSeparator className="bg-slate-200 dark:bg-white/10 mx-1 my-1" />
                   <div className="p-1">
                     <SignOutButton variant="ghost" size="sm" showText={true} />
                   </div>
@@ -301,18 +300,10 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
       </div>
 
       {/* Full Width Mobile Menu Overlay */}
-      <AnimatePresence mode="wait">
-        {isMobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, clipPath: 'inset(0% 0% 100% 0%)' }}
-            animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
-            exit={{ opacity: 0, clipPath: 'inset(0% 0% 100% 0%)' }}
-            transition={{
-              duration: 0.6,
-              ease: [0.19, 1, 0.22, 1]
-            }}
-            className="md:hidden fixed top-0 bottom-0 left-0 right-0 w-full h-[100dvh] min-h-[100dvh] max-h-[100dvh] z-[100000] overflow-hidden bg-white dark:bg-[#09090b] text-slate-900 dark:text-white flex flex-col shadow-2xl transition-colors duration-200"
-          >
+      {isMobileMenuOpen && (
+        <div
+          className="md:hidden fixed top-0 bottom-0 left-0 right-0 w-full h-[100dvh] min-h-[100dvh] max-h-[100dvh] z-[100000] overflow-hidden bg-white dark:bg-[#09090b] text-slate-900 dark:text-white flex flex-col shadow-2xl animate-page-enter"
+        >
             {/* Profile Section - Prominent, larger header for all roles */}
             <div className="px-6 sm:px-7 py-6 sm:py-7 min-h-[135px] sm:min-h-[145px] border-b border-rose-100/80 dark:border-white/10 bg-rose-50/50 dark:bg-white/[0.04] relative shrink-0 flex items-center transition-colors">
               <div className="absolute top-6 right-6 flex items-center gap-3">
@@ -370,17 +361,12 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                 const isLast = idx === mobileRoutes.length - 1;
 
                 return (
-                  <motion.div
-                    key={route.href}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: idx * 0.02 }}
-                  >
+                  <div key={route.href}>
                     <Link
                       href={route.href}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={cn(
-                        "group flex items-center justify-between py-3.5 sm:py-4.5 px-5 sm:px-6 transition-all duration-200",
+                        "group flex items-center justify-between py-3.5 sm:py-4.5 px-5 sm:px-6 transition-colors duration-150",
                         isActive
                           ? "bg-rose-500/10 dark:bg-white/5 border-l-2 border-l-rose-500 dark:border-l-blue-500"
                           : cn("hover:bg-slate-100/70 dark:hover:bg-white/[0.02]", !isLast && "border-b border-slate-100 dark:border-white/[0.04]")
@@ -388,7 +374,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                     >
                       <div className="flex items-center gap-3.5 sm:gap-4.5">
                         <div className={cn(
-                          "w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all duration-300",
+                          "w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors duration-150",
                           isActive
                             ? "bg-rose-500/15 text-rose-600 dark:bg-blue-600/20 dark:text-blue-400"
                             : "bg-slate-100 text-slate-500 group-hover:text-slate-800 group-hover:bg-slate-200/70 dark:bg-white/[0.03] dark:text-gray-400 dark:group-hover:text-gray-200 dark:group-hover:bg-white/[0.06]"
@@ -405,13 +391,13 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                         </span>
                       </div>
                       <ChevronRight className={cn(
-                        "h-4.5 w-4.5 transition-all duration-300",
+                        "h-4.5 w-4.5 transition-transform duration-150",
                         isActive
                           ? "text-rose-600 dark:text-blue-400 opacity-100"
                           : "text-slate-400 opacity-40 group-hover:opacity-80 -translate-x-1 group-hover:translate-x-0 dark:text-gray-600"
                       )} />
                     </Link>
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>
@@ -440,9 +426,8 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                 <span className="text-[10px] font-bold text-slate-500 dark:text-gray-600 font-mono">v2.4.0</span>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
       {/* Root-level controlled SignOut dialog to survive mobile menu closing */}
       <SignOutButton

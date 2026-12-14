@@ -4,13 +4,14 @@ import AdminSidebar from '@/components/AdminSidebar';
 import Footer from '@/components/Footer';
 import ModeratorSidebar from '@/components/ModeratorSidebar';
 import Navbar from '@/components/Navbar';
+import RightActionBar from '@/components/RightActionBar';
 import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import { useTheme } from '@/components/theme-provider';
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from '@/contexts/auth-context';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
-import { createContext,useContext,useEffect,useState } from 'react';
+import { createContext,Suspense,useContext,useEffect,useState } from 'react';
 
 
 import UniversalAccessBlockScreen from '@/components/UniversalAccessBlockScreen';
@@ -88,7 +89,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Show navbar/footer based on specific page logic
   // Update: Hide footer on /apply/form, terms, privacy, fleet-map, verification, full-height workspace routes, and all student/driver sub-pages
   const showNavAndFooter = !authLoading && !isLandingPage && !isLoginPage && !isApplyPage && !isContactPage && !isTermsPage && !isPrivacyPage && currentUser;
-  const showGlobalNavbar = showNavAndFooter; // Follow the existing logic for navbar
+  const showGlobalNavbar = showNavAndFooter && !isAdminArea && !isModeratorArea; // Hide top navbar for Admin and Moderator
+  const showRightBar =
+    Boolean(pathname) &&
+    [
+      '/admin/students',
+      '/moderator/students',
+      '/admin/drivers',
+      '/moderator/drivers',
+      '/admin/buses',
+      '/moderator/buses',
+      '/admin/routes',
+      '/moderator/routes',
+      '/admin/applications',
+      '/moderator/applications',
+      '/admin/renewal-service',
+      '/moderator/renewal-service',
+      '/admin/verification',
+      '/moderator/verification',
+      '/admin/smart-allocation',
+      '/moderator/smart-allocation',
+    ].some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
   const showGlobalFooter = !authLoading && !isLandingPage && !isLoginPage && !isApplyFormPage && !isApplyLandingPage && !isContactPage && !isTermsPage && !isPrivacyPage && !isFleetMapPage && !isVerificationPage && !isWorkspaceHubPage && !isSubPage && currentUser;
 
   // Show sidebar for admin/moderator only after auth is ready
@@ -161,14 +182,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <div
                   suppressHydrationWarning
-                  className={cn("admin-layout", theme === 'dark' ? "bg-theme-bg" : "bg-admin-bg")}
+                  className={cn("admin-layout bg-[#E8EBED] dark:bg-[#060914] text-[#1C1E21] dark:text-white transition-colors duration-200")}
                   style={{
                     display: 'grid',
                     gridTemplateColumns: sidebarCollapsed
-                      ? 'var(--sidebar-width-collapsed) minmax(0, 1fr)'
-                      : 'var(--sidebar-width-expanded) minmax(0, 1fr)',
+                      ? showRightBar
+                        ? 'var(--sidebar-width-collapsed) minmax(0, 1fr) 76px'
+                        : 'var(--sidebar-width-collapsed) minmax(0, 1fr)'
+                      : showRightBar
+                        ? 'var(--sidebar-width-expanded) minmax(0, 1fr) 76px'
+                        : 'var(--sidebar-width-expanded) minmax(0, 1fr)',
                     gridTemplateRows: '1fr auto',
-                    minHeight: 'calc(100dvh - 48px)', // Subtract navbar height
+                    minHeight: '100dvh',
                   }}
                 >
                   {/* Sidebar Column - Hidden on mobile (shown via drawer) */}
@@ -178,8 +203,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       gridColumn: 1,
                       gridRow: '1 / 3',
                       position: 'sticky',
-                      top: '48px', // Account for fixed navbar
-                      height: 'calc(100dvh - 48px)',
+                      top: 0,
+                      height: '100dvh',
                       overflow: 'auto',
                       zIndex: 50
                     }}
@@ -197,7 +222,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     style={{
                       gridColumn: 2,
                       gridRow: 1,
-                      paddingTop: isFleetMapPage ? '48px' : '0',
+                      paddingTop: '0',
                       paddingRight: '0',
                       paddingLeft: '0',
                       paddingBottom: '0',
@@ -207,6 +232,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     {children}
                   </main>
+
+                  {/* Rightmost Action Bar Column - Only on Students & Drivers Hubs */}
+                  {showRightBar && (
+                    <div className="hidden md:block fixed right-0 top-0 h-dvh z-50">
+                      <Suspense fallback={null}>
+                        <RightActionBar />
+                      </Suspense>
+                    </div>
+                  )}
 
                   {/* Footer in Main Content Column */}
                   {showGlobalFooter && (

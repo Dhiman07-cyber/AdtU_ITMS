@@ -152,7 +152,7 @@ function AuditCard({
   return (
     <Card
       style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
-      className="border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] transition-colors cursor-pointer group"
+      className="border border-slate-200/90 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] hover:bg-slate-50/90 dark:hover:bg-white/[0.04] shadow-xs transition-colors cursor-pointer group"
       onClick={() => onViewDetails(log)}
     >
       <CardContent className="p-4">
@@ -171,12 +171,12 @@ function AuditCard({
               >
                 {role.label}
               </Badge>
-              <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-mono">
+              <span className="text-[10px] text-slate-500 dark:text-zinc-500 uppercase tracking-wider font-mono">
                 {log.category}
               </span>
             </div>
 
-            <h4 className="text-sm font-medium text-zinc-100 truncate">
+            <h4 className="text-sm font-medium text-slate-900 dark:text-zinc-100 truncate">
               {log.summary || formatAction(log.action)}
             </h4>
 
@@ -309,13 +309,13 @@ function DetailsDialog({
               <label className="text-[10px] uppercase tracking-wider text-zinc-500 font-mono block mb-2">
                 Metadata
               </label>
-              <div className="rounded-md border border-white/[0.06] bg-white/[0.02] divide-y divide-white/[0.06]">
+              <div className="rounded-md border border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-white/[0.02] divide-y divide-slate-200 dark:divide-white/[0.06]">
                 {metadataEntries.map(([key, value]) => (
                   <div key={key} className="px-3 py-2 flex items-start gap-3">
-                    <span className="text-[11px] text-zinc-500 font-mono shrink-0 min-w-[100px]">
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-500 font-mono shrink-0 min-w-[100px]">
                       {key}
                     </span>
-                    <span className="text-[11px] text-zinc-300 font-mono break-all whitespace-pre-wrap">
+                    <span className="text-[11px] text-slate-800 dark:text-zinc-300 font-mono break-all whitespace-pre-wrap">
                       {formatMetadataValue(value)}
                     </span>
                   </div>
@@ -333,7 +333,7 @@ function LoadingSkeleton() {
   return (
     <div className="space-y-3">
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="p-4 rounded-lg border border-white/[0.06] bg-white/[0.02]">
+        <div key={i} className="p-4 rounded-lg border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02]">
           <div className="flex items-start justify-between">
             <div className="flex-1 space-y-2">
               <div className="flex gap-2">
@@ -487,21 +487,21 @@ export default function AdminAuditLogsPage() {
       </div>
 
       {/* Filters */}
-      <Card className="border border-white/[0.06] bg-white/[0.02]">
+      <Card className="border border-slate-200/90 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] shadow-xs">
         <CardContent className="p-3">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="relative flex-1 min-w-[200px] max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
               <Input
                 placeholder="Search actions, summaries, targets..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-8 text-xs bg-white/[0.03] border-white/[0.06] text-zinc-300 placeholder:text-zinc-600 focus-visible:border-blue-500/40"
+                className="pl-8 h-8 text-xs bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.06] text-slate-900 dark:text-zinc-300 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus-visible:border-blue-500/40"
               />
             </div>
 
             <Select value={severityFilter} onValueChange={setSeverityFilter}>
-              <SelectTrigger className="w-[120px] h-8 text-xs bg-white/[0.03] border-white/[0.06] text-zinc-300">
+              <SelectTrigger className="w-[120px] h-8 text-xs bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.06] text-slate-800 dark:text-zinc-300">
                 <SelectValue placeholder="Severity" />
               </SelectTrigger>
               <SelectContent>
@@ -513,7 +513,7 @@ export default function AdminAuditLogsPage() {
             </Select>
 
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[120px] h-8 text-xs bg-white/[0.03] border-white/[0.06] text-zinc-300">
+              <SelectTrigger className="w-[120px] h-8 text-xs bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.06] text-slate-800 dark:text-zinc-300">
                 <SelectValue placeholder="Actor Role" />
               </SelectTrigger>
               <SelectContent>
@@ -525,19 +525,19 @@ export default function AdminAuditLogsPage() {
             </Select>
 
             <div className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-zinc-500" />
+              <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500" />
               <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-[130px] h-8 text-xs bg-white/[0.03] border-white/[0.06] text-zinc-300 focus-visible:border-blue-500/40"
+                className="w-[130px] h-8 text-xs bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.06] text-slate-800 dark:text-zinc-300 focus-visible:border-blue-500/40"
               />
-              <span className="text-zinc-600 text-xs">to</span>
+              <span className="text-slate-400 dark:text-zinc-600 text-xs">to</span>
               <Input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-[130px] h-8 text-xs bg-white/[0.03] border-white/[0.06] text-zinc-300 focus-visible:border-blue-500/40"
+                className="w-[130px] h-8 text-xs bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.06] text-slate-800 dark:text-zinc-300 focus-visible:border-blue-500/40"
               />
             </div>
           </div>
@@ -551,7 +551,7 @@ export default function AdminAuditLogsPage() {
             <TabsTrigger
               key={cat.value}
               value={cat.value}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 min-w-fit cursor-pointer data-[state=active]:bg-indigo-600 dark:data-[state=active]:bg-indigo-600 data-[state=active]:text-white dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-indigo-500/25 bg-white/5 dark:bg-white/5 text-gray-400 dark:text-gray-400 hover:bg-white/10 dark:hover:bg-white/10 hover:text-white dark:hover:text-white border-none"
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 min-w-fit cursor-pointer data-[state=active]:bg-indigo-600 dark:data-[state=active]:bg-indigo-600 data-[state=active]:text-white dark:data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-indigo-500/25 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-400 border border-slate-200/80 dark:border-transparent hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
             >
               {cat.label}
             </TabsTrigger>
@@ -564,11 +564,11 @@ export default function AdminAuditLogsPage() {
                 {isLoading ? (
                   <LoadingSkeleton />
                 ) : logs.length === 0 ? (
-                  <Card className="border border-white/[0.06] bg-white/[0.02]">
+                  <Card className="border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02]">
                     <CardContent className="p-8 text-center">
-                      <FileText className="h-8 w-8 text-zinc-600 mx-auto mb-2" />
-                      <p className="text-sm text-zinc-400">No audit logs found</p>
-                      <p className="text-xs text-zinc-600 mt-1">
+                      <FileText className="h-8 w-8 text-slate-400 dark:text-zinc-600 mx-auto mb-2" />
+                      <p className="text-sm text-slate-600 dark:text-zinc-400">No audit logs found</p>
+                      <p className="text-xs text-slate-400 dark:text-zinc-600 mt-1">
                         {debouncedSearch || severityFilter || roleFilter || startDate || endDate
                           ? 'Try adjusting your filters'
                           : 'Business events will appear here'}
@@ -589,8 +589,8 @@ export default function AdminAuditLogsPage() {
 
                 {/* Pagination */}
                 {!isLoading && logs.length > 0 && (
-                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/[0.06]">
-                    <p className="text-xs text-zinc-500">
+                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-200 dark:border-white/[0.06]">
+                    <p className="text-xs text-slate-500 dark:text-zinc-500">
                       Page {page} {hasMore ? `· ${logs.length} loaded` : `· ${logs.length} total`}
                     </p>
                     <div className="flex items-center gap-2">
@@ -599,7 +599,7 @@ export default function AdminAuditLogsPage() {
                         size="sm"
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                         disabled={page === 1}
-                        className="h-7 px-2 text-xs border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 disabled:opacity-30"
+                        className="h-7 px-2 text-xs border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] text-slate-600 dark:text-zinc-400 disabled:opacity-30"
                       >
                         <ChevronLeft className="h-3.5 w-3.5" />
                       </Button>
@@ -608,7 +608,7 @@ export default function AdminAuditLogsPage() {
                         size="sm"
                         onClick={() => setPage((p) => p + 1)}
                         disabled={!hasMore}
-                        className="h-7 px-2 text-xs border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 disabled:opacity-30"
+                        className="h-7 px-2 text-xs border-slate-200 dark:border-white/[0.06] bg-white dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] text-slate-600 dark:text-zinc-400 disabled:opacity-30"
                       >
                         <ChevronRight className="h-3.5 w-3.5" />
                       </Button>

@@ -905,9 +905,9 @@ export default function ModeratorApplicationsPage() {
       <div className="itms-page-header-container space-y-2 mb-8">
         <div className="flex items-center justify-between gap-2 w-full">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-white leading-tight pb-1 truncate">Student Applications</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight pb-1 truncate">Student Applications</h1>
             <div className="hidden md:block shrink-0">
-              <Badge className="text-[10px] font-bold px-2 py-0.5 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 uppercase tracking-tight rounded-md">
+              <Badge className="text-[10px] font-bold px-2 py-0.5 bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-400 dark:border-indigo-500/30 uppercase tracking-tight rounded-md">
                 {activeSection === 'applications' ? 'Applications' : activeSection === 'upcoming' ? 'Upcoming' : 'Renewals'}: {filteredData.length}
               </Badge>
             </div>
@@ -916,7 +916,7 @@ export default function ModeratorApplicationsPage() {
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <Button
               size="sm"
-              className="group h-8 px-3.5 bg-secondary/80 hover:bg-secondary text-secondary-foreground border border-border/50 shadow-sm font-medium text-xs rounded-lg transition-colors active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              className="group h-8 px-3.5 bg-white/90 dark:bg-zinc-800/80 hover:bg-zinc-100 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-300/80 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               onClick={handleRefresh}
               disabled={isRefreshing}
             >
@@ -938,19 +938,19 @@ export default function ModeratorApplicationsPage() {
             </Button>
           </div>
         </div>
-        <p className="text-zinc-400 text-sm max-w-2xl">
+        <p className="text-slate-500 dark:text-zinc-400 text-sm max-w-2xl">
           Review and manage all student bus application requests
         </p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex gap-2 p-1 bg-[#12131A]/40 border border-white/[0.05] rounded-lg flex-1 sm:flex-initial">
+        <div className="flex gap-2 p-1 bg-slate-100 dark:bg-[#12131A]/40 border border-slate-200/90 dark:border-white/[0.05] rounded-lg flex-1 sm:flex-initial">
           <Button
             variant={activeSection === 'applications' ? 'default' : 'ghost'}
             onClick={() => setActiveSection('applications')}
             className={cn(
               "flex-1 gap-2 h-9",
-              activeSection === 'applications' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'applications' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
@@ -962,14 +962,14 @@ export default function ModeratorApplicationsPage() {
             onClick={() => setActiveSection('upcoming')}
             className={cn(
               "flex-1 gap-2 h-9 relative",
-              activeSection === 'upcoming' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'upcoming' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
             <Calendar className="h-4 w-4" />
             Upcoming
             {upcomingApplications.length > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30">
+              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-500/30 dark:text-purple-200 dark:border-purple-400/30">
                 {upcomingApplications.length}
               </span>
             )}
@@ -979,14 +979,14 @@ export default function ModeratorApplicationsPage() {
             onClick={() => setActiveSection('renewals')}
             className={cn(
               "flex-1 gap-2 h-9",
-              activeSection === 'renewals' ? "bg-indigo-600 hover:bg-indigo-700" : "text-zinc-400"
+              activeSection === 'renewals' ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
             size="sm"
           >
             <ArrowRightLeft className="h-4 w-4" />
             Renewals
             {renewalRequests.length > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30">
+              <span className="ml-1 inline-flex items-center justify-center text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-500/30 dark:text-purple-200 dark:border-purple-400/30">
                 {renewalRequests.length}
               </span>
             )}
@@ -996,15 +996,15 @@ export default function ModeratorApplicationsPage() {
         {(activeSection === 'applications' || activeSection === 'upcoming' || activeSection === 'renewals') && (
           <div className="flex flex-col sm:flex-row gap-2 flex-1 w-full font-sans">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-zinc-500" />
               <Input
                 placeholder="Search students..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 pr-8 h-10 w-full bg-[#12131A] border-white/[0.05] focus:border-indigo-500/50 text-sm"
+                className="pl-10 pr-8 h-10 w-full bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700 focus:border-indigo-500/50 text-sm text-slate-900 dark:text-white"
               />
               {isSearchLoading && (
-                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-zinc-400" />
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-slate-400 dark:text-zinc-400" />
               )}
             </div>
             {isServerFallback && (
@@ -1017,13 +1017,13 @@ export default function ModeratorApplicationsPage() {
             <div className="flex gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="hidden md:flex h-10 gap-2 border-white/[0.05] bg-[#12131A] text-sm">
+                  <Button variant="outline" className="hidden md:flex h-10 gap-2 border-slate-200 dark:border-white/[0.05] bg-white dark:bg-[#12131A] text-slate-700 dark:text-zinc-200 text-sm">
                     <SlidersHorizontal className="h-4 w-4" />
                     Shift
                     <ChevronDown className="h-4 w-4 opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-[#12131A] border-white/10 text-zinc-300">
+                <DropdownMenuContent align="end" className="bg-white dark:bg-[#12131A] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300">
                   <DropdownMenuCheckboxItem
                     checked={shiftFilter.includes('morning')}
                     onCheckedChange={(c) => setShiftFilter(c ? [...shiftFilter, 'morning'] : shiftFilter.filter(s => s !== 'morning'))}
@@ -1039,7 +1039,7 @@ export default function ModeratorApplicationsPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
               {(searchQuery || shiftFilter.length > 0) && (
-                <Button variant="ghost" onClick={() => { setSearchQuery(""); setShiftFilter([]); }} className="h-10 text-red-400 hover:bg-red-400/10 hover:text-red-400">
+                <Button variant="ghost" onClick={() => { setSearchQuery(""); setShiftFilter([]); }} className="h-10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-400/10">
                   <X className="h-4 w-4" />
                 </Button>
               )}
@@ -1049,7 +1049,7 @@ export default function ModeratorApplicationsPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-500 rounded-lg text-sm">
+        <div className="p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-500 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -1061,13 +1061,13 @@ export default function ModeratorApplicationsPage() {
           <CardLoader />
         </div>
       ) : filteredData.length === 0 ? (
-        <Card className="bg-[#12131A]/40 border-white/[0.05]">
+        <Card className="bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-[#161b22] dark:to-[#1c2128] border border-slate-300/80 dark:border-gray-700/60 shadow-sm">
           <CardContent className="py-20 text-center">
             <div className="flex flex-col items-center gap-4">
-              <FileText className="h-12 w-12 text-zinc-600" />
+              <FileText className="h-12 w-12 text-slate-400 dark:text-zinc-600" />
               <div className="space-y-1">
-                <h3 className="text-lg font-semibold text-white">No items found</h3>
-                <p className="text-zinc-500">There are no pending requests matching your criteria.</p>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">No items found</h3>
+                <p className="text-slate-500 dark:text-zinc-500">There are no pending requests matching your criteria.</p>
               </div>
             </div>
           </CardContent>
@@ -1086,7 +1086,7 @@ export default function ModeratorApplicationsPage() {
             const key = isApplication ? item.applicationId : item.codeId;
 
             return (
-              <Card key={key} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }} className="group hover:border-indigo-500/20 transition-all duration-300 border-white/[0.05] bg-[#12131A]/40 hover:bg-indigo-500/[0.03] overflow-hidden relative">
+              <Card key={key} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }} className="group hover:border-indigo-300 dark:hover:border-indigo-500/20 transition-all duration-300 border-[#D0D5DD] dark:border-white/[0.05] bg-[#F5F7F9] dark:bg-[#12131A]/40 hover:bg-[#EAECEF]/80 dark:hover:bg-indigo-500/[0.03] shadow-sm hover:shadow-md overflow-hidden relative">
                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 transform scale-y-0 group-hover:scale-y-100 transition-transform duration-300" />
 
                 {isApplication ? (() => {
@@ -1113,24 +1113,24 @@ export default function ModeratorApplicationsPage() {
                         {/* Header Section: Profile & Status */}
                         <div className="flex justify-between items-start">
                           <div className="flex items-start gap-4">
-                            <Avatar className="h-12 w-12 ring-2 ring-white/5 bg-zinc-900 shadow-xl">
+                            <Avatar className="h-12 w-12 ring-2 ring-slate-200 dark:ring-white/5 bg-slate-100 dark:bg-zinc-900 shadow-md dark:shadow-xl">
                               <AvatarImage src={item.formData?.profilePhotoUrl} />
-                              <AvatarFallback className="bg-indigo-500/10 text-indigo-400 font-bold">
+                              <AvatarFallback className="bg-indigo-100 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold">
                                 {item.formData?.fullName?.substring(0, 2).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 mb-2">
-                                <h3 className="font-bold text-base text-white leading-none">{item.formData?.fullName}</h3>
+                                <h3 className="font-bold text-base text-slate-900 dark:text-white leading-none">{item.formData?.fullName}</h3>
                                 <StatusBadge status={item.state || 'submitted'} />
                               </div>
                               <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 mt-1">
-                                <span className="flex items-center gap-1.5 bg-zinc-900/50 px-2.5 py-1.5 md:py-0.5 rounded border border-white/5 font-mono text-[11px] md:text-xs text-zinc-300 w-full md:w-fit break-all">
-                                  <User className="h-3 w-3 text-zinc-500 shrink-0" />
+                                <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-zinc-900/50 px-2.5 py-1.5 md:py-0.5 rounded border border-slate-200 dark:border-white/5 font-mono text-[11px] md:text-xs text-slate-700 dark:text-zinc-300 w-full md:w-fit break-all">
+                                  <User className="h-3 w-3 text-slate-500 dark:text-zinc-500 shrink-0" />
                                   {item.formData?.enrollmentId}
                                 </span>
-                                <span className="flex items-center gap-1.5 font-mono text-[11px] md:text-xs text-zinc-400 w-full md:w-auto px-1">
-                                  <Phone className="h-3 w-3 text-zinc-500 shrink-0" />
+                                <span className="flex items-center gap-1.5 font-mono text-[11px] md:text-xs text-slate-600 dark:text-zinc-400 w-full md:w-auto px-1">
+                                  <Phone className="h-3 w-3 text-slate-500 dark:text-zinc-500 shrink-0" />
                                   {item.formData?.phoneNumber}
                                 </span>
                               </div>
@@ -1141,13 +1141,13 @@ export default function ModeratorApplicationsPage() {
                           <div className="hidden md:flex flex-col items-end gap-2">
                             <Badge variant="outline" className={cn(
                               "gap-1.5 text-[10px] px-2.5 py-1 h-fit font-medium tracking-wide shadow-sm",
-                              item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                              item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
                             )}>
-                              <div className={cn("w-1.5 h-1.5 rounded-full", item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-400" : "bg-amber-400")} />
+                              <div className={cn("w-1.5 h-1.5 rounded-full", item.formData?.paymentInfo?.paymentMode === 'online' ? "bg-emerald-500 dark:bg-emerald-400" : "bg-amber-500 dark:bg-amber-400")} />
                               {item.formData?.paymentInfo?.paymentMode === 'online' ? 'ONLINE' : 'MANUAL'}
                             </Badge>
                             {item.formData?.paymentInfo?.amountPaid && (
-                              <span className="text-xs font-mono font-bold text-zinc-500 bg-zinc-900/80 px-2 py-1 rounded border border-white/5">
+                              <span className="text-xs font-mono font-bold text-slate-700 dark:text-zinc-500 bg-slate-100 dark:bg-zinc-900/80 px-2 py-1 rounded border border-slate-200 dark:border-white/5">
                                 ₹{Number(item.formData.paymentInfo.amountPaid).toLocaleString('en-IN')}
                               </span>
                             )}
@@ -1156,20 +1156,20 @@ export default function ModeratorApplicationsPage() {
 
                         {/* Upcoming (future-session) lifecycle banner — indicates verification status */}
                         {isUpcoming && (
-                          <div className="mt-3 rounded-lg p-3 border bg-indigo-500/5 border-indigo-500/20 flex items-start gap-2.5">
-                            <Clock className="h-4 w-4 text-indigo-400 shrink-0 mt-0.5" />
+                          <div className="mt-3 rounded-lg p-3 border bg-indigo-50/80 dark:bg-indigo-500/5 border-indigo-200 dark:border-indigo-500/20 flex items-start gap-2.5">
+                            <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
                             <div className="flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="font-semibold text-xs text-indigo-300">
+                                <h4 className="font-semibold text-xs text-indigo-800 dark:text-indigo-300">
                                   Upcoming Session Application
                                 </h4>
                                 {item.targetSession && (
-                                  <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-white/10 text-zinc-400">
+                                  <Badge variant="outline" className="text-[9px] h-4 px-1.5 border-indigo-200 dark:border-white/10 text-indigo-700 dark:text-zinc-400">
                                     Session {item.targetSession.startYear}-{item.targetSession.endYear}
                                   </Badge>
                                 )}
                               </div>
-                              <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                              <p className="text-[11px] text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed">
                                 This application is for the upcoming session and will transition to verified status upon review. It does not occupy a seat or affect capacity until session activation.
                               </p>
                             </div>
@@ -1180,26 +1180,26 @@ export default function ModeratorApplicationsPage() {
                         <div className="space-y-3 mb-3">
                           {/* Desktop Layout */}
                           <div className="hidden md:flex flex-wrap items-center gap-2">
-                            <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300 group-hover:bg-zinc-800/60 transition-colors">
-                              <BusIcon className="h-3 w-3 text-indigo-400" />
-                              <span className="font-medium text-white/90">{item.formData?.busAssigned || getBusDisplayFromRoute(item.formData?.routeId)}</span>
+                            <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300 group-hover:bg-slate-200/70 dark:group-hover:bg-zinc-800/60 transition-colors">
+                              <BusIcon className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
+                              <span className="font-medium text-slate-900 dark:text-white/90">{item.formData?.busAssigned || getBusDisplayFromRoute(item.formData?.routeId)}</span>
                             </Badge>
 
                             {stagedBuses.has(item.applicationId) && (
-                              <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-purple-500/10 text-purple-400 border-purple-500/30 font-medium">
-                                <Check className="h-3 w-3 text-purple-400 shrink-0" />
+                              <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/30 font-medium">
+                                <Check className="h-3 w-3 text-purple-600 dark:text-purple-400 shrink-0" />
                                 Staged Bus: {stagedBuses.get(item.applicationId)?.busNumber}
                               </Badge>
                             )}
 
-                            <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300 capitalize">
-                              <Clock className="h-3 -3 text-indigo-400" />
+                            <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300 capitalize">
+                              <Clock className="h-3 -3 text-indigo-600 dark:text-indigo-400" />
                               {item.formData?.shift || 'Morning'}
                             </Badge>
 
                             {item.formData?.sessionInfo?.durationYears && (
-                              <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300">
-                                <Calendar className="h-3 w-3 text-indigo-400" />
+                              <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300">
+                                <Calendar className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
                                 {item.formData.sessionInfo.durationYears} Year Plan
                               </Badge>
                             )}
@@ -1224,8 +1224,8 @@ export default function ModeratorApplicationsPage() {
                           <div className="flex md:hidden flex-col gap-2.5 mt-4">
                             {/* Row 1: Amount - Squared Badge */}
                             {item.formData?.paymentInfo?.amountPaid && (
-                              <div className="w-full bg-zinc-900/80 border border-zinc-800 rounded-none py-2 px-3 flex justify-center items-center shadow-sm">
-                                <span className="text-[13px] font-mono font-bold text-zinc-200 tracking-wide uppercase">
+                              <div className="w-full bg-slate-100 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 rounded-none py-2 px-3 flex justify-center items-center shadow-sm">
+                                <span className="text-[13px] font-mono font-bold text-slate-800 dark:text-zinc-200 tracking-wide uppercase">
                                   PAYMENT AMOUNT : ₹{Number(item.formData.paymentInfo.amountPaid).toLocaleString('en-IN')}
                                 </span>
                               </div>
@@ -1233,28 +1233,28 @@ export default function ModeratorApplicationsPage() {
 
                             {/* Row 2: Bus & Shift - Rounded Badges */}
                             <div className="grid grid-cols-2 gap-2">
-                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-white/10 bg-zinc-800/50 text-zinc-200 rounded-full font-medium">
-                                <BusIcon className="h-3.5 w-3.5 mr-1.5 text-indigo-400 shrink-0" />
+                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-zinc-800/50 text-slate-700 dark:text-zinc-200 rounded-full font-medium">
+                                <BusIcon className="h-3.5 w-3.5 mr-1.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                                 <span className="truncate">{item.formData?.busAssigned || getBusDisplayFromRoute(item.formData?.routeId)}</span>
                               </Badge>
-                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-white/10 bg-zinc-800/50 text-zinc-200 rounded-full font-medium capitalize">
-                                <Clock className="h-3.5 w-3.5 mr-1.5 text-indigo-400 shrink-0" />
+                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-zinc-800/50 text-slate-700 dark:text-zinc-200 rounded-full font-medium capitalize">
+                                <Clock className="h-3.5 w-3.5 mr-1.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                                 {item.formData?.shift || 'Morning'}
                               </Badge>
                             </div>
 
                             {/* Row 3: Duration & Payment Mode - Mode Highlighted */}
                             <div className="grid grid-cols-2 gap-2">
-                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-white/10 bg-zinc-800/50 text-zinc-200 rounded-full font-medium">
-                                <Calendar className="h-3.5 w-3.5 mr-1.5 text-indigo-400 shrink-0" />
+                              <Badge variant="outline" className="justify-center h-9 text-[11px] border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-zinc-800/50 text-slate-700 dark:text-zinc-200 rounded-full font-medium">
+                                <Calendar className="h-3.5 w-3.5 mr-1.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                                 {item.formData?.sessionInfo?.durationYears ? `${item.formData.sessionInfo.durationYears} Year Plan` : 'N/A'}
                               </Badge>
 
                               <Badge variant="outline" className={cn(
                                 "justify-center h-9 text-[11px] border-none font-bold rounded-full",
                                 item.formData?.paymentInfo?.paymentMode === 'online'
-                                  ? "bg-emerald-500/20 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.1)]"
-                                  : "bg-amber-500/20 text-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.1)]"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 shadow-xs"
+                                  : "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 shadow-xs"
                               )}>
                                 {item.formData?.paymentInfo?.paymentMode === 'online' ? 'ONLINE' : 'MANUAL'}
                               </Badge>
@@ -1478,21 +1478,21 @@ export default function ModeratorApplicationsPage() {
                       {/* Profile & Status */}
                       <div className="flex justify-between items-start">
                         <div className="flex items-start gap-4">
-                          <Avatar className="h-12 w-12 ring-2 ring-white/5 bg-zinc-900 shadow-xl">
-                            <AvatarFallback className="bg-indigo-500/10 text-indigo-400 font-bold">
+                          <Avatar className="h-12 w-12 ring-2 ring-slate-200 dark:ring-white/5 bg-slate-100 dark:bg-zinc-900 shadow-md dark:shadow-xl">
+                            <AvatarFallback className="bg-indigo-100 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold">
                               {item.studentName?.substring(0, 2).toUpperCase() || 'RN'}
                             </AvatarFallback>
                           </Avatar>
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 mb-2">
-                              <h3 className="font-bold text-base text-white leading-none">{item.studentName || 'Renewal Student'}</h3>
-                              <Badge className="text-[10px] bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold rounded uppercase px-2 py-0.5">
+                              <h3 className="font-bold text-base text-slate-900 dark:text-white leading-none">{item.studentName || 'Renewal Student'}</h3>
+                              <Badge className="text-[10px] bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 font-semibold rounded uppercase px-2 py-0.5">
                                 Renewal
                               </Badge>
                             </div>
                             <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 mt-1">
-                              <span className="flex items-center gap-1.5 bg-zinc-900/50 px-2.5 py-0.5 rounded border border-white/5 font-mono text-[11px] md:text-xs text-zinc-300 w-fit">
-                                <User className="h-3 w-3 text-zinc-500 shrink-0" />
+                              <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-zinc-900/50 px-2.5 py-0.5 rounded border border-slate-200 dark:border-white/5 font-mono text-[11px] md:text-xs text-slate-700 dark:text-zinc-300 w-fit">
+                                <User className="h-3 w-3 text-slate-500 dark:text-zinc-500 shrink-0" />
                                 {item.enrollmentId}
                               </span>
                             </div>
@@ -1501,13 +1501,13 @@ export default function ModeratorApplicationsPage() {
                         <div className="flex flex-col items-end gap-2">
                           <Badge variant="outline" className={cn(
                             "gap-1.5 text-[10px] px-2.5 py-1 h-fit font-medium tracking-wide shadow-sm",
-                            item.paymentMode === 'online' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                            item.paymentMode === 'online' ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
                           )}>
-                            <div className={cn("w-1.5 h-1.5 rounded-full", item.paymentMode === 'online' ? "bg-emerald-400" : "bg-amber-400")} />
+                            <div className={cn("w-1.5 h-1.5 rounded-full", item.paymentMode === 'online' ? "bg-emerald-500 dark:bg-emerald-400" : "bg-amber-500 dark:bg-amber-400")} />
                             {item.paymentMode === 'online' ? 'ONLINE' : 'MANUAL'}
                           </Badge>
                           {item.amountPaid && (
-                            <span className="text-xs font-mono font-bold text-zinc-500 bg-zinc-900/80 px-2 py-1 rounded border border-white/5">
+                            <span className="text-xs font-mono font-bold text-slate-700 dark:text-zinc-500 bg-slate-100 dark:bg-zinc-900/80 px-2 py-1 rounded border border-slate-200 dark:border-white/5">
                               ₹{Number(item.amountPaid).toLocaleString('en-IN')}
                             </span>
                           )}
@@ -1516,24 +1516,24 @@ export default function ModeratorApplicationsPage() {
 
                       {/* Bus & Route info */}
                       <div className="flex flex-wrap items-center gap-2 mt-3 mb-4">
-                        <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300">
-                          <BusIcon className="h-3 w-3 text-indigo-400" />
-                          <span className="font-medium text-white/90">{item.busNumber || item.busId || 'Bus'}</span>
+                        <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300">
+                          <BusIcon className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
+                          <span className="font-medium text-slate-900 dark:text-white/90">{item.busNumber || item.busId || 'Bus'}</span>
                         </Badge>
-                        <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300 capitalize">
-                          <Clock className="h-3 w-3 text-indigo-400" />
+                        <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300 capitalize">
+                          <Clock className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
                           {item.shift || 'Flexible'}
                         </Badge>
                         {item.durationYears && (
-                          <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-zinc-800/40 border-white/5 text-zinc-300">
-                            <Calendar className="h-3 w-3 text-indigo-400" />
+                          <Badge variant="outline" className="gap-1.5 text-[10px] py-1 px-2.5 bg-slate-100 dark:bg-zinc-800/40 border-slate-200 dark:border-white/5 text-slate-700 dark:text-zinc-300">
+                            <Calendar className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
                             {item.durationYears} Year Plan
                           </Badge>
                         )}
                       </div>
 
                       {/* Actions */}
-                      <div className="flex justify-end gap-3 pt-3 border-t border-white/[0.05]">
+                      <div className="flex justify-end gap-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.05]">
                         <Button
                           variant="outline"
                           onClick={() => {
@@ -1565,20 +1565,20 @@ export default function ModeratorApplicationsPage() {
 
       {/* Rejection Dialog */}
       <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
-        <DialogContent className="sm:max-w-[425px] bg-[#12131A] text-white border-white/10">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-[#12131A] text-slate-900 dark:text-white border-slate-200 dark:border-white/10">
           <DialogHeader>
             <DialogTitle>Reject Application</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-slate-500 dark:text-zinc-400">
               Please provide a reason for rejecting this student application.
               The student will be notified via email.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="reason" className="text-zinc-300">Rejection Reason</Label>
+              <Label htmlFor="reason" className="text-slate-700 dark:text-zinc-300">Rejection Reason</Label>
               <Textarea
                 id="reason"
-                className="bg-zinc-900/50 border-white/10 focus:border-red-500/50 min-h-[100px] text-zinc-200 resize-none"
+                className="bg-slate-50 dark:bg-zinc-900/50 border-slate-200 dark:border-white/10 focus:border-red-500/50 min-h-[100px] text-slate-900 dark:text-zinc-200 resize-none"
                 placeholder="e.g., Incorrect profile photo, Payment proof unclear, Invalid enrollment ID..."
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
@@ -1586,14 +1586,14 @@ export default function ModeratorApplicationsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRejectDialog(false)} className="border-white/10 text-zinc-300 hover:bg-white/5 hover:text-white">
+            <Button variant="outline" onClick={() => setShowRejectDialog(false)} className="border-slate-300 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/5 dark:hover:text-white">
               Cancel
             </Button>
             <Button
               variant="destructive"
               onClick={confirmReject}
               disabled={!rejectionReason.trim() || rejecting !== null}
-              className="bg-red-650 hover:bg-red-600"
+              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {rejecting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Confirm Rejection
@@ -1604,18 +1604,18 @@ export default function ModeratorApplicationsPage() {
 
       {/* Capacity Full / Unable to Re-Approve Reddish Confirmation Pop-up Card */}
       <Dialog open={!!reassignModalTarget} onOpenChange={(open) => !open && setReassignModalTarget(null)}>
-        <DialogContent className="max-w-xl w-full bg-[#180e11] border border-rose-500/40 text-white p-0 rounded-2xl overflow-hidden shadow-2xl">
+        <DialogContent className="max-w-xl w-full bg-white dark:bg-[#180e11] border border-rose-200 dark:border-rose-500/40 text-slate-900 dark:text-white p-0 rounded-2xl overflow-hidden shadow-2xl">
           {/* Header Banner */}
-          <div className="p-6 sm:p-7 bg-gradient-to-b from-rose-950/60 to-red-950/20 border-b border-white/10">
+          <div className="p-6 sm:p-7 bg-rose-50 dark:bg-gradient-to-b dark:from-rose-950/60 dark:to-red-950/20 border-b border-rose-200 dark:border-white/10">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-rose-600 text-white shrink-0 shadow-lg">
                 <AlertTriangle className="h-6 w-6 text-white" />
               </div>
               <div>
-                <div className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-medium border bg-rose-500/20 text-rose-300 border-rose-500/40 mb-1.5">
+                <div className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-medium border bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40 mb-1.5">
                   Capacity Full • Seat Unavailable
                 </div>
-                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                   No Seats Available for Re-Approval
                 </h1>
               </div>
@@ -1624,22 +1624,22 @@ export default function ModeratorApplicationsPage() {
 
           {/* Body Content */}
           <div className="p-6 sm:p-7 space-y-5">
-            <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
-              <h2 className="text-sm font-semibold text-zinc-200">
-                Application for <strong className="text-white font-bold">{reassignModalTarget?.studentName}</strong>
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
+                Application for <strong className="text-slate-900 dark:text-white font-bold">{reassignModalTarget?.studentName}</strong>
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                No seats are currently available on <strong className="text-rose-300">{reassignModalTarget?.busName}</strong> for the <strong className="text-zinc-100">{reassignModalTarget?.shift}</strong> shift, and no alternative buses serving this stop have free capacity.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+                No seats are currently available on <strong className="text-rose-700 dark:text-rose-300">{reassignModalTarget?.busName}</strong> for the <strong className="text-slate-900 dark:text-zinc-100">{reassignModalTarget?.shift}</strong> shift, and no alternative buses serving this stop have free capacity.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-900/50 space-y-2">
-              <div className="flex items-center gap-2 text-rose-300 text-xs font-semibold uppercase tracking-wider">
-                <ArrowRightLeft className="h-4 w-4 text-rose-400" />
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 space-y-2">
+              <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 text-xs font-semibold uppercase tracking-wider">
+                <ArrowRightLeft className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                 How to Make a Seat Available
               </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                To free up a seat for <strong className="text-white">{reassignModalTarget?.studentName}</strong>, navigate to <strong className="text-rose-300">Student Reassignment</strong> and transfer an existing active student on <strong className="text-rose-300">{reassignModalTarget?.busName}</strong> to another bus or route.
+              <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                To free up a seat for <strong className="text-slate-900 dark:text-white">{reassignModalTarget?.studentName}</strong>, navigate to <strong className="text-rose-700 dark:text-rose-300">Student Reassignment</strong> and transfer an existing active student on <strong className="text-rose-700 dark:text-rose-300">{reassignModalTarget?.busName}</strong> to another bus or route.
               </p>
             </div>
 
@@ -1648,7 +1648,7 @@ export default function ModeratorApplicationsPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="w-1/2 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border-white/10 h-11 font-medium rounded-xl transition-all"
+                className="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/5 dark:hover:bg-white/10 dark:text-zinc-300 dark:hover:text-white border-slate-200 dark:border-white/10 h-11 font-medium rounded-xl transition-all"
                 onClick={() => setReassignModalTarget(null)}
               >
                 Cancel
@@ -1656,7 +1656,7 @@ export default function ModeratorApplicationsPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="w-1/2 bg-white/5 hover:bg-white/10 text-white border-white/10 h-11 font-medium rounded-xl transition-all"
+                className="w-1/2 bg-rose-600 hover:bg-rose-700 text-white border-rose-600 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white dark:border-white/10 h-11 font-medium rounded-xl transition-all"
                 onClick={() => {
                   setReassignModalTarget(null);
                   router.push('/moderator/smart-allocation');

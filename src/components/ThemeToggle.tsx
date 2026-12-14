@@ -17,7 +17,7 @@ export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
     return (
       <div
         className={cn(
-          "w-8 h-8 rounded-full bg-white/5 border border-white/10 shrink-0",
+          "w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/5 border border-white/10 shrink-0",
           className
         )}
         aria-hidden="true"
@@ -33,7 +33,7 @@ export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
         type="button"
         onClick={toggleTheme}
         className={cn(
-          "w-full flex items-center justify-between py-3 px-4 rounded-xl transition-all duration-200 select-none",
+          "w-full flex items-center justify-between py-3 px-4 rounded-xl transition-all duration-200 select-none cursor-pointer",
           "bg-white hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-slate-200/80 dark:border-white/10 shadow-sm dark:shadow-none",
           className
         )}
@@ -59,7 +59,7 @@ export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
       type="button"
       onClick={toggleTheme}
       className={cn(
-        "relative rounded-full h-8 w-8 flex items-center justify-center transition-all duration-200 shrink-0",
+        "relative rounded-full h-10 w-10 sm:h-9 sm:w-9 flex items-center justify-center transition-colors duration-200 shrink-0 cursor-pointer",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2",
         isDark
           ? "bg-white/5 hover:bg-white/10 text-amber-400 border border-white/10 hover:border-amber-400/30 shadow-sm"

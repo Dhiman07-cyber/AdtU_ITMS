@@ -411,30 +411,30 @@ export default function ModeratorFeedbackPage() {
                 <p className="text-muted-foreground mt-1 text-xs sm:text-sm truncate">Manage and action user feedback submissions</p>
             </div>
 
-            {/* Main Card - Darker background */}
-            <Card className="bg-[#0d1117] border-gray-800/50">
-                <CardContent className="pb-6 px-4 sm:px-6">
+            {/* Main Card */}
+            <Card className="bg-white dark:bg-[#0d1117] border-[#D0D5DD] dark:border-gray-800/50 shadow-lg shadow-slate-900/5 py-0 min-h-[calc(100dvh-130px)] flex flex-col">
+                <CardContent className="p-4 sm:p-5 flex-1 flex flex-col">
 
                     {/* Search and Filters Row */}
                     <div className="flex flex-col md:flex-row gap-3 mb-6">
                         {/* Search Bar */}
                         <div className="relative w-full md:flex-1">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-gray-400" />
                             <Input
                                 placeholder="Search by name, email, or message..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pl-10 h-10 text-sm w-full bg-[#161b22] border-gray-700 text-gray-200 placeholder:text-gray-500"
+                                className="pl-10 h-10 text-sm w-full bg-[#EAECEF]/70 dark:bg-[#161b22] border-[#D0D5DD] dark:border-gray-700 text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-gray-500"
                             />
                         </div>
 
                         {/* Role Filters - Right Aligned */}
-                        <div className="flex w-full md:w-auto gap-1 bg-[#161b22] p-1 rounded-lg border border-gray-700 md:ml-auto">
+                        <div className="flex w-full md:w-auto gap-1 bg-[#EAECEF] dark:bg-[#161b22] p-1 rounded-lg border border-[#D0D5DD] dark:border-gray-700 md:ml-auto">
                             <button
                                 onClick={() => setRoleFilter('all')}
                                 className={`flex-1 md:flex-initial px-3 sm:px-4 py-2 rounded-md text-[10px] sm:text-xs font-medium transition-all ${roleFilter === 'all'
                                     ? 'bg-blue-600 text-white shadow-sm'
-                                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700'
                                     }`}
                             >
                                 All
@@ -443,7 +443,7 @@ export default function ModeratorFeedbackPage() {
                                 onClick={() => setRoleFilter('student')}
                                 className={`flex-1 md:flex-initial px-3 sm:px-4 py-2 rounded-md text-[10px] sm:text-xs font-medium transition-all flex items-center justify-center gap-1.5 ${roleFilter === 'student'
                                     ? 'bg-emerald-600 text-white shadow-sm'
-                                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700'
                                     }`}
                             >
                                 <User className="h-3 sm:h-3.5 w-3 sm:w-3.5" />
@@ -453,7 +453,7 @@ export default function ModeratorFeedbackPage() {
                                 onClick={() => setRoleFilter('driver')}
                                 className={`flex-1 md:flex-initial px-3 sm:px-4 py-2 rounded-md text-[10px] sm:text-xs font-medium transition-all flex items-center justify-center gap-1.5 ${roleFilter === 'driver'
                                     ? 'bg-amber-600 text-white shadow-sm'
-                                    : 'text-gray-400 hover:text-white hover:bg-gray-700'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/80 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700'
                                     }`}
                             >
                                 <Truck className="h-3 sm:h-3.5 w-3 sm:w-3.5" />
@@ -464,7 +464,7 @@ export default function ModeratorFeedbackPage() {
 
                     {/* Error State */}
                     {error && (
-                        <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 flex items-center gap-2 text-sm mb-4">
+                        <div className="p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl text-red-600 dark:text-red-400 flex items-center gap-2 text-sm mb-4">
                             <AlertCircle className="h-4 w-4" />
                             {error}
                         </div>
@@ -472,20 +472,20 @@ export default function ModeratorFeedbackPage() {
 
                     {/* Loading State */}
                     {loading && feedback.length === 0 && (
-                        <div className="flex flex-col items-center justify-center py-16">
-                            <Loader2 className="h-10 w-10 animate-spin text-purple-500 mb-4" />
-                            <p className="text-gray-400 text-sm">Loading feedback...</p>
+                        <div className="flex-1 flex flex-col items-center justify-center py-16">
+                            <Loader2 className="h-10 w-10 animate-spin text-purple-600 dark:text-purple-500 mb-4" />
+                            <p className="text-slate-500 dark:text-gray-400 text-sm">Loading feedback...</p>
                         </div>
                     )}
 
                     {/* Empty State */}
                     {!loading && !error && filteredFeedback.length === 0 && (
-                        <div className="flex flex-col items-center justify-center py-16">
-                            <div className="h-14 w-14 bg-gray-800 rounded-full flex items-center justify-center mb-4">
-                                <MessageSquare className="h-7 w-7 text-gray-500" />
+                        <div className="flex-1 flex flex-col items-center justify-center py-16 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-[#161b22] dark:to-[#1c2128] border border-slate-300/80 dark:border-gray-700/60">
+                            <div className="h-14 w-14 bg-white/90 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 border border-slate-200 dark:border-gray-700 shadow-xs">
+                                <MessageSquare className="h-7 w-7 text-slate-500 dark:text-gray-400" />
                             </div>
-                            <h3 className="text-lg font-semibold text-gray-300">No Feedback Found</h3>
-                            <p className="text-gray-500 mt-1 text-sm max-w-xs text-center">
+                            <h3 className="text-lg font-semibold text-slate-800 dark:text-gray-200">No Feedback Found</h3>
+                            <p className="text-slate-600 dark:text-gray-400 mt-1 text-sm max-w-xs text-center">
                                 {searchQuery
                                     ? "No feedback matches your search criteria."
                                     : "There are no feedback submissions yet."}
@@ -493,21 +493,21 @@ export default function ModeratorFeedbackPage() {
                         </div>
                     )}
 
-                    {/* Feedback Cards - Different/Darker background than main card */}
+                    {/* Feedback Cards */}
                     {!loading && filteredFeedback.length > 0 && (
                         <div className="space-y-4">
                             {filteredFeedback.map((item) => (
                                 <div
                                     key={item.id}
                                     style={{ contentVisibility: 'auto', containIntrinsicSize: '0 160px' }}
-                                    className="bg-[#1c2128] border border-gray-700/60 rounded-2xl p-5 transition-all duration-200 hover:border-purple-500/40 hover:shadow-lg hover:shadow-purple-500/5"
+                                    className="bg-slate-50/70 dark:bg-[#1c2128] border border-slate-200/90 dark:border-gray-700/60 rounded-2xl p-5 transition-all duration-200 hover:border-purple-300 dark:hover:border-purple-500/40 hover:shadow-md dark:hover:shadow-purple-500/5"
                                 >
                                     {/* Header: Avatar, Name, Read Badge, Date, Role Badge */}
                                     <div className="flex items-start justify-between mb-4">
                                         <div className="flex items-center gap-3">
                                             {/* Avatar */}
                                             <div className="relative">
-                                                <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center overflow-hidden border-2 border-gray-600">
+                                                <div className="h-12 w-12 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center overflow-hidden border-2 border-white dark:border-gray-600 shadow-sm">
                                                     {item.profile_url ? (
                                                         <Image
                                                             src={item.profile_url}
@@ -527,14 +527,14 @@ export default function ModeratorFeedbackPage() {
                                             {/* Name and Read Status */}
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <h3 className="text-base font-bold text-white">{item.name}</h3>
+                                                    <h3 className="text-base font-bold text-slate-900 dark:text-white">{item.name}</h3>
                                                     {item.read ? null : (
-                                                        <Badge className="bg-purple-500/20 text-purple-400 border-0 text-[10px] font-semibold px-2 py-0.5">
+                                                        <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400 border-0 text-[10px] font-semibold px-2 py-0.5">
                                                             NEW
                                                         </Badge>
                                                     )}
                                                 </div>
-                                                <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                                                <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
                                                     <Calendar className="h-3 w-3" />
                                                     {formatDate(item.created_at)}
                                                 </div>
@@ -544,7 +544,7 @@ export default function ModeratorFeedbackPage() {
                                         {/* Role Badge */}
                                         <Badge
                                             className={`text-[9px] font-bold px-2 py-1 border-0 flex items-center justify-center text-center ${item.role === 'student'
-                                                ? 'bg-emerald-500 text-white'
+                                                ? 'bg-emerald-600 dark:bg-emerald-500 text-white'
                                                 : 'bg-amber-500 text-white'
                                                 }`}
                                         >
@@ -558,31 +558,31 @@ export default function ModeratorFeedbackPage() {
                                     {/* Info Row: ID and Email */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                                         {/* Enrollment ID for students, Employee ID for drivers */}
-                                        <div className="flex items-center gap-2.5 bg-[#0d1117] border border-gray-700/50 rounded-xl px-4 py-3">
+                                        <div className="flex items-center gap-2.5 bg-white dark:bg-[#0d1117] border border-slate-200/80 dark:border-gray-700/50 rounded-xl px-4 py-3">
                                             {item.role === 'student' && (
-                                                <GraduationCap className="h-4 w-4 text-purple-400" />
+                                                <GraduationCap className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                                             )}
                                             <div>
-                                                <p className="text-[10px] text-gray-500 uppercase tracking-wider font-medium">
+                                                <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">
                                                     {item.role === 'student' ? 'ENROLLMENT ID' : 'EMPLOYEE ID'}
                                                 </p>
-                                                <p className="text-sm text-white font-mono font-medium">{item.user_id}</p>
+                                                <p className="text-sm text-slate-900 dark:text-white font-mono font-medium">{item.user_id}</p>
                                             </div>
                                         </div>
 
                                         {/* Email */}
-                                        <div className="flex items-center gap-2.5 bg-[#0d1117] border border-gray-700/50 rounded-xl px-4 py-3">
-                                            <Mail className="h-4 w-4 text-purple-400" />
+                                        <div className="flex items-center gap-2.5 bg-white dark:bg-[#0d1117] border border-slate-200/80 dark:border-gray-700/50 rounded-xl px-4 py-3">
+                                            <Mail className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                                             <div>
-                                                <p className="text-[10px] text-gray-500 uppercase tracking-wider font-medium">REGISTERED EMAIL</p>
-                                                <p className="text-sm text-white font-medium truncate">{item.email}</p>
+                                                <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">REGISTERED EMAIL</p>
+                                                <p className="text-sm text-slate-900 dark:text-white font-medium truncate">{item.email}</p>
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Message Preview */}
                                     <div className="mb-4">
-                                        <p className="text-sm text-gray-400 leading-relaxed italic break-all line-clamp-2">
+                                        <p className="text-sm text-slate-600 dark:text-gray-400 leading-relaxed italic break-all line-clamp-2">
                                             "{truncateMessage(item.message)}"
                                         </p>
                                     </div>
@@ -592,7 +592,7 @@ export default function ModeratorFeedbackPage() {
                                         <Button
                                             variant="outline"
                                             onClick={() => handleViewFeedback(item)}
-                                            className="flex-1 h-10 text-xs font-medium bg-white hover:bg-gray-100 text-gray-900 border-0 rounded-xl"
+                                            className="flex-1 h-10 text-xs font-medium bg-white hover:bg-slate-100 text-slate-900 border border-slate-200 dark:border-0 rounded-xl"
                                         >
                                             <Eye className="h-3.5 w-3.5 mr-2" />
                                             View Complete Feedback
@@ -619,7 +619,7 @@ export default function ModeratorFeedbackPage() {
             <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
                 <DialogContent
                     onWheel={(e) => e.stopPropagation()}
-                    className="max-w-[95vw] sm:max-w-lg h-[90vh] sm:h-auto p-0 gap-0 rounded-2xl overflow-hidden bg-[#0A0C10] border-gray-800 shadow-2xl flex flex-col mt-4 md:mt-4"
+                    className="max-w-[95vw] sm:max-w-lg h-[90vh] sm:h-auto p-0 gap-0 rounded-2xl overflow-hidden bg-white dark:bg-[#0A0C10] border-slate-200 dark:border-gray-800 shadow-2xl flex flex-col mt-4 md:mt-4"
                 >
                     {selectedFeedback && (
                         <>
@@ -628,13 +628,11 @@ export default function ModeratorFeedbackPage() {
 
                             {/* Header Section */}
                             <div className="px-6 pt-6 pb-2 relative">
-                                {/* Header content */}
-
                                 <div className="flex items-start gap-5">
                                     {/* Avatar */}
                                     <div className="relative flex-shrink-0">
                                         <div className={`h-16 w-16 rounded-full p-0.5 ${selectedFeedback.role === 'student' ? 'bg-emerald-500/20' : 'bg-amber-500/20'}`}>
-                                            <div className="h-full w-full rounded-full overflow-hidden border-2 border-[#1c2128]">
+                                            <div className="h-full w-full rounded-full overflow-hidden border-2 border-white dark:border-[#1c2128]">
                                                 {selectedFeedback.profile_url ? (
                                                     <Image
                                                         src={selectedFeedback.profile_url}
@@ -644,7 +642,7 @@ export default function ModeratorFeedbackPage() {
                                                         className="object-cover h-full w-full"
                                                     />
                                                 ) : (
-                                                    <div className={`h-full w-full flex items-center justify-center bg-[#1c2128] ${selectedFeedback.role === 'student' ? 'text-emerald-500' : 'text-amber-500'}`}>
+                                                    <div className={`h-full w-full flex items-center justify-center bg-slate-100 dark:bg-[#1c2128] ${selectedFeedback.role === 'student' ? 'text-emerald-600 dark:text-emerald-500' : 'text-amber-600 dark:text-amber-500'}`}>
                                                         <span className="text-2xl font-bold">{selectedFeedback.name.charAt(0).toUpperCase()}</span>
                                                     </div>
                                                 )}
@@ -654,7 +652,7 @@ export default function ModeratorFeedbackPage() {
 
                                     {/* User Info */}
                                     <div className="flex-1 min-w-0 pt-1">
-                                        <DialogTitle className="text-xl font-bold text-white mb-2 leading-none">
+                                        <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white mb-2 leading-none">
                                             {selectedFeedback.name}
                                         </DialogTitle>
                                         <DialogDescription className="sr-only">
@@ -663,13 +661,13 @@ export default function ModeratorFeedbackPage() {
 
                                         <div className="flex flex-wrap items-center gap-3">
                                             <Badge className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border-0 uppercase tracking-wide ${selectedFeedback.role === 'student'
-                                                ? 'bg-emerald-500 text-black hover:bg-emerald-400'
-                                                : 'bg-amber-500 text-black hover:bg-amber-400'
+                                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500 dark:text-black'
+                                                : 'bg-amber-100 text-amber-800 dark:bg-amber-500 dark:text-black'
                                                 }`}>
                                                 {selectedFeedback.role === 'student' ? 'Student' : 'Driver'}
                                             </Badge>
 
-                                            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium my-0.5">
+                                            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium my-0.5">
                                                 <Mail className="h-3.5 w-3.5" />
                                                 <span className="truncate max-w-[180px]">{selectedFeedback.email}</span>
                                             </div>
@@ -678,16 +676,16 @@ export default function ModeratorFeedbackPage() {
                                 </div>
 
                                 {/* ID Metadata Box */}
-                                <div className="mt-5 bg-[#161b22] rounded-lg border border-gray-800 p-3 flex items-center gap-3">
+                                <div className="mt-5 bg-slate-50 dark:bg-[#161b22] rounded-lg border border-slate-200 dark:border-gray-800 p-3 flex items-center gap-3">
                                     {selectedFeedback.role === 'student' ? (
-                                        <GraduationCap className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                                        <GraduationCap className="h-4 w-4 text-emerald-600 dark:text-emerald-500 flex-shrink-0" />
                                     ) : (
-                                        <Truck className="h-4 w-4 text-amber-500 flex-shrink-0" />
+                                        <Truck className="h-4 w-4 text-amber-600 dark:text-amber-500 flex-shrink-0" />
                                     )}
-                                    <span className="text-xs text-slate-400 font-medium">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                                         {selectedFeedback.role === 'student' ? 'Enrollment ID:' : 'Employee ID:'}
                                     </span>
-                                    <span className="text-sm font-mono text-slate-200 tracking-wide">
+                                    <span className="text-sm font-mono text-slate-900 dark:text-slate-200 tracking-wide">
                                         {selectedFeedback.user_id}
                                     </span>
                                 </div>
@@ -701,12 +699,12 @@ export default function ModeratorFeedbackPage() {
 
                             {/* Message Content */}
                             <div className="px-6 py-4 flex-1 min-h-0 sm:flex-none mb-4">
-                                <div className="bg-[#161b22] border border-gray-800 rounded-2xl overflow-hidden h-full sm:h-auto sm:max-h-[35vh] flex flex-col">
+                                <div className="bg-slate-50 dark:bg-[#161b22] border border-slate-200 dark:border-gray-800 rounded-2xl overflow-hidden h-full sm:h-auto sm:max-h-[35vh] flex flex-col">
                                     <div
                                         className="flex-1 overflow-y-auto custom-scrollbar overscroll-contain touch-pan-y p-4"
                                         onWheel={(e) => e.stopPropagation()}
                                     >
-                                        <div className="text-[15px] leading-relaxed text-slate-300 font-normal whitespace-pre-wrap break-words">
+                                        <div className="text-[15px] leading-relaxed text-slate-700 dark:text-slate-300 font-normal whitespace-pre-wrap break-words">
                                             {selectedFeedback.message}
                                         </div>
                                     </div>
@@ -714,11 +712,11 @@ export default function ModeratorFeedbackPage() {
                             </div>
 
                             {/* Footer */}
-                            <div className="px-6 py-5 bg-[#0d1117] border-t border-gray-800 flex justify-end gap-3">
+                            <div className="px-6 py-5 bg-slate-50 dark:bg-[#0d1117] border-t border-slate-200 dark:border-gray-800 flex justify-end gap-3">
                                 <Button
                                     variant="outline"
                                     onClick={() => setViewModalOpen(false)}
-                                    className="h-10 px-5 text-sm bg-transparent border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white rounded-lg transition-colors"
+                                    className="h-10 px-5 text-sm bg-white dark:bg-transparent border-slate-300 dark:border-gray-700 text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 dark:hover:text-white rounded-lg transition-colors"
                                 >
                                     <X className="h-4 w-4 mr-2" />
                                     Close
@@ -744,16 +742,16 @@ export default function ModeratorFeedbackPage() {
 
             <Dialog open={forwardModalOpen} onOpenChange={setForwardModalOpen}>
                 <DialogContent
-                    className="max-w-[95vw] sm:max-w-md h-[75vh] sm:h-auto p-0 rounded-2xl overflow-hidden bg-[#0d1117] border-gray-800 shadow-2xl flex flex-col mt-2 md:mt-2"
+                    className="max-w-[95vw] sm:max-w-md h-[75vh] sm:h-auto p-0 rounded-2xl overflow-hidden bg-white dark:bg-[#0d1117] border-slate-200 dark:border-gray-800 shadow-2xl flex flex-col mt-2 md:mt-2"
                 >
-                    <DialogHeader className="px-5 sm:px-6 pt-6 pb-4 border-b border-gray-800 bg-gradient-to-br from-blue-500/10 to-transparent">
+                    <DialogHeader className="px-5 sm:px-6 pt-6 pb-4 border-b border-slate-200 dark:border-gray-800 bg-blue-50/70 dark:bg-gradient-to-br dark:from-blue-500/10 dark:to-transparent">
                         <div className="flex items-center gap-3">
                             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
                                 <Bell className="h-5 w-5 text-white" />
                             </div>
                             <div>
-                                <DialogTitle className="text-lg font-bold text-white">Send Notification</DialogTitle>
-                                <DialogDescription className="text-xs text-gray-400 mt-0.5">
+                                <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">Send Notification</DialogTitle>
+                                <DialogDescription className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
                                     Notify a Driver about this feedback
                                 </DialogDescription>
                             </div>
@@ -765,7 +763,7 @@ export default function ModeratorFeedbackPage() {
                     >
                         {/* Recipient Selection (Premium ComboBox) */}
                         <div className="space-y-3">
-                            <Label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                            <Label className="text-xs font-semibold text-slate-600 dark:text-gray-400 uppercase tracking-wider">
                                 Select Driver
                             </Label>
 
@@ -776,12 +774,12 @@ export default function ModeratorFeedbackPage() {
                                         role="combobox"
                                         aria-expanded={openCombobox}
                                         disabled={loadingRecipients}
-                                        className="w-full justify-between h-12 bg-[#080b10] border-slate-800 hover:bg-[#0c0f16] text-slate-200 hover:text-white rounded-xl text-sm transition-all shadow-inner border-2"
+                                        className="w-full justify-between h-12 bg-slate-50 dark:bg-[#080b10] border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-[#0c0f16] text-slate-900 dark:text-slate-200 rounded-xl text-sm transition-all border-2"
                                     >
                                         <div className="flex items-center gap-2">
-                                            <Users className="h-4 w-4 text-amber-400" />
+                                            <Users className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                                             {selectedRecipients.length > 0 ? (
-                                                <span className="font-semibold text-amber-100">
+                                                <span className="font-semibold text-amber-700 dark:text-amber-100">
                                                     {selectedRecipients.length} Selected
                                                 </span>
                                             ) : (
@@ -794,17 +792,17 @@ export default function ModeratorFeedbackPage() {
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent
-                                    className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-[#05070a]/95 backdrop-blur-2xl border-slate-800 shadow-2xl rounded-2xl z-[9999] ring-1 ring-white/10"
+                                    className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-white dark:bg-[#05070a]/95 border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl z-[9999] ring-1 ring-black/5 dark:ring-white/10"
                                     side="bottom"
                                     align="start"
                                     sideOffset={8}
                                 >
                                     <Command className="bg-transparent">
-                                        <div className="flex items-center border-b border-slate-800/50 px-3 py-1 mb-2">
-                                            <Search className="h-4 w-4 text-slate-500 mr-2" />
+                                        <div className="flex items-center border-b border-slate-200 dark:border-slate-800/50 px-3 py-1 mb-2">
+                                            <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 mr-2" />
                                             <CommandInput
                                                 placeholder="Search by name or ID..."
-                                                className="border-none focus:ring-0 bg-transparent text-slate-200 h-10 w-full placeholder:text-slate-600 text-sm"
+                                                className="border-none focus:ring-0 bg-transparent text-slate-900 dark:text-slate-200 h-10 w-full placeholder:text-slate-400 dark:placeholder:text-slate-600 text-sm"
                                             />
                                         </div>
                                         <CommandList
@@ -814,12 +812,12 @@ export default function ModeratorFeedbackPage() {
                                         >
                                             <CommandEmpty className="py-6 text-center">
                                                 <div className="flex flex-col items-center gap-2">
-                                                    <Users className="h-8 w-8 text-slate-800" />
-                                                    <p className="text-sm text-slate-600">No driver found</p>
+                                                    <Users className="h-8 w-8 text-slate-300 dark:text-slate-800" />
+                                                    <p className="text-sm text-slate-500 dark:text-slate-600">No driver found</p>
                                                 </div>
                                             </CommandEmpty>
 
-                                            <CommandGroup heading={<span className="text-[10px] font-bold text-amber-500/80 uppercase tracking-widest px-2 mb-2 block">Drivers</span>}>
+                                            <CommandGroup heading={<span className="text-[10px] font-bold text-amber-600 dark:text-amber-500/80 uppercase tracking-widest px-2 mb-2 block">Drivers</span>}>
                                                 {drivers.map((driver) => (
                                                     <CommandItem
                                                         key={driver.id}
@@ -831,17 +829,17 @@ export default function ModeratorFeedbackPage() {
                                                                     : [...prev, driver.id]
                                                             );
                                                         }}
-                                                        className="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 aria-selected:bg-amber-600/10 group hover:bg-[#0c0f16]"
+                                                        className="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 aria-selected:bg-amber-50 dark:aria-selected:bg-amber-600/10 group hover:bg-slate-100 dark:hover:bg-[#0c0f16]"
                                                     >
-                                                        <div className={`h-10 w-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 ${selectedRecipients.includes(driver.id) ? 'bg-amber-600 border-amber-500 shadow-lg shadow-amber-600/30' : 'bg-slate-900 border-slate-800 group-hover:border-slate-700'}`}>
-                                                            <CircleUser className={`h-5 w-5 ${selectedRecipients.includes(driver.id) ? 'text-white' : 'text-amber-500'}`} />
+                                                        <div className={`h-10 w-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 ${selectedRecipients.includes(driver.id) ? 'bg-amber-600 border-amber-500 shadow-lg shadow-amber-600/30' : 'bg-slate-100 border-slate-200 dark:bg-slate-900 dark:border-slate-800 group-hover:border-slate-300 dark:group-hover:border-slate-700'}`}>
+                                                            <CircleUser className={`h-5 w-5 ${selectedRecipients.includes(driver.id) ? 'text-white' : 'text-amber-600 dark:text-amber-500'}`} />
                                                         </div>
                                                         <div className="flex flex-col flex-1 min-w-0">
-                                                            <span className={`font-semibold truncate text-sm ${selectedRecipients.includes(driver.id) ? 'text-white' : 'text-slate-200'}`}>{driver.name}</span>
-                                                            <span className="text-[11px] text-slate-500/80 font-medium">{driver.employeeId}</span>
+                                                            <span className={`font-semibold truncate text-sm ${selectedRecipients.includes(driver.id) ? 'text-amber-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>{driver.name}</span>
+                                                            <span className="text-[11px] text-slate-500 font-medium">{driver.employeeId}</span>
                                                         </div>
                                                         {selectedRecipients.includes(driver.id) && (
-                                                            <div className="h-5 w-5 rounded-full bg-amber-500 flex items-center justify-center border-2 border-slate-950">
+                                                            <div className="h-5 w-5 rounded-full bg-amber-500 flex items-center justify-center border-2 border-white dark:border-slate-950">
                                                                 <Check className="h-3 w-3 text-white" />
                                                             </div>
                                                         )}
@@ -856,28 +854,28 @@ export default function ModeratorFeedbackPage() {
 
                         {/* Moderator Message */}
                         <div className="space-y-3">
-                            <Label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                            <Label className="text-xs font-semibold text-slate-600 dark:text-gray-400 uppercase tracking-wider">
                                 Your Message (Optional)
                             </Label>
                             <Textarea
                                 value={moderatorMessage}
                                 onChange={(e) => setModeratorMessage(e.target.value)}
                                 placeholder="Add a note for the driver..."
-                                className="min-h-[160px] sm:min-h-[100px] text-sm resize-none bg-[#1c2128] border-gray-700/50 text-gray-200 placeholder:text-gray-500 rounded-xl"
+                                className="min-h-[160px] sm:min-h-[100px] text-sm resize-none bg-slate-50 dark:bg-[#1c2128] border-slate-200 dark:border-gray-700/50 text-slate-900 dark:text-gray-200 placeholder:text-slate-400 dark:placeholder:text-gray-500 rounded-xl"
                             />
-                            <p className="text-[10px] text-gray-500">
+                            <p className="text-[10px] text-slate-500">
                                 This message will be attached along with the original feedback.
                             </p>
                         </div>
                     </div>
 
-                    <DialogFooter className="px-5 sm:px-6 py-4 border-t border-gray-800 bg-[#080b10]">
+                    <DialogFooter className="px-5 sm:px-6 py-4 border-t border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-[#080b10]">
                         <div className="flex w-full gap-3">
                             <Button
                                 variant="outline"
                                 onClick={() => setForwardModalOpen(false)}
                                 disabled={sendingForward}
-                                className="flex-1 h-11 text-sm border-gray-700 text-gray-300 hover:bg-gray-800 rounded-xl"
+                                className="flex-1 h-11 text-sm bg-white dark:bg-transparent border-slate-300 dark:border-gray-700 text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 rounded-xl"
                             >
                                 Cancel
                             </Button>

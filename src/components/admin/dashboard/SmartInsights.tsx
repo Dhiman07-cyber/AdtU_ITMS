@@ -128,11 +128,11 @@ export default function SmartInsights({ stats, busUtilization, routeOccupancy }:
 
   const getTypeStyles = (type: Insight['type']) => {
     switch (type) {
-      case 'urgent': return 'bg-red-500/10 border-red-500/20 text-red-400 font-bold';
-      case 'warning': return 'bg-amber-500/10 border-amber-500/20 text-amber-400 font-bold';
-      case 'optimal': return 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 font-bold';
-      case 'info': return 'bg-blue-500/10 border-blue-500/20 text-blue-400 font-bold';
-      default: return 'bg-slate-500/10 border-slate-500/20 text-slate-400 font-medium';
+      case 'urgent': return 'bg-red-50 border-red-200 text-red-700 dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-400 font-bold';
+      case 'warning': return 'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400 font-bold';
+      case 'optimal': return 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400 font-bold';
+      case 'info': return 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400 font-bold';
+      default: return 'bg-slate-100 border-slate-200 text-slate-600 dark:bg-slate-500/10 dark:border-slate-500/20 dark:text-slate-400 font-medium';
     }
   };
 
@@ -149,11 +149,11 @@ export default function SmartInsights({ stats, busUtilization, routeOccupancy }:
   return (
     <div className="mb-12">
       <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shadow-inner">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-xs">
            <Zap className="w-6 h-6" />
         </div>
         <div className="space-y-0.5">
-           <h3 className="text-2xl font-bold text-white">System Smart Insights</h3>
+           <h3 className="text-2xl font-bold text-slate-900 dark:text-white">System Smart Insights</h3>
            <p className="text-slate-500 text-sm font-medium">AI-assisted operational recommendations based on real-time telemetry</p>
         </div>
       </div>
@@ -167,7 +167,7 @@ export default function SmartInsights({ stats, busUtilization, routeOccupancy }:
             transition={{ duration: 0.5, delay: idx * 0.1 }}
           >
             <Card className={cn(
-              "h-full relative overflow-hidden bg-[#0a0b14] border-white/5 group hover:border-white/10 hover:bg-[#0f101f] transition-all duration-500"
+              "h-full relative overflow-hidden bg-[#F7F9FB] dark:bg-[#11192C] border-[#CFD6DF] dark:border-slate-700/60 shadow-md shadow-slate-900/5 group hover:border-slate-400 dark:hover:border-white/10 dark:hover:bg-[#162038] transition-all duration-300"
             )}>
               <CardContent className="p-6 pb-5 flex flex-col h-full">
                 <div className="flex items-start justify-between mb-6">
@@ -183,15 +183,15 @@ export default function SmartInsights({ stats, busUtilization, routeOccupancy }:
                 </div>
 
                 <div className="space-y-2 flex-grow">
-                  <h4 className="text-sm font-bold text-white group-hover:text-indigo-300 transition-colors">{insight.title}</h4>
-                  <p className="text-[11px] font-medium leading-relaxed text-slate-400 group-hover:text-slate-300 transition-colors">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">{insight.title}</h4>
+                  <p className="text-[11px] font-medium leading-relaxed text-slate-600 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-300 transition-colors">
                     {insight.description}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
-                   <span className="text-[9px] font-bold text-slate-600">Recommended Action</span>
-                   <Button variant="ghost" className="h-6 px-0 text-slate-400 hover:text-white group/action">
+                <div className="mt-6 pt-4 border-t border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between">
+                   <span className="text-[9px] font-bold text-slate-500 dark:text-slate-600">Recommended Action</span>
+                   <Button variant="ghost" className="h-6 px-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white group/action">
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                    </Button>
                 </div>

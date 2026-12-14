@@ -574,9 +574,9 @@ export default function AddDriver() {
 
   if (loading && !currentUser) {
     return (
-      <div className="itms-admin-form-container space-y-6 animate-pulse">
+      <div className="itms-admin-form-container space-y-2 animate-pulse">
         <div className="itms-page-header-container">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-2">
             <div>
               <div className="h-9 w-48 bg-muted/60 rounded-xl mb-2" />
               <div className="h-4 w-72 bg-muted/40 rounded-lg" />
@@ -613,10 +613,10 @@ export default function AddDriver() {
   const selectedRoute = routes.find(route => route.routeId === formData.routeId);
 
   return (
-    <div className="itms-admin-form-container space-y-6">
+    <div className="itms-admin-form-container space-y-2">
       {/* Header */}
       <div className="itms-page-header-container">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-2">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">Add Driver</h1>
             <p className="text-muted-foreground mt-1 text-xs sm:text-sm">Register a new driver in the system</p>
@@ -633,7 +633,7 @@ export default function AddDriver() {
 
       {/* Main Content - Card container */}
       <div className="w-full">
-        <div className="bg-gradient-to-br from-[#0E0F12] to-[#1A1B23] rounded-2xl shadow-xl border border-white/10 p-4 sm:p-10">
+        <div className="bg-white dark:bg-gradient-to-br dark:from-[#0E0F12] dark:to-[#1A1B23] rounded-2xl shadow-lg dark:shadow-xl border border-slate-200 dark:border-white/10 p-4 sm:p-10">
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Profile Photo Section - Modal Position Picker */}
             <div className="flex flex-col items-center mb-8">
@@ -653,7 +653,7 @@ export default function AddDriver() {
                   </div>
                 )}
 
-                <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-slate-200/80 dark:bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
                   <Camera className="h-6 w-6 text-white" />
                 </div>
 

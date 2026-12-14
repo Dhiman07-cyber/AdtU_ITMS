@@ -859,7 +859,7 @@ export default function AdminApplicationDetailPage() {
           </div>
         </div>
         <div className="max-w-7xl mx-auto pb-20">
-          <div className="bg-[#12131A] rounded-[20px] shadow-2xl border border-white/5 p-8 space-y-6 animate-pulse">
+          <div className="bg-white dark:bg-[#12131A] rounded-[20px] shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/5 p-8 space-y-6 animate-pulse">
             <div className="h-20 bg-white/5 rounded-xl" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="h-48 bg-white/5 rounded-xl" />
@@ -896,7 +896,7 @@ export default function AdminApplicationDetailPage() {
 
       <div className="max-w-7xl mx-auto pb-20">
         {/* ONE Single Large Container */}
-        <div className="bg-[#12131A] rounded-[20px] shadow-2xl border border-white/5 overflow-hidden">
+        <div className="bg-white dark:bg-[#12131A] rounded-[20px] shadow-lg dark:shadow-2xl border border-slate-200 dark:border-white/5 overflow-hidden">
 
           {/* SECTION 1 — TOP HERO CARD (KEEP AS IS ✅) */}
           <div className="p-1">
@@ -938,7 +938,7 @@ export default function AdminApplicationDetailPage() {
                   {/* Student Info */}
                   <div className="flex-1 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                      <h1 className="text-3xl font-bold text-white tracking-tight">
+                      <h1 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                         {application.formData?.fullName}
                       </h1>
                       <StatusBadge status={
@@ -1148,10 +1148,10 @@ export default function AdminApplicationDetailPage() {
                       }}
                       disabled={application.state !== 'submitted'}
                     >
-                      <SelectTrigger className="h-9 bg-white/5 border-white/10 hover:bg-white/10 text-white text-xs rounded-lg transition-colors focus:ring-1 focus:ring-indigo-500">
+                      <SelectTrigger className="h-9 bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-900 dark:text-white text-xs rounded-lg transition-colors focus:ring-1 focus:ring-indigo-500">
                         <SelectValue placeholder="Start Year" />
                       </SelectTrigger>
-                      <SelectContent className="bg-[#12131A] border-slate-800 text-white">
+                      <SelectContent className="bg-white dark:bg-[#12131A] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
                         <SelectItem value={sessionStartYearBase.toString()}>{sessionStartYearBase}</SelectItem>
                         <SelectItem value={nextSessionStartYear.toString()}>{nextSessionStartYear}</SelectItem>
                         {sessionStartYear !== sessionStartYearBase && sessionStartYear !== nextSessionStartYear && sessionStartYear !== 0 && (
@@ -1196,7 +1196,7 @@ export default function AdminApplicationDetailPage() {
                           <BusIcon className="h-5 w-5 text-purple-400 shrink-0 mt-0.5" />
                           <div className="space-y-1">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400">Staged Bus Assignment</span>
-                            <p className="text-sm font-semibold text-white">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
                               {stagedBus.busNumber}
                             </p>
                             {stagedBus.routeName && (
@@ -1254,14 +1254,14 @@ export default function AdminApplicationDetailPage() {
 
               <div className="flex flex-col gap-1.5 w-full sm:w-auto min-w-[100px] flex-grow">
                 <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Payment Mode</span>
-                <span className="text-sm font-bold text-white capitalize">{application.formData?.paymentInfo?.paymentMode}</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white capitalize">{application.formData?.paymentInfo?.paymentMode}</span>
               </div>
 
               <div className="hidden md:block w-[2px] h-12 bg-white/10 flex-shrink-0" />
 
               <div className="flex flex-col gap-1.5 w-full sm:w-auto min-w-[100px] flex-grow">
                 <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Subscription</span>
-                <span className="text-sm font-bold text-white">{application.formData?.sessionInfo?.durationYears || 1} Year Plan</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white">{application.formData?.sessionInfo?.durationYears || 1} Year Plan</span>
               </div>
 
               <div className="hidden md:block w-[2px] h-12 bg-white/10 flex-shrink-0" />

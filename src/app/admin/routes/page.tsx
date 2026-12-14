@@ -96,18 +96,17 @@ function RouteRow({
             <RouteIcon className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="font-bold text-xs sm:text-sm text-foreground truncate block">{route.routeName}</span>
-            <span className="text-[10px] text-muted-foreground font-mono">{route.routeNumber || `RT-${route.id?.slice(0, 4)}`}</span>
+            <span className="font-bold text-sm text-foreground truncate block">{route.routeName}</span>
           </div>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-xs text-muted-foreground overflow-hidden truncate">
+      <TableCell className="py-2.5 text-xs sm:text-sm text-muted-foreground overflow-hidden truncate">
         {route.stops && route.stops.length > 0
           ? `${route.stops[0]?.name || ''} ➔ ADTU Campus`
           : 'No stops defined'}
       </TableCell>
       <TableCell className="py-2.5 overflow-hidden">
-        <div className="flex items-center gap-1 text-xs font-semibold text-foreground">
+        <div className="flex items-center gap-1 text-xs sm:text-sm font-semibold text-foreground">
           <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           <span>{route.totalStops || 0} stops</span>
         </div>
@@ -450,7 +449,13 @@ export default function RoutesPage() {
     }
   };
 
-  const commonBtnClass = "group h-8 px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer";
+  useEffect(() => {
+    const onExport = () => handleExportRoutes();
+    window.addEventListener('itms:routes-export', onExport);
+    return () => window.removeEventListener('itms:routes-export', onExport);
+  });
+
+  const commonBtnClass = "group h-8 min-w-[96px] px-3.5 bg-white/80 dark:bg-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 border border-zinc-200 dark:border-zinc-700/60 shadow-xs text-xs font-semibold rounded-lg transition-all duration-200 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer";
 
   const handleDelete = (id: string, name: string) => {
     setDeleteItem({ id, name });
@@ -505,18 +510,6 @@ export default function RoutesPage() {
           {/* Desktop action toolbar */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <Button
-              className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 shadow-sm transition-all duration-200 hover:scale-105 hover:shadow-lg rounded-lg px-3 py-1.5 text-xs h-9 gap-1.5"
-              onClick={() => router.push('/admin/routes/add')}
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add New Route</span>
-            </Button>
-            <ExportButton
-              onClick={() => handleExportRoutes()}
-              label="Export"
-              className={commonBtnClass}
-            />
-            <Button
               size="sm"
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -525,10 +518,11 @@ export default function RoutesPage() {
               <RefreshCw className={cn("h-3.5 w-3.5 transition-transform duration-500", isRefreshing ? "animate-spin" : "group-hover:rotate-180")} />
               <span>Refresh</span>
             </Button>
+            <ExportButton onClick={handleExportRoutes} />
           </div>
 
-          {/* Mobile Refresh Button */}
-          <div className="flex md:hidden items-center shrink-0">
+          {/* Mobile Refresh & Export Buttons */}
+          <div className="flex md:hidden items-center gap-2 shrink-0">
             <Button
               size="sm"
               onClick={handleRefresh}
@@ -538,11 +532,12 @@ export default function RoutesPage() {
               <RefreshCw className={cn("h-3.5 w-3.5 transition-transform duration-500", isRefreshing ? "animate-spin text-emerald-600" : "group-hover:rotate-180")} />
               <span>Refresh</span>
             </Button>
+            <ExportButton onClick={handleExportRoutes} className="h-8 px-3 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-200 border border-gray-200 dark:border-zinc-700 shadow-sm rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0" />
           </div>
         </div>
       </div>
 
-      <Card className={cn("border-border min-h-[480px] flex flex-col", theme === 'dark' ? "bg-gray-900" : "bg-admin-bg")}>
+      <Card className={cn("border-border min-h-[480px] flex flex-col", theme === 'dark' ? "bg-gray-900" : "bg-white")}>
         <CardContent className="pt-3 flex-1 flex flex-col min-h-0 pb-4">
           <div className="mb-3">
             {/* Search Bar and Filters */}
@@ -610,7 +605,7 @@ export default function RoutesPage() {
             </div>
           </div>
           <div className="students-section md:mt-5 flex-1 flex flex-col min-h-0">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-xs relative flex flex-col min-h-0">
+            <div className="rounded-xl border border-slate-300/80 dark:border-zinc-800 bg-[#EEF1F4] dark:bg-transparent overflow-hidden shadow-xs relative flex flex-col min-h-0">
               {/* Data Fetch / Pagination Top Progress Bar */}
               {isPaginating && (
                 <div className="absolute top-0 left-0 right-0 z-20 h-1 bg-blue-500/10 dark:bg-blue-400/10 overflow-hidden">
@@ -628,21 +623,21 @@ export default function RoutesPage() {
               >
                 <Table className="w-full table-fixed min-w-[780px]">
                   <colgroup>
-                    <col className="w-[18%]" />
-                    <col className="w-[28%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[18%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[24%]" />
                     <col className="w-[14%]" />
+                    <col className="w-[29%]" />
                     <col className="w-[10%]" />
+                    <col className="w-[8%]" />
                   </colgroup>
-                  <TableHeader className="bg-slate-50 dark:bg-zinc-800/50">
+                  <TableHeader className="bg-[#E3E7EC] dark:bg-zinc-800/50">
                     <TableRow className="h-9 border-b border-zinc-200 dark:border-zinc-800">
-                      <TableHead className="w-[18%] text-[11px] font-bold py-2">Route Name</TableHead>
-                      <TableHead className="w-[28%] text-[11px] font-bold py-2">Route Path</TableHead>
-                      <TableHead className="w-[12%] text-[11px] font-bold py-2">Total Stops</TableHead>
-                      <TableHead className="w-[18%] text-[11px] font-bold py-2">Assigned Buses</TableHead>
-                      <TableHead className="w-[14%] text-[11px] font-bold py-2">Status</TableHead>
-                      <TableHead className="w-[10%] text-[11px] font-bold py-2 text-right">Actions</TableHead>
+                      <TableHead className="w-[15%] text-[11px] font-bold py-2">Route Name</TableHead>
+                      <TableHead className="w-[24%] text-[11px] font-bold py-2">Route Path</TableHead>
+                      <TableHead className="w-[14%] text-[11px] font-bold py-2">Total Stops</TableHead>
+                      <TableHead className="w-[29%] text-[11px] font-bold py-2">Assigned Buses</TableHead>
+                      <TableHead className="w-[10%] text-[11px] font-bold py-2">Status</TableHead>
+                      <TableHead className="w-[8%] text-[11px] font-bold py-2 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
