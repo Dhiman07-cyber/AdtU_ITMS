@@ -24,9 +24,21 @@ export default function StudentAuthWrapper({ children }: StudentAuthWrapperProps
     }
   }, [userData, loading, router]);
 
-  // Loading state
+  // Loading state: render lightweight structural skeleton so FCP/LCP aren't blocked by blank frames
   if (loading) {
-    return null; // Auth context will handle its own loading, then dashboard will show its loader
+    return (
+      <div className="flex-1 w-full bg-[#FFF6F3] dark:bg-[#0a0f1f] pt-16 sm:pt-20 pb-20 px-3.5 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-pulse">
+          <div className="h-36 sm:h-40 rounded-2xl md:rounded-3xl bg-white/80 dark:bg-gray-900/90 border border-rose-100/60 dark:border-white/10" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6">
+            <div className="h-32 rounded-xl bg-white/80 dark:bg-gray-900/80 border border-rose-100/60 dark:border-white/10" />
+            <div className="h-32 rounded-xl bg-white/80 dark:bg-gray-900/80 border border-rose-100/60 dark:border-white/10" />
+            <div className="h-32 rounded-xl bg-white/80 dark:bg-gray-900/80 border border-rose-100/60 dark:border-white/10" />
+            <div className="h-32 rounded-xl bg-white/80 dark:bg-gray-900/80 border border-rose-100/60 dark:border-white/10" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Not authenticated

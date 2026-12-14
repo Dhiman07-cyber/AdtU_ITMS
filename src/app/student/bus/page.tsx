@@ -13,6 +13,7 @@ import { useToast } from "@/contexts/toast-context";
 import { useFCMToken } from "@/hooks/useFCMToken";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { authApiFetch } from "@/lib/secure-api-client";
+import { getCachedStudentDashboard, setCachedStudentDashboard } from "@/lib/student-cache";
 import {
 	AlertCircle,
 	Bell,
@@ -73,7 +74,7 @@ function StudentBusLive() {
     enabled: false // Only enable when needed for map centering
   });
 
-  // Fetch student data and related information in parallel
+  // Hydrate static student/bus/route from shared cache immediately; fetch dynamic trip/flag state
   useEffect(() => {
     const fetchData = async () => {
       if (!currentUser?.uid) {
@@ -81,11 +82,28 @@ function StudentBusLive() {
         return;
       }
 
+      const cached = getCachedStudentDashboard(currentUser.uid);
+      if (cached?.data) {
+        startTransition(() => {
+          if (cached.data.student) setStudentData(cached.data.student);
+          if (cached.data.bus) setBusData(cached.data.bus);
+          if (cached.data.route) {
+            setRouteData(cached.data.route);
+            setStops(cached.data.route.stops || []);
+            if (cached.data.route.stops && cached.data.route.stops.length > 0) {
+              setSelectedStop(cached.data.route.stops[0].stop_name);
+            }
+          }
+          setLoading(false);
+        });
+      }
+
       try {
         const dashRes = await authApiFetch(currentUser, '/api/student/dashboard-data');
 
         if (dashRes.ok) {
           const result = await dashRes.json();
+          setCachedStudentDashboard(currentUser.uid, result);
           startTransition(() => {
             if (result.student) setStudentData(result.student);
             if (result.bus) setBusData(result.bus);

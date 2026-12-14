@@ -96,14 +96,25 @@ export function useLocalAndServerSearch<T>(
   const [isSearchingServer, setIsSearchingServer] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Keep latest callbacks/items in refs so inline functions/arrays passed by callers
+  // do not re-trigger the server search effect on every render (prevents infinite loops).
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const localMatcherRef = useRef(localMatcher);
+  localMatcherRef.current = localMatcher;
+  const extractItemsRef = useRef(extractItems);
+  extractItemsRef.current = extractItems;
+  const getIdRef = useRef(getId);
+  getIdRef.current = getId;
+
   const trimmedTerm = searchTerm.trim();
   const normalizedTerm = trimmedTerm.toLowerCase();
 
   // Tier 1: Local-First In-Memory Filter (0ms)
   const localResults = useMemo(() => {
     if (!trimmedTerm) return items;
-    return items.filter(item => localMatcher(item, normalizedTerm));
-  }, [items, trimmedTerm, normalizedTerm, localMatcher]);
+    return items.filter(item => localMatcherRef.current(item, normalizedTerm));
+  }, [items, trimmedTerm, normalizedTerm]);
 
   // Tier 2: Debounced Server-Fallback Query on Local Miss
   useEffect(() => {
@@ -113,15 +124,15 @@ export function useLocalAndServerSearch<T>(
     }
 
     if (!trimmedTerm || trimmedTerm.length < minLength || !apiSearchUrl) {
-      setServerResults([]);
-      setIsSearchingServer(false);
+      setServerResults(prev => (prev.length === 0 ? prev : []));
+      setIsSearchingServer(prev => (prev ? false : prev));
       return;
     }
 
     // If local filter already has results, no need to query the server
     if (localResults.length > 0) {
-      setServerResults([]);
-      setIsSearchingServer(false);
+      setServerResults(prev => (prev.length === 0 ? prev : []));
+      setIsSearchingServer(prev => (prev ? false : prev));
       return;
     }
 
@@ -150,12 +161,12 @@ export function useLocalAndServerSearch<T>(
         }
 
         const json = await res.json();
-        const extracted: T[] = extractItems(json);
+        const extracted: T[] = extractItemsRef.current(json);
 
         // Deduplicate against loaded items and within server results
-        const existingIds = new Set(items.map(i => getId(i)).filter(Boolean));
+        const existingIds = new Set(itemsRef.current.map(i => getIdRef.current(i)).filter(Boolean));
         const uniqueServer = extracted.filter(item => {
-          const id = getId(item);
+          const id = getIdRef.current(item);
           return id ? !existingIds.has(id) : true;
         });
 
@@ -175,7 +186,7 @@ export function useLocalAndServerSearch<T>(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmedTerm, localResults.length, apiSearchUrl, currentUser, debounceMs, minLength, extractItems, getId, items]);
+  }, [trimmedTerm, localResults.length, apiSearchUrl, currentUser, debounceMs, minLength]);
 
   const isServerFallback = trimmedTerm.length >= minLength && localResults.length === 0 && serverResults.length > 0;
   const results = !trimmedTerm ? items : (localResults.length > 0 ? localResults : serverResults);

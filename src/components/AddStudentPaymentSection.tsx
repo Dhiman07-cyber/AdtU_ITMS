@@ -99,13 +99,13 @@ export default function AddStudentPaymentSection({
                     <div className="p-1.5 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg">
                         <Bus className="h-4 w-4 text-white" />
                     </div>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         Bus & Route Details
                     </h3>
                 </div>
 
                 {/* Fixed card styling to remove flickering bar issue */}
-                <Card className="border border-white/10 bg-slate-900 shadow-xl overflow-hidden relative group">
+                <Card className="border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 shadow-sm dark:shadow-xl overflow-hidden relative group">
                     {/* Subtle accent line at top */}
                     <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-blue-500/50 to-transparent"></div>
 
@@ -121,15 +121,15 @@ export default function AddStudentPaymentSection({
                             onReferenceChange={handleReferenceChange}
                             shiftContent={
                                 <div className="space-y-1">
-                                    <Label className="block text-xs font-medium text-gray-300 mb-0.5">
-                                        Shift <span className="text-red-400">*</span>
+                                    <Label className="block text-xs font-medium text-slate-700 dark:text-gray-300 mb-0.5">
+                                        Shift <span className="text-red-500 dark:text-red-400">*</span>
                                     </Label>
                                     <Select
                                         key={formData.shift}
                                         value={formData.shift}
                                         onValueChange={(value) => onFormChange('shift', value)}
                                     >
-                                        <SelectTrigger className="h-9 bg-blue-600/10 border-blue-500/20 text-gray-100 text-xs hover:border-blue-500/50 transition-colors cursor-pointer">
+                                        <SelectTrigger className="h-9 bg-white dark:bg-blue-600/10 border-slate-300 dark:border-blue-500/20 text-slate-900 dark:text-gray-100 text-xs hover:border-blue-500/50 transition-colors cursor-pointer">
                                             <SelectValue placeholder="Select Shift" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -148,17 +148,17 @@ export default function AddStudentPaymentSection({
             {/* ================== TRANSACTION DETAILS SECTION ================== */}
             <div className="relative">
                 <div className="flex items-center gap-2 mb-4">
-                    <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg">
+                    <div className="p-1.5 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg">
                         <Wallet className="h-4 w-4 text-white" />
                     </div>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         Transaction Details
                     </h3>
                 </div>
 
                 {/* Payment Summary Card */}
                 <Card className="relative z-20 overflow-hidden shadow-2xl mb-6 bg-slate-900 border-0">
-                    <div className="absolute inset-0 bg-gradient-to-br from-blue-700 via-indigo-700 to-fuchsia-800"></div>
+                    <div className="absolute inset-0 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900"></div>
 
                     <div className="relative p-5 space-y-4 pt-0 pb-0">
                         {/* Header */}
@@ -233,41 +233,41 @@ export default function AddStudentPaymentSection({
                 </Card>
 
                 {/* Editable fields with improved styling to remove glitch issue */}
-                <Card className="border border-white/10 bg-slate-900 shadow-xl overflow-hidden relative">
-                    <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-violet-500/50 to-transparent"></div>
+                <Card className="border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 shadow-sm dark:shadow-xl overflow-hidden relative">
+                    <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-blue-500/50 to-transparent"></div>
 
                     <CardContent className="p-4 relative z-10">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                             {/* Session Duration */}
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-fuchsia-300">
+                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-fuchsia-700 dark:text-fuchsia-300">
                                     <div className="p-1 rounded-md bg-fuchsia-600 shadow-lg">
                                         <Clock className="h-3 w-3 text-white" />
                                     </div>
-                                    Session Duration <span className="text-red-400">*</span>
+                                    Session Duration <span className="text-red-500 dark:text-red-400">*</span>
                                 </Label>
                                 <Input
                                     value="1 Year"
                                     readOnly
-                                    className="h-9 bg-white/5 border-white/5 text-gray-400 text-xs cursor-not-allowed border-dashed"
+                                    className="h-9 bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400 text-xs cursor-not-allowed border-dashed"
                                 />
-                                <p className="text-[9px] text-gray-500 ml-1">Fixed subscription duration</p>
+                                <p className="text-[9px] text-slate-500 dark:text-gray-500 ml-1">Fixed subscription duration</p>
                             </div>
 
                             {/* Session Start Year */}
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-blue-300">
+                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
                                     <div className="p-1 rounded-md bg-blue-600 shadow-lg">
                                         <Calendar className="h-3 w-3 text-white" />
                                     </div>
-                                    Session Start Year <span className="text-red-400">*</span>
+                                    Session Start Year <span className="text-red-500 dark:text-red-400">*</span>
                                 </Label>
                                 <Select
                                     value={formData.sessionStartYear.toString()}
                                     onValueChange={(value) => onFormChange('sessionStartYear', parseInt(value))}
                                 >
-                                    <SelectTrigger className="h-9 bg-white/5 border-white/5 text-gray-100 text-xs border-dashed hover:border-white/20 transition-colors">
+                                    <SelectTrigger className="h-9 bg-white dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-900 dark:text-gray-100 text-xs border-dashed hover:border-slate-400 dark:hover:border-white/20 transition-colors">
                                         <SelectValue placeholder="Select Year" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -279,12 +279,12 @@ export default function AddStudentPaymentSection({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                                <p className="text-[9px] text-gray-500 ml-1">Academic cycle start</p>
+                                <p className="text-[9px] text-slate-500 dark:text-gray-500 ml-1">Academic cycle start</p>
                             </div>
 
                             {/* Session End Year (Auto-calculated) */}
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-purple-300">
+                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-purple-700 dark:text-purple-300">
                                     <div className="p-1 rounded-md bg-purple-600 shadow-lg">
                                         <Calendar className="h-3 w-3 text-white" />
                                     </div>
@@ -294,14 +294,14 @@ export default function AddStudentPaymentSection({
                                     type="number"
                                     value={formData.sessionEndYear}
                                     readOnly
-                                    className="h-9 bg-white/5 border-white/5 text-gray-400 text-xs cursor-not-allowed border-dashed"
+                                    className="h-9 bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400 text-xs cursor-not-allowed border-dashed"
                                 />
-                                <p className="text-[9px] text-gray-500 ml-1 italic">Auto-calculated</p>
+                                <p className="text-[9px] text-slate-500 dark:text-gray-500 ml-1 italic">Auto-calculated</p>
                             </div>
 
                             {/* Valid Until (Auto-calculated) */}
                             <div className="space-y-1.5">
-                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-green-300">
+                                <Label className="text-xs font-semibold flex items-center gap-1.5 text-emerald-700 dark:text-green-300">
                                     <div className="p-1 rounded-md bg-green-600 shadow-lg">
                                         <CheckCircle className="h-3 w-3 text-white" />
                                     </div>
@@ -311,9 +311,9 @@ export default function AddStudentPaymentSection({
                                     type="text"
                                     value={formatValidUntil(formData.validUntil)}
                                     readOnly
-                                    className="h-9 bg-white/5 border-white/5 text-gray-400 text-xs cursor-not-allowed border-dashed"
+                                    className="h-9 bg-slate-100 dark:bg-white/5 border-slate-300 dark:border-white/5 text-slate-600 dark:text-gray-400 text-xs cursor-not-allowed border-dashed"
                                 />
-                                <p className="text-[9px] text-gray-500 ml-1 italic">System calculated expiry</p>
+                                <p className="text-[9px] text-slate-500 dark:text-gray-500 ml-1 italic">System calculated expiry</p>
                             </div>
                         </div>
                     </CardContent>

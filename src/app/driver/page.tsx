@@ -38,8 +38,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
 
-// In-memory 60s TTL cache to prevent redundant re-fetching and eliminate loading flicker during tab switching
+// In-memory 60s TTL cache scoped by uid to prevent redundant re-fetching and cross-user bleed
 interface CachedDriverDashboard {
+  uid: string;
   data: any;
   timestamp: number;
 }
@@ -50,24 +51,29 @@ export default function DriverDashboard() {
   const { userData, currentUser } = useAuth();
   const router = useRouter();
 
+  const activeUid = currentUser?.uid || userData?.uid || '';
   const isCacheFresh = Boolean(
-    cachedDriverDashboard && (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS)
+    cachedDriverDashboard &&
+    cachedDriverDashboard.uid === activeUid &&
+    (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS)
   );
 
   // Initialize trip state based on cache or default to false, will sync with DB
-  const [hasActiveTrip, setHasActiveTrip] = useState<boolean>(() => cachedDriverDashboard?.data?.tripActive ?? false);
-  const [driverDataFirestore, setDriverDataFirestore] = useState<any>(() => cachedDriverDashboard?.data?.driver ?? null);
-  const [assignedBusData, setAssignedBusData] = useState<any>(() => cachedDriverDashboard?.data?.bus ?? null);
-  const [assignedRouteData, setAssignedRouteData] = useState<any>(() => cachedDriverDashboard?.data?.route ?? null);
-  const [studentCount, setStudentCount] = useState<number>(() => cachedDriverDashboard?.data?.studentCount ?? 0);
+  const [hasActiveTrip, setHasActiveTrip] = useState<boolean>(() => isCacheFresh ? (cachedDriverDashboard?.data?.tripActive ?? false) : false);
+  const [driverDataFirestore, setDriverDataFirestore] = useState<any>(() => isCacheFresh ? (cachedDriverDashboard?.data?.driver ?? null) : null);
+  const [assignedBusData, setAssignedBusData] = useState<any>(() => isCacheFresh ? (cachedDriverDashboard?.data?.bus ?? null) : null);
+  const [assignedRouteData, setAssignedRouteData] = useState<any>(() => isCacheFresh ? (cachedDriverDashboard?.data?.route ?? null) : null);
+  const [studentCount, setStudentCount] = useState<number>(() => isCacheFresh ? (cachedDriverDashboard?.data?.studentCount ?? 0) : 0);
   const [loading, setLoading] = useState(!isCacheFresh);
-  const [tripData, setTripData] = useState<any>(() => cachedDriverDashboard?.data?.tripData ?? null);
+  const [tripData, setTripData] = useState<any>(() => isCacheFresh ? (cachedDriverDashboard?.data?.tripData ?? null) : null);
 
   // CONSOLIDATED DATA FETCH WITH TTL CACHE
   useEffect(() => {
     if (!currentUser?.uid) return;
 
-    const isFresh = cachedDriverDashboard && (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS);
+    const isFresh = cachedDriverDashboard &&
+      cachedDriverDashboard.uid === currentUser.uid &&
+      (Date.now() - cachedDriverDashboard.timestamp < CACHE_TTL_MS);
     if (isFresh) {
       // Data is already fresh in memory, no need to hit DB or trigger loading skeleton
       return;
@@ -80,6 +86,7 @@ export default function DriverDashboard() {
         if (response.ok) {
           const result = await response.json();
           cachedDriverDashboard = {
+            uid: currentUser.uid,
             data: result,
             timestamp: Date.now()
           };
@@ -121,28 +128,25 @@ export default function DriverDashboard() {
 
     console.log('🔄 Setting up robust trip status sync for driver:', currentUser.uid);
 
-    // 1. Initial Status Sync - Direct from Supabase active_trips for THIS driver
+    // 1. Initial Status Sync - F-CLN-01: Use authenticated Next.js API instead of anon browser Supabase query
     const fetchCurrentStatus = async () => {
       try {
-        console.log('🔍 Fetching current driver trip status from active_trips...');
-        const { data, error } = await supabase
-          .from('active_trips')
-          .select('trip_id, bus_id, route_id, shift, start_time')
-          .eq('driver_id', currentUser.uid)
-          .eq('status', 'active')
-          .maybeSingle();
+        const token = await currentUser.getIdToken();
+        const res = await fetch('/api/driver/dashboard-data', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const activeTrip = json?.activeTrip;
 
-        if (error) throw error;
-
-        if (data) {
-          console.log('✅ Active trip found for driver:', data);
+        if (activeTrip?.tripId || activeTrip?.trip_id) {
           setHasActiveTrip(true);
           setTripData({
-            tripId: data.trip_id,
-            busId: data.bus_id,
-            routeId: data.route_id,
-            shift: data.shift,
-            startTime: data.start_time,
+            tripId: activeTrip.tripId || activeTrip.trip_id,
+            busId: activeTrip.busId || activeTrip.bus_id,
+            routeId: activeTrip.routeId || activeTrip.route_id,
+            shift: activeTrip.shift,
+            startTime: activeTrip.startTime || activeTrip.start_time,
           });
         } else {
           console.log('ℹ️ Driver has no active trip');
@@ -309,12 +313,14 @@ export default function DriverDashboard() {
 
   return (
     <div className="flex-1 bg-gradient-to-br from-gray-50 via-blue-50/30 to-purple-50/30 dark:from-gray-950 dark:via-slate-900 dark:to-gray-950 relative overflow-hidden pb-24 md:pb-12">
-      {/* Animated background elements */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '10s', animationDelay: '2s' }} />
-        <div className="absolute top-1/2 right-1/3 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '12s', animationDelay: '4s' }} />
-      </div>
+      {/* Static ambient gradient — zero blur filter, zero per-frame animation */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(700px circle at 25% 0%, rgba(59,130,246,0.08), transparent 60%), radial-gradient(700px circle at 75% 100%, rgba(139,92,246,0.08), transparent 60%)',
+        }}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-6 pb-12 sm:pb-16 lg:pb-24 space-y-3 sm:space-y-6 relative z-10">
 

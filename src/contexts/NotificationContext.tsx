@@ -70,6 +70,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 signal,
             });
 
+            if (res.status === 401 || res.status === 403) {
+                if (!isMountedRef.current || signal?.aborted) return;
+                setNotifications([]);
+                setUnreadCount(0);
+                setError(null);
+                return;
+            }
+
             if (!res.ok) {
                 throw new Error(`Failed to fetch notifications: ${res.status}`);
             }

@@ -279,7 +279,7 @@ export default function StudentQRDisplay({
                     {/* Close Button */}
                     <button
                         onClick={onClose}
-                        className="absolute -top-12 right-0 p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-all backdrop-blur-md border border-white/10"
+                        className="absolute -top-12 right-0 p-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white/60 hover:text-white transition-colors border border-white/10"
                     >
                         <X className="h-5 w-5" />
                     </button>
@@ -353,7 +353,7 @@ export default function StudentQRDisplay({
 
                                     {/* ID Bar */}
                                     <div className="px-6 pb-8 relative z-10">
-                                        <div className="bg-white/5 backdrop-blur-md rounded-2xl p-4 flex flex-col items-center border border-white/10">
+                                        <div className="bg-white/5 rounded-2xl p-4 flex flex-col items-center border border-white/10">
                                             <span className="text-[9px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1.5">Enrollment ID</span>
                                             <div className="flex items-center gap-3">
                                                 <span className="text-base font-bold text-white tracking-widest font-mono">
@@ -369,10 +369,10 @@ export default function StudentQRDisplay({
 
                                 {/* Actions Group */}
                                 <div className="flex gap-4 w-full">
-                                    <Button onClick={handleShareQR} className="flex-1 h-12 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-2xl shadow-lg backdrop-blur-md transition-all">
+                                    <Button onClick={handleShareQR} className="flex-1 h-12 bg-slate-900 hover:bg-slate-800 border border-white/10 text-white rounded-2xl shadow-lg transition-colors">
                                         <Share2 className="h-4 w-4 mr-2" /> Share
                                     </Button>
-                                    <Button onClick={handleDownloadQR} className="flex-1 h-12 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-2xl shadow-lg backdrop-blur-md transition-all">
+                                    <Button onClick={handleDownloadQR} className="flex-1 h-12 bg-slate-900 hover:bg-slate-800 border border-white/10 text-white rounded-2xl shadow-lg transition-colors">
                                         <Download className="h-4 w-4 mr-2" /> Save
                                     </Button>
                                 </div>

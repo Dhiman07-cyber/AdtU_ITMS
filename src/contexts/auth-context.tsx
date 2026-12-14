@@ -281,8 +281,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsExpired(false);
       setCurrentUser(null);
 
-      // Clear cache
+      // Clear auth, student dashboard, and moderator permission caches (F-FE-03)
       setCachedUserData(null);
+      try {
+        const { clearStudentCache } = await import('@/lib/student-cache');
+        clearStudentCache();
+      } catch {}
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const modKeys: string[] = [];
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const k = window.localStorage.key(i);
+            if (k && k.startsWith('adtu_mod_perms_')) modKeys.push(k);
+          }
+          modKeys.forEach((k) => window.localStorage.removeItem(k));
+        }
+      } catch {}
 
       // Now sign out from Firebase
       try {

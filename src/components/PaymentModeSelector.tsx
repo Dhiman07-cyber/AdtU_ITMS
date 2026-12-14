@@ -702,7 +702,7 @@ export default function PaymentModeSelector({
       <CardContent className="space-y-4 sm:space-y-6 p-4 sm:p-6">
         {/* Payment Summary Card - Compact */}
         <div className="relative overflow-hidden rounded-lg shadow-md">
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600"></div>
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900"></div>
 
           <div className="relative p-2.5 md:p-3 space-y-2">
             {/* Header */}

@@ -17,6 +17,7 @@ import {
   getBusById,
   getRouteById
 } from "@/lib/dataService";
+import { getCachedStudentDashboard, setCachedStudentDashboard } from "@/lib/student-cache";
 import { formatIdForDisplay, isShiftCompatible } from "@/lib/utils";
 import {
   AlertCircle,
@@ -61,13 +62,14 @@ function TrackBusLive() {
 
   const { addToast } = useToast();
 
-  const [studentData, setStudentData] = useState<any>(null);
-  const [busData, setBusData] = useState<any>(null);
-  const [routeData, setRouteData] = useState<any>(null);
+  const initialCache = typeof window !== 'undefined' ? getCachedStudentDashboard(currentUser?.uid || userData?.uid) : null;
+  const [studentData, setStudentData] = useState<any>(() => initialCache?.data?.student ?? userData ?? null);
+  const [busData, setBusData] = useState<any>(() => initialCache?.data?.bus ?? null);
+  const [routeData, setRouteData] = useState<any>(() => initialCache?.data?.route ?? null);
   const [busLocation, setBusLocation] = useState<any>(null);
   const [studentLocation, setStudentLocation] = useState<any>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>(DEFAULT_CENTER);
-  const [dataLoading, setDataLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(() => !(initialCache?.data?.bus && initialCache?.data?.route));
   const [submittingFlag, setSubmittingFlag] = useState(false);
   const [isWaiting, setIsWaiting] = useState(false);
   const [currentFlagId, setCurrentFlagId] = useState<string | null>(null);
@@ -276,8 +278,19 @@ function TrackBusLive() {
       }
 
       try {
+        // Hydrate immediately from shared student cache if present for this UID
+        const cached = getCachedStudentDashboard(currentUser.uid);
+        if (cached?.data) {
+          if (cached.data.student) setStudentData(cached.data.student);
+          if (cached.data.bus) setBusData(cached.data.bus);
+          if (cached.data.route) setRouteData(cached.data.route);
+          if (cached.data.bus && cached.data.route) {
+            setDataLoading(false);
+          }
+        }
+
         // Optimization: Use userData from context + dashboard-data fallback
-        const student = userData;
+        const student = cached?.data?.student || userData;
         setStudentData(student);
 
         const targetBusId = student?.busId || student?.bus_id;
@@ -285,10 +298,10 @@ function TrackBusLive() {
 
         const queries = [];
 
-        let fetchedBus: any = null;
-        let fetchedRoute: any = null;
+        let fetchedBus: any = cached?.data?.bus || null;
+        let fetchedRoute: any = cached?.data?.route || null;
 
-        if (targetBusId) {
+        if (targetBusId && !cached?.isFresh) {
           const busPromise = getBusById(targetBusId).then(bus => {
             if (bus) {
               fetchedBus = bus;
@@ -299,7 +312,7 @@ function TrackBusLive() {
           queries.push(busPromise);
         }
 
-        if (targetRouteId) {
+        if (targetRouteId && !cached?.isFresh) {
           const routePromise = getRouteById(targetRouteId).then(route => {
             if (route) {
               fetchedRoute = route;
@@ -346,12 +359,26 @@ function TrackBusLive() {
             if (dashRes.ok) {
               const dash = await dashRes.json();
               if (dash.student) setStudentData(dash.student);
-              if (dash.bus) setBusData(dash.bus);
-              if (dash.route) setRouteData(dash.route);
+              if (dash.bus) {
+                fetchedBus = dash.bus;
+                setBusData(dash.bus);
+              }
+              if (dash.route) {
+                fetchedRoute = dash.route;
+                setRouteData(dash.route);
+              }
+              setCachedStudentDashboard(currentUser.uid, dash);
             }
           } catch (dashErr) {
             console.error("Dashboard data fallback error:", dashErr);
           }
+        } else if (!cached?.isFresh) {
+          setCachedStudentDashboard(currentUser.uid, {
+            ...(cached?.data || {}),
+            student,
+            bus: fetchedBus,
+            route: fetchedRoute,
+          });
         }
 
         setDataLoading(false);
@@ -1112,7 +1139,7 @@ function TrackBusLive() {
         <div className="container mx-auto px-3.5 sm:px-6 pb-16 sm:pb-24 pt-16 sm:pt-20 space-y-5">
           {/* Skeleton 1: Header Tracker Card */}
           <div className="relative overflow-hidden rounded-3xl md:rounded-[2rem] p-[1px] bg-gradient-to-r from-rose-200 via-amber-200 to-rose-300 dark:from-blue-500/30 dark:via-purple-500/30 dark:to-pink-500/30 shadow-xl">
-            <div className="relative bg-white/90 dark:bg-[#0c101d]/90 backdrop-blur-md rounded-3xl md:rounded-[2rem] p-4 md:p-5 space-y-4 border border-rose-100/60 dark:border-white/10">
+            <div className="relative bg-white dark:bg-[#0c101d] rounded-3xl md:rounded-[2rem] p-4 md:p-5 space-y-4 border border-rose-100/60 dark:border-white/10">
               <div className="flex items-center gap-4">
                 <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-rose-500/10 dark:bg-white/10 animate-pulse shrink-0" />
                 <div className="space-y-1.5 flex-1 min-w-0">
@@ -1189,7 +1216,7 @@ function TrackBusLive() {
             <div className="absolute inset-0 bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-blue-500 dark:via-purple-500 dark:to-pink-500 opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
 
             {/* Card container */}
-            <div className="relative bg-white/85 dark:bg-gray-900/90 backdrop-blur-xl rounded-3xl md:rounded-[2rem] p-4 md:p-5 border border-rose-100/60 dark:border-white/10 overflow-hidden">
+            <div className="relative bg-white dark:bg-gray-900 rounded-3xl md:rounded-[2rem] p-4 md:p-5 border border-rose-100/60 dark:border-white/10 overflow-hidden">
               {/* Subtle Campus Theme Background for Light Mode */}
               <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:hidden overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
                 <Image
@@ -1198,7 +1225,7 @@ function TrackBusLive() {
                   fill
                   sizes="(max-width: 640px) 288px, (max-width: 768px) 384px, 480px"
                   className="object-cover object-right"
-                  priority
+                  loading="lazy"
                 />
               </div>
               <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
@@ -1220,7 +1247,7 @@ function TrackBusLive() {
 
                   {/* Metadata Badges Row - Matching Dashboard Welcome Card Design */}
                   <div className="flex flex-wrap items-center gap-2 md:gap-2.5 pt-1">
-                    <Badge className={`px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm font-semibold shadow-xs backdrop-blur-sm ${tripActive
+                    <Badge className={`px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm font-semibold shadow-xs ${tripActive
                       ? 'bg-gradient-to-r from-emerald-100 to-green-100 text-emerald-700 dark:from-green-900/40 dark:to-emerald-900/40 dark:text-green-400 border border-emerald-200 dark:border-green-800'
                       : 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 dark:from-amber-900/40 dark:to-orange-900/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
                       }`}>
@@ -1229,14 +1256,14 @@ function TrackBusLive() {
                     </Badge>
 
                     {busData?.busNumber && (
-                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50 dark:bg-gray-800 border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
                         <Bus className="h-3 w-3 mr-1 md:mr-1.5 text-rose-500 dark:text-gray-300" />
                         {busData.busNumber}
                       </Badge>
                     )}
 
                     {routeData?.routeName && (
-                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-3 md:py-1.5 text-xs md:text-sm bg-rose-50 dark:bg-gray-800 border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-xs">
                         <Navigation className="h-3 w-3 mr-1 md:mr-1.5 text-blue-500 dark:text-gray-300" />
                         {routeData.routeName}
                       </Badge>
@@ -1254,7 +1281,7 @@ function TrackBusLive() {
           <div className="flex flex-col lg:flex-row gap-6">
             {/* Dimmer for Full Screen Mode */}
             {isFullScreenMap && (
-              <div className="fixed inset-0 bg-black/80 z-40 backdrop-blur-sm transition-opacity duration-300 pointer-events-none" />
+              <div className="fixed inset-0 bg-black/80 z-40 transition-opacity duration-200 pointer-events-none" />
             )}
 
             {/* Map Section */}
@@ -1310,7 +1337,7 @@ function TrackBusLive() {
               {/* Bus Info Card - Hidden on Mobile */}
               <div className="hidden lg:block group relative overflow-hidden rounded-2xl p-[1px] bg-gradient-to-br from-blue-400 via-cyan-400 to-teal-400 shadow-lg hover:scale-[1.02] transition-transform duration-300">
 
-                <Card className="relative bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-0">
+                <Card className="relative bg-white dark:bg-gray-900 border-0">
                   <CardHeader className="pb-4">
                     <CardTitle className="flex items-center gap-3">
                       <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg transition-transform duration-200">
@@ -1340,7 +1367,7 @@ function TrackBusLive() {
 
               {/* Waiting Flag Card - Matching Mockup 3 */}
               <div className="group relative overflow-hidden rounded-3xl p-[1px] bg-gradient-to-br from-rose-200 via-amber-200 to-rose-300 dark:from-orange-400/40 dark:via-red-400/30 dark:to-pink-400/30 shadow-lg transition-transform duration-300">
-                <div className="relative bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-md rounded-3xl p-5 md:p-6 space-y-4">
+                <div className="relative bg-white dark:bg-[#0c101d] rounded-3xl p-5 md:p-6 space-y-4">
                   {/* Header matching Mockup 3 */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -1365,19 +1392,19 @@ function TrackBusLive() {
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">ETA</p>
                       <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
-                        {eta || "14 min"}
+                        {tripActive && eta ? eta : "--"}
                       </div>
                     </div>
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">DISTANCE</p>
                       <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
-                        {distanceToBus !== null ? `${distanceToBus.toFixed(1)} km` : "3.2 km"}
+                        {tripActive && distanceToBus !== null ? `${distanceToBus.toFixed(1)} km` : "--"}
                       </div>
                     </div>
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[7px] md:text-[8px] font-bold text-slate-400 uppercase tracking-wider mb-1 leading-none truncate">DRIVER ETA</p>
                       <div className="text-[11px] md:text-xs font-black text-blue-600 dark:text-blue-400 truncate">
-                        {eta ? `~ ${eta}` : "~ 3 min"}
+                        {tripActive && eta ? `~ ${eta}` : "Unavailable"}
                       </div>
                     </div>
                   </div>
@@ -1505,7 +1532,7 @@ function TrackBusLive() {
               <>
                 {/* Blur overlay - clickable to close */}
                 <div
-                  className="fixed inset-0 z-[10001] bg-black/70 backdrop-blur-md"
+                  className="fixed inset-0 z-[10001] bg-black/75"
                   onClick={() => setShowQrCode(false)}
                 />
 

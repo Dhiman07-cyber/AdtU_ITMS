@@ -28,7 +28,7 @@ export default function DriverLayout({ children }: DriverLayoutProps) {
   return (
     <>
       <div className={cn(
-        "flex-1 flex flex-col w-full max-w-full min-w-0 bg-[#0A0D16]",
+        "flex-1 flex flex-col w-full max-w-full min-w-0 bg-[#F8FAFC] dark:bg-[#0A0D16] text-slate-900 dark:text-slate-100",
         isDashboard ? "pt-12 pb-0" : isUnscrollableDriverPage ? "pt-12 h-[calc(100dvh-48px)] max-h-[calc(100dvh-48px)] overflow-hidden pb-14 md:pb-0" : "pt-12 pb-16 md:pb-0"
       )}>
         {children}
@@ -60,7 +60,7 @@ export default function DriverLayout({ children }: DriverLayoutProps) {
                   prefetch={true}
                   onPointerDown={() => router.prefetch(item.href)}
                   onTouchStart={() => router.prefetch(item.href)}
-                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-0.5 group active:scale-95 transition-transform touch-manipulation select-none cursor-pointer"
+                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 min-h-[48px] py-1 group active:scale-95 transition-transform touch-manipulation select-none cursor-pointer"
                   style={{ touchAction: 'manipulation' }}
                 >
                   {/* Icon Container with Crisp Active State */}

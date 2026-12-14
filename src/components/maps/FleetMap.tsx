@@ -906,10 +906,10 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
 
       {/* MAP CANVAS (In fullscreen: edge-to-edge, rounded-none, border-none; In normal: left card with rounded-2xl) */}
       <div
-        className={`relative bg-[#05060e] flex flex-col overflow-hidden ${
+        className={`relative bg-[#E8EBED] dark:bg-[#05060e] flex flex-col overflow-hidden ${
           isFullScreen
             ? "absolute inset-0 w-full h-full rounded-none border-none z-0"
-            : "flex-1 h-[60dvh] min-h-[380px] lg:h-full rounded-2xl border border-white/10 shadow-lg shrink-0 lg:shrink"
+            : "flex-1 h-[60dvh] min-h-[380px] lg:h-full rounded-2xl border border-slate-200 dark:border-white/10 shadow-lg shrink-0 lg:shrink"
         }`}
       >
         <div ref={mapContainerRef} className="absolute inset-0 w-full h-full min-h-[380px]" />
@@ -1204,28 +1204,28 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
         initial={{ opacity: 0.85, x: isFullScreen ? 18 : 0 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-        className={`bg-[#0c0e1a] border border-white/10 shadow-xl rounded-2xl flex-col overflow-hidden shrink-0 z-30 ${
+        className={`bg-white dark:bg-[#0c0e1a] border border-slate-200 dark:border-white/10 shadow-xl rounded-2xl flex-col overflow-hidden shrink-0 z-30 ${
           isFullScreen
             ? "max-lg:!hidden lg:flex absolute top-3.5 right-3.5 bottom-3.5 w-80 sm:w-96 max-w-[calc(100vw-28px)] max-h-[calc(100dvh-76px)]"
             : "flex w-full lg:w-88 xl:w-96 h-[60dvh] min-h-[460px] lg:h-full lg:min-h-0"
         }`}
       >
         {/* PANEL HEADER */}
-        <div className="p-4 border-b border-white/10 space-y-3">
+        <div className="p-4 border-b border-slate-200 dark:border-white/10 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-sky-400" />
-              <h3 className="font-semibold text-sm text-white tracking-wide">Active Buses</h3>
+              <Layers className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <h3 className="font-semibold text-sm text-slate-900 dark:text-white tracking-wide">Active Buses</h3>
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={() => fetchFleetStatus(true)}
               disabled={refreshing}
-              className="h-7 px-2.5 bg-white/[0.05] hover:bg-white/10 text-slate-200 hover:text-white border-white/15 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors duration-150 shadow-sm cursor-pointer select-none"
+              className="h-7 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200 dark:bg-white/[0.05] dark:hover:bg-white/10 dark:text-slate-200 dark:hover:text-white dark:border-white/15 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 transition-colors duration-150 shadow-sm cursor-pointer select-none"
               title="Refresh Bus List"
             >
-              <RefreshCw className={cn("w-3 h-3 text-sky-400 transition-transform", refreshing && "animate-spin")} />
+              <RefreshCw className={cn("w-3 h-3 text-sky-600 dark:text-sky-400 transition-transform", refreshing && "animate-spin")} />
               <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
             </Button>
           </div>
@@ -1237,7 +1237,7 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search bus, route, or driver..."
-              className="h-8 pl-8.5 text-xs bg-slate-950 border-white/10 text-white placeholder:text-slate-500 rounded-xl focus:border-sky-500"
+              className="h-8 pl-8.5 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:border-sky-500"
             />
           </div>
 
@@ -1249,8 +1249,8 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
                 onClick={() => setFilter(f)}
                 className={`text-[11px] py-1.5 rounded-lg font-medium transition-colors duration-150 ${
                   filter === f
-                    ? "bg-sky-500 text-white"
-                    : "bg-white/[0.04] text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                    ? "bg-sky-600 dark:bg-sky-500 text-white"
+                    : "bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.08]"
                 }`}
               >
                 {f === "ALL" ? `All (${stats.activeTrips})` : f === "MOVING" ? `Moving (${stats.inMotion})` : `Idle (${stats.idle})`}
@@ -1263,26 +1263,26 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-2.5">
           {loading ? (
             <div className="p-6 text-center space-y-3">
-              <div className="w-8 h-8 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin mx-auto" />
-              <p className="text-xs text-slate-400 font-medium">Loading bus locations...</p>
+              <div className="w-8 h-8 rounded-full border-2 border-sky-400/30 border-t-sky-500 dark:border-t-sky-400 animate-spin mx-auto" />
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Loading bus locations...</p>
             </div>
           ) : buses.length === 0 ? (
             /* EMPTY STATE: 0 ACTIVE TRIPS (DUPLICATE REFRESH BUTTON REMOVED) */
             <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-3 select-none">
               <div className="relative flex items-center justify-center mb-1">
-                <div className="w-14 h-14 rounded-full bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
-                  <Radio className="w-7 h-7 text-sky-400" />
+                <div className="w-14 h-14 rounded-full bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
+                  <Radio className="w-7 h-7 text-sky-600 dark:text-sky-400" />
                 </div>
               </div>
               <div className="space-y-1.5 max-w-[260px]">
-                <h4 className="font-semibold text-sm text-white">No active buses on the road</h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
+                <h4 className="font-semibold text-sm text-slate-900 dark:text-white">No active buses on the road</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   There are currently no buses on an active trip. Live locations will appear here automatically as soon as a driver starts a journey.
                 </p>
               </div>
             </div>
           ) : filteredBuses.length === 0 ? (
-            <div className="text-center py-10 text-xs text-slate-400">
+            <div className="text-center py-10 text-xs text-slate-500 dark:text-slate-400">
               No active buses match your search.
             </div>
           ) : (
@@ -1302,8 +1302,8 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
                   }}
                   className={`p-3 rounded-xl cursor-pointer transition-colors duration-150 border ${
                     isSelected
-                      ? "bg-[#161d36] border-sky-400/80 ring-1 ring-sky-400/40"
-                      : "bg-[#0d0f1d] hover:bg-[#13162b] border-white/10"
+                      ? "bg-sky-50 border-sky-400 ring-1 ring-sky-400/40 dark:bg-[#161d36] dark:border-sky-400/80"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 dark:bg-[#0d0f1d] dark:hover:bg-[#13162b] dark:border-white/10"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -1311,33 +1311,33 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
                       <div
                         className={`w-2.5 h-2.5 rounded-full flex items-center justify-center ${
                           bus.locationStatus === "LIVE"
-                            ? "bg-emerald-400 animate-pulse"
+                            ? "bg-emerald-500 dark:bg-emerald-400 animate-pulse"
                             : bus.locationStatus === "STALE"
-                            ? "bg-amber-400"
+                            ? "bg-amber-500 dark:bg-amber-400"
                             : "bg-rose-500"
                         }`}
                       />
-                      <span className="font-semibold text-xs text-white">Bus {bus.busNumber}</span>
+                      <span className="font-semibold text-xs text-slate-900 dark:text-white">Bus {bus.busNumber}</span>
                     </div>
 
                     <span
                       className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
                         isMoving
-                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                          : "bg-slate-800/80 text-slate-400 border border-slate-700/40"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30"
+                          : "bg-slate-200/80 text-slate-600 border border-slate-300 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-700/40"
                       }`}
                     >
                       {isMoving ? `${Math.round(bus.location?.speed || 0)} km/h` : "Idle"}
                     </span>
                   </div>
 
-                  <div className="mt-2 text-xs text-slate-300 font-medium truncate">
+                  <div className="mt-2 text-xs text-slate-700 dark:text-slate-300 font-medium truncate">
                     {bus.routeName || "Assigned Route"}
                   </div>
 
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="truncate max-w-[150px]">{bus.driverName || "Driver on duty"}</span>
-                    <span className="text-slate-400">
+                    <span className="text-slate-500 dark:text-slate-400">
                       {bus.location ? `${bus.location.ageSeconds}s ago` : "Waiting for GPS"}
                     </span>
                   </div>
@@ -1348,10 +1348,10 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
         </div>
 
         {/* BOTTOM TELEMETRY STATUS */}
-        <div className="p-3 border-t border-white/10 bg-[#070810] flex items-center justify-between text-[11px] text-slate-400">
+        <div className="p-3 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#070810] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-sky-400" />
-            <span className="font-medium text-slate-300">Live Telemetry</span>
+            <Shield className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+            <span className="font-medium text-slate-700 dark:text-slate-300">Live Telemetry</span>
           </div>
           <span>Updated {lastRefreshed ? `at ${lastRefreshed}` : "just now"}</span>
         </div>

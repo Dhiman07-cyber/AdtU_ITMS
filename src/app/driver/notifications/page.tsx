@@ -91,12 +91,14 @@ export default function DriverNotificationsPage() {
 
   return (
     <div className="flex-1 bg-gradient-to-br from-gray-50 via-blue-50/30 to-purple-50/30 dark:from-gray-950 dark:via-slate-900 dark:to-gray-950 pb-24 md:pb-12 text-gray-900 dark:text-gray-100 min-h-screen relative overflow-hidden">
-      {/* Animated background elements matching Driver Dashboard */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '10s', animationDelay: '2s' }} />
-        <div className="absolute top-1/2 right-1/3 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '12s', animationDelay: '4s' }} />
-      </div>
+      {/* Static ambient gradient — zero blur filter, zero per-frame animation */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(700px circle at 25% 0%, rgba(59,130,246,0.08), transparent 60%), radial-gradient(700px circle at 75% 100%, rgba(139,92,246,0.08), transparent 60%)',
+        }}
+      />
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-8 space-y-4 sm:space-y-6 relative z-10">
         {/* Premium Header */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 p-1">

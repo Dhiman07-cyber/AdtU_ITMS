@@ -31,7 +31,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }, [currentUser, userData, loading, router]);
 
   if (loading || (currentUser && !userData)) {
-    return null;
+    return (
+      <div className="flex-1 w-full bg-[#F8FAFC] dark:bg-[#0A0D16] pt-16 pb-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 animate-pulse">
+          <div className="h-36 sm:h-40 rounded-3xl bg-white/80 dark:bg-gray-900/90 border border-slate-200/80 dark:border-white/10" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="h-32 rounded-2xl bg-white/80 dark:bg-gray-900/80 border border-slate-200/80 dark:border-white/10" />
+            <div className="h-32 rounded-2xl bg-white/80 dark:bg-gray-900/80 border border-slate-200/80 dark:border-white/10" />
+            <div className="h-32 rounded-2xl bg-white/80 dark:bg-gray-900/80 border border-slate-200/80 dark:border-white/10" />
+            <div className="h-32 rounded-2xl bg-white/80 dark:bg-gray-900/80 border border-slate-200/80 dark:border-white/10" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!currentUser || userData?.role !== 'driver') {

@@ -44,6 +44,7 @@ import { toast } from 'sonner';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useApiCollection } from '@/hooks/useApiCollection';
 import { safeImageSrc } from '@/lib/security/url-sanitizer';
+import { getCachedStudentSetting, setCachedStudentSetting } from '@/lib/student-cache';
 
 interface Transaction {
   studentId: string;
@@ -100,35 +101,41 @@ export default function StudentRenewalPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loadingTransactions, setLoadingTransactions] = useState(false);
   const [isProceedingToPayment, setIsProceedingToPayment] = useState(false);
-  const [baseFee, setBaseFee] = useState<number>(0);
-  const [loadingFee, setLoadingFee] = useState(true);
+  const [baseFee, setBaseFee] = useState<number>(() => {
+    const cachedFee = typeof window !== 'undefined' ? getCachedStudentSetting<number>('bus-fees') : null;
+    return typeof cachedFee === 'number' && cachedFee > 0 ? cachedFee : 0;
+  });
+  const [loadingFee, setLoadingFee] = useState(() => {
+    const cachedFee = typeof window !== 'undefined' ? getCachedStudentSetting<number>('bus-fees') : null;
+    return !(typeof cachedFee === 'number' && cachedFee > 0);
+  });
   const [feeError, setFeeError] = useState(false);
   const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
-  const [deadlineConfig, setDeadlineConfig] = useState<any>(null);
+  const [deadlineConfig, setDeadlineConfig] = useState<any>(() =>
+    typeof window !== 'undefined' ? getCachedStudentSetting('deadline-config') : null
+  );
   const [deadlineConfigError, setDeadlineConfigError] = useState(false);
   const [retryingRenewalData, setRetryingRenewalData] = useState(false);
 
-  // Fetch deadline config
+  // Fetch deadline config (stale-while-revalidate via session cache)
   const fetchDeadlineConfig = async () => {
     setDeadlineConfigError(false);
     try {
       const response = await fetch('/api/settings/deadline-config');
       if (response.ok) {
         const data = await response.json();
-        setDeadlineConfig(data.config || data);
+        const cfg = data.config || data;
+        setDeadlineConfig(cfg);
+        setCachedStudentSetting('deadline-config', cfg);
       } else {
         console.warn("Failed to fetch deadline config from API");
-        setDeadlineConfigError(true);
+        if (!deadlineConfig) setDeadlineConfigError(true);
       }
     } catch (error) {
       console.error("Error fetching deadline config:", error);
-      setDeadlineConfigError(true);
+      if (!deadlineConfig) setDeadlineConfigError(true);
     }
   };
-
-  useEffect(() => {
-    fetchDeadlineConfig();
-  }, []);
 
   // Fetch buses data from PostgreSQL via API
   const { data: buses, refresh: refreshBuses } = useApiCollection('buses', {
@@ -141,9 +148,9 @@ export default function StudentRenewalPage() {
     ? buses.find((bus: any) => bus.busId === studentBusId || bus.id === studentBusId) || null
     : null;
 
-  // Fetch bus fee from API endpoint
+  // Fetch bus fee from API endpoint (stale-while-revalidate via session cache)
   const fetchBusFee = async () => {
-    setLoadingFee(true);
+    if (!baseFee) setLoadingFee(true);
     setFeeError(false);
     try {
       const response = await fetch('/api/settings/bus-fees');
@@ -151,26 +158,29 @@ export default function StudentRenewalPage() {
         const result = await response.json();
         if (result.success && result.data?.amount) {
           setBaseFee(result.data.amount);
-        } else {
+          setCachedStudentSetting('bus-fees', result.data.amount);
+        } else if (!baseFee) {
           setBaseFee(0);
           setFeeError(true);
         }
-      } else {
+      } else if (!baseFee) {
         console.warn('Failed to fetch bus fee from API');
         setBaseFee(0);
         setFeeError(true);
       }
     } catch (error) {
       console.error('Error fetching bus fee:', error);
-      setBaseFee(0);
-      setFeeError(true);
+      if (!baseFee) {
+        setBaseFee(0);
+        setFeeError(true);
+      }
     } finally {
       setLoadingFee(false);
     }
   };
 
   useEffect(() => {
-    fetchBusFee();
+    void Promise.all([fetchDeadlineConfig(), fetchBusFee()]);
   }, []);
 
   const handleRetryRenewalData = async () => {
@@ -454,22 +464,24 @@ export default function StudentRenewalPage() {
   return (
     <ErrorBoundary>
     <div className="relative flex-1 min-h-screen bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white transition-colors duration-200">
-      {/* Animated Background Elements Matching Dashboard */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-        <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-      </div>
+      {/* Static ambient gradient — zero blur filter, zero per-frame animation */}
+      <div
+        className="fixed inset-0 pointer-events-none -z-10"
+        style={{
+          background:
+            'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-20">
         {/* Main Content Grid */}
         {loadingStudent || loadingFee ? (
           <div className="grid lg:grid-cols-[340px_1fr] gap-6 lg:gap-8 items-start animate-pulse">
-            <Card className="h-96 bg-white/98 dark:bg-gray-900/98 backdrop-blur-2xl rounded-[2rem] border border-gray-200 dark:border-white/10 p-6 flex flex-col items-center justify-center space-y-4">
+            <Card className="h-96 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-white/10 p-6 flex flex-col items-center justify-center space-y-4">
               <div className="w-20 h-20 rounded-full bg-slate-200 dark:bg-white/10" />
               <div className="w-32 h-6 rounded bg-slate-200 dark:bg-white/10" />
               <div className="w-24 h-4 rounded bg-slate-100 dark:bg-white/5" />
             </Card>
-            <Card className="h-96 bg-white/98 dark:bg-gray-900/98 backdrop-blur-2xl rounded-[2rem] border border-gray-200 dark:border-white/10 p-6 space-y-4">
+            <Card className="h-96 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-white/10 p-6 space-y-4">
               <div className="w-48 h-6 rounded bg-slate-200 dark:bg-white/10" />
               <div className="w-full h-20 rounded bg-slate-100 dark:bg-white/5" />
               <div className="w-full h-20 rounded bg-slate-100 dark:bg-white/5" />
@@ -480,7 +492,7 @@ export default function StudentRenewalPage() {
 
           {/* Left Column - Redesigned Student Identity Sidebar matching Bus Pass */}
           <div className="h-full flex flex-col">
-            <Card className="flex-1 border border-rose-100/70 dark:border-white/10 shadow-xl overflow-hidden bg-white/90 dark:bg-white/[0.04] backdrop-blur-2xl text-slate-900 dark:text-white rounded-[2rem] flex flex-col relative">
+            <Card className="flex-1 border border-rose-100/70 dark:border-white/10 shadow-xl overflow-hidden bg-white dark:bg-gray-900 text-slate-900 dark:text-white rounded-[2rem] flex flex-col relative">
               <CardContent className="relative p-0 flex flex-col">
                 {/* Hero Section */}
                 <div className="pt-6 pb-4 px-4 sm:px-6 text-center border-b border-rose-100/60 dark:border-white/5">
@@ -581,7 +593,7 @@ export default function StudentRenewalPage() {
           {/* Right Column - Renewal Content */}
           <div className="gap-6 sm:gap-8 h-full flex flex-col">
             {/* Redesigned Tab Selector - Integrated with page background */}
-            <div className="flex p-1 bg-slate-200/60 dark:bg-white/5 border border-slate-200 dark:border-white/5 rounded-2xl sm:rounded-[1.5rem] backdrop-blur-xl shadow-inner">
+            <div className="flex p-1 bg-slate-200/80 dark:bg-white/5 border border-slate-200 dark:border-white/5 rounded-2xl sm:rounded-[1.5rem] shadow-inner">
               <button
                 onClick={() => setActiveTab('renewal')}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 sm:py-4 rounded-xl sm:rounded-[1.2rem] font-bold text-xs sm:text-sm cursor-pointer uppercase tracking-widest transition-all duration-300 ${activeTab === 'renewal'
@@ -630,7 +642,7 @@ export default function StudentRenewalPage() {
                 ) : (
                   <>
                     {!showPaymentSection ? (
-                      <Card className="flex-1 border border-slate-200/80 dark:border-white/10 shadow-xl bg-white dark:bg-gray-900/95 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                      <Card className="flex-1 border border-slate-200/80 dark:border-white/10 shadow-xl bg-white dark:bg-gray-900 rounded-[2rem] overflow-hidden">
                         {/* Premium Header */}
                         <div className="relative p-5 sm:p-6 border-b border-slate-100 dark:border-white/5 overflow-hidden">
                           <div className="absolute inset-0 hidden dark:block bg-gradient-to-r from-blue-600/10 to-cyan-600/10"></div>

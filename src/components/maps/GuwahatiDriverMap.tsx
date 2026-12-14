@@ -170,7 +170,7 @@ export default function GuwahatiDriverMap({
   }
 
   return (
-    <div className="dark relative w-full h-full rounded-3xl overflow-hidden shadow-2xl bg-slate-900 border border-white/5 flex flex-col">
+    <div className="dark relative w-full h-full min-h-[420px] flex-1 rounded-3xl overflow-hidden shadow-2xl bg-slate-900 border border-white/5 flex flex-col">
 
       {/* Map is positioned absolute so UI overlays float on top perfectly */}
       <div className="absolute inset-0 z-0">

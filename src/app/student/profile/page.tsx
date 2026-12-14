@@ -1,7 +1,6 @@
 "use client";
 
-import StudentQRDisplay from "@/components/bus-pass/StudentQRDisplay";
-import ProfileImageUpdateModal from "@/components/ProfileImageUpdateModal";
+import dynamic from "next/dynamic";
 import SessionStatusBanner from "@/components/student/SessionStatusBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/contexts/toast-context";
 import { hasTransportEntitlement } from "@/lib/entitlement/transport-entitlement";
 import { safeImageSrc } from "@/lib/security/url-sanitizer";
+import { getCachedStudentDashboard, setCachedStudentDashboard } from "@/lib/student-cache";
 import { formatDateFlexible } from "@/lib/utils/date-utils";
 import {
   AlertTriangle,
@@ -32,6 +32,16 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+const StudentQRDisplay = dynamic(
+  () => import("@/components/bus-pass/StudentQRDisplay"),
+  { ssr: false }
+);
+
+const ProfileImageUpdateModal = dynamic(
+  () => import("@/components/ProfileImageUpdateModal"),
+  { ssr: false }
+);
+
 export default function StudentProfilePage() {
   const { currentUser, userData } = useAuth();
   const router = useRouter();
@@ -39,40 +49,68 @@ export default function StudentProfilePage() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [showProfileUpdateModal, setShowProfileUpdateModal] = useState(false);
   const [studentDataFirestore, setStudentDataFirestore] = useState<any>(() => {
-    if (userData) {
+    const cachedStudent = typeof window !== 'undefined' ? getCachedStudentDashboard(currentUser?.uid || userData?.uid)?.data?.student : null;
+    const base = cachedStudent || userData;
+    if (base) {
       return {
-        ...userData,
-        fullName: userData.fullName || userData.name,
-        busId: userData.busId || userData.bus_id,
-        routeId: userData.routeId || userData.bus_route,
-        status: userData.status || "active",
-        shift: userData.shift || "Not Set",
-        stop_name: userData.stop_name || "Not Set",
-        paymentAmount: userData.paymentAmount || userData.amountPaid || 0,
-        paid_on: userData.paid_on,
-        paymentInfo: userData.paymentInfo || {
-          amountPaid: userData.amountPaid || 0,
-          paymentVerified: userData.paymentVerified || false,
+        ...base,
+        fullName: base.fullName || base.name,
+        busId: base.busId || base.bus_id,
+        routeId: base.routeId || base.bus_route,
+        status: base.status || "active",
+        shift: base.shift || "Not Set",
+        stop_name: base.stop_name || "Not Set",
+        paymentAmount: base.paymentAmount || base.amountPaid || 0,
+        paid_on: base.paid_on,
+        paymentInfo: base.paymentInfo || {
+          amountPaid: base.amountPaid || 0,
+          paymentVerified: base.paymentVerified || false,
           currency: "INR",
         },
       };
     }
     return null;
   });
-  const [studentDataLoading, setStudentDataLoading] = useState(!userData);
+  const [studentDataLoading, setStudentDataLoading] = useState(() => !studentDataFirestore);
   const [imageError, setImageError] = useState(false);
   const [hasPendingProfileUpdate, setHasPendingProfileUpdate] = useState(false);
 
-  // Fetch student data directly from Firestore with proper field mapping
+  // Fetch student data with UID cache + background revalidation
   useEffect(() => {
     const fetchStudentData = async () => {
       if (!currentUser?.uid) return;
+
+      const cached = getCachedStudentDashboard(currentUser.uid);
+      if (cached?.data?.student && !studentDataFirestore) {
+        const d = cached.data.student;
+        setStudentDataFirestore({
+          ...d,
+          fullName: d.fullName || d.name,
+          busId: d.busId || d.bus_id,
+          routeId: d.routeId || d.route_id,
+          status: d.status || "pending",
+          shift: d.shift || "Not Set",
+          stop_name: d.stop_name || "Not Set",
+          paymentAmount: d.paymentAmount,
+          paid_on: d.paid_on,
+          paymentInfo: d.paymentInfo || {
+            amountPaid: d.amountPaid || 0,
+            paymentVerified: d.paymentVerified || false,
+            currency: "INR",
+          },
+        });
+        setStudentDataLoading(false);
+      }
 
       try {
         const { getStudentByUid } = await import("@/lib/dataService");
         const data = await getStudentByUid(currentUser.uid);
 
         if (data) {
+          setCachedStudentDashboard(currentUser.uid, {
+            ...(cached?.data || {}),
+            student: data,
+          });
           setStudentDataFirestore({
             ...data,
             fullName: data.fullName || data.name,
@@ -188,11 +226,13 @@ export default function StudentProfilePage() {
   if (studentDataLoading) {
     return (
       <div className="flex-1 min-h-[calc(100dvh-120px)] bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white relative overflow-hidden transition-colors duration-200">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-          <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-          <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-        </div>
+        <div
+          className="absolute inset-0 pointer-events-none -z-10"
+          style={{
+            background:
+              'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+          }}
+        />
         <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 pt-20 pb-4 md:pt-24 md:pb-6 space-y-6">
           <div className="rounded-2xl p-8 bg-white/80 dark:bg-white/5 border border-rose-200/70 dark:border-white/10 animate-pulse flex flex-col md:flex-row items-center gap-6 shadow-sm">
             <div className="w-24 h-24 md:w-32 md:h-32 rounded-full bg-rose-100/70 dark:bg-white/10 shrink-0" />
@@ -213,11 +253,13 @@ export default function StudentProfilePage() {
   if (!studentData) {
     return (
       <div className="flex-1 min-h-[calc(100dvh-120px)] flex items-center justify-center bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white relative overflow-hidden transition-colors duration-200">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-          <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-          <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-        </div>
+        <div
+          className="absolute inset-0 pointer-events-none -z-10"
+          style={{
+            background:
+              'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+          }}
+        />
         <Card className="max-w-md mx-4 bg-white/90 dark:bg-gray-900/90 border-rose-200/80 dark:border-white/10 text-slate-900 dark:text-white shadow-xl">
           <CardContent className="pt-6 text-center">
             <User className="h-16 w-16 mx-auto mb-4 text-slate-400" />
@@ -243,12 +285,13 @@ export default function StudentProfilePage() {
 
   return (
     <div className="flex-1 min-h-[calc(100dvh-120px)] bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white relative overflow-hidden transition-colors duration-200">
-      {/* Animated Background Elements Matching Dashboard */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-        <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-      </div>
+      <div
+        className="absolute inset-0 pointer-events-none -z-10"
+        style={{
+          background:
+            'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+        }}
+      />
       <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 pt-20 pb-4 md:pt-24 md:pb-6">
         {/* Distinct Recognizable Top Profile Header Card */}
         <div className="relative bg-gradient-to-br from-white via-[#FFF5EE] to-[#FFEBE1] dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 rounded-2xl md:rounded-3xl shadow-[0_12px_36px_rgba(235,110,90,0.16)] dark:shadow-2xl overflow-hidden mb-4 md:mb-6 border-2 border-rose-200/90 dark:border-white/10">
@@ -257,12 +300,10 @@ export default function StudentProfilePage() {
               {/* Premium Profile Photo - Static */}
               <div className="relative group">
                 <div className="relative h-24 w-24 md:h-32 md:w-32">
-                  {/* Multi-layered glow effect */}
-                  <div className="absolute inset-[-6px] md:inset-[-8px] rounded-full bg-gradient-to-tr from-rose-300/30 via-pink-300/20 to-amber-300/30 dark:from-white/30 dark:via-purple-300/20 dark:to-blue-300/30 blur-xl opacity-40 transition-opacity" />
                   <div className="absolute inset-[-2px] rounded-full bg-gradient-to-tr from-rose-200/60 via-pink-200/40 to-white/60 dark:from-white/60 dark:via-purple-200/40 dark:to-white/60 opacity-60" />
 
-                  {/* Glass-morphism container matching the header gradient */}
-                  <div className="relative w-full h-full rounded-full bg-white/80 dark:bg-gradient-to-br dark:from-white/20 dark:to-white/5 backdrop-blur-sm border-[3px] border-rose-200/80 dark:border-white/30 p-1 flex items-center justify-center overflow-hidden z-10 shadow-lg">
+                  {/* Profile photo ring */}
+                  <div className="relative w-full h-full rounded-full bg-white dark:bg-slate-800 border-[3px] border-rose-200/80 dark:border-white/30 p-1 flex items-center justify-center overflow-hidden z-10 shadow-lg">
                     {studentData.profilePhotoUrl && !imageError ? (
                       <div className="w-full h-full rounded-full overflow-hidden ring-2 ring-rose-200/40 dark:ring-white/20">
                         <img
@@ -317,10 +358,10 @@ export default function StudentProfilePage() {
                   {studentData.fullName || "Student Name"}
                 </h1>
                 <div className="flex flex-col md:flex-row flex-wrap items-center justify-center md:justify-start gap-2 mb-2 md:mb-3">
-                  <Badge className="bg-rose-100/80 text-rose-700 border-rose-200 dark:bg-white/20 dark:text-white dark:border-white/30 backdrop-blur-sm px-2 md:px-3 py-0.5 text-xs font-semibold">
+                  <Badge className="bg-rose-100 text-rose-700 border-rose-200 dark:bg-white/20 dark:text-white dark:border-white/30 px-2 md:px-3 py-0.5 text-xs font-semibold">
                     Student
                   </Badge>
-                  <Badge className="bg-rose-100/80 text-rose-700 border-rose-200 dark:bg-white/20 dark:text-white dark:border-white/30 backdrop-blur-sm px-2 md:px-3 py-0.5 text-xs font-mono font-semibold">
+                  <Badge className="bg-rose-100 text-rose-700 border-rose-200 dark:bg-white/20 dark:text-white dark:border-white/30 px-2 md:px-3 py-0.5 text-xs font-mono font-semibold">
                     {studentData.enrollmentId || "No ID"}
                   </Badge>
                 </div>
@@ -616,14 +657,16 @@ export default function StudentProfilePage() {
         />
       )}
 
-      {/* Profile Image Update Modal */}
-      <ProfileImageUpdateModal
-        isOpen={showProfileUpdateModal}
-        onClose={() => setShowProfileUpdateModal(false)}
-        currentImageUrl={studentData.profilePhotoUrl}
-        onConfirm={handleProfileImageUpdate}
-        requiresApproval={true}
-      />
+      {/* Profile Image Update Modal — lazily mounted only when opened */}
+      {showProfileUpdateModal && (
+        <ProfileImageUpdateModal
+          isOpen={showProfileUpdateModal}
+          onClose={() => setShowProfileUpdateModal(false)}
+          currentImageUrl={studentData.profilePhotoUrl}
+          onConfirm={handleProfileImageUpdate}
+          requiresApproval={true}
+        />
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/contexts/auth-context";
 import { getStudentByUid } from "@/lib/dataService";
 import { hasTransportEntitlement } from "@/lib/entitlement/transport-entitlement";
+import { getCachedStudentDashboard, setCachedStudentDashboard } from "@/lib/student-cache";
 import {
 	XCircle
 } from "lucide-react";
@@ -29,21 +30,23 @@ export default function StudentBusPassPage() {
   const { currentUser, userData } = useAuth();
   const router = useRouter();
   const [studentData, setStudentData] = useState<any>(() => {
-    if (userData) {
+    const cachedStudent = typeof window !== 'undefined' ? getCachedStudentDashboard(currentUser?.uid || userData?.uid)?.data?.student : null;
+    const base = cachedStudent || userData;
+    if (base) {
       return {
-        ...userData,
-        uid: userData.uid || currentUser?.uid,
-        fullName: userData.fullName || userData.name,
-        status: userData.status || 'active',
-        shift: userData.shift || 'Not Set',
-        stop_name: userData.stop_name || 'Not Set'
+        ...base,
+        uid: base.uid || currentUser?.uid,
+        fullName: base.fullName || base.name,
+        status: base.status || 'active',
+        shift: base.shift || 'Not Set',
+        stop_name: base.stop_name || 'Not Set'
       };
     }
     return null;
   });
-  const [loading, setLoading] = useState(!userData);
+  const [loading, setLoading] = useState(() => !(studentData || userData));
 
-  // Single read on page load - fetches student document including UID
+  // Single read on page load - uses cached student doc immediately and revalidates in background
   useEffect(() => {
     const fetchStudentData = async () => {
       const targetUid = currentUser?.uid || userData?.uid;
@@ -52,9 +55,26 @@ export default function StudentBusPassPage() {
         return;
       }
 
+      const cached = getCachedStudentDashboard(targetUid);
+      if (cached?.data?.student) {
+        startTransition(() => {
+          setStudentData((prev: any) => prev || {
+            ...cached.data.student,
+            uid: targetUid,
+            fullName: cached.data.student.fullName || cached.data.student.name || userData?.name,
+          });
+          setLoading(false);
+        });
+        if (cached.isFresh) return;
+      }
+
       try {
         const data = await getStudentByUid(targetUid);
         if (data) {
+          setCachedStudentDashboard(targetUid, {
+            ...(cached?.data || {}),
+            student: data,
+          });
           startTransition(() => {
             setStudentData({
               ...data,
@@ -138,12 +158,14 @@ export default function StudentBusPassPage() {
 
   return (
     <div className="w-full h-full flex-1 flex flex-col items-center justify-center px-3 sm:px-4 pt-12 pb-2 md:pt-4 md:pb-4 overflow-hidden bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white relative transition-colors duration-200">
-      {/* Animated Ambient Elements */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-        <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-      </div>
+      {/* Static ambient gradient — zero blur filter, zero per-frame animation */}
+      <div
+        className="fixed inset-0 pointer-events-none -z-10"
+        style={{
+          background:
+            'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+        }}
+      />
 
       <InlineQRDisplay
         studentUid={currentUser?.uid || effectiveData.uid || ''}

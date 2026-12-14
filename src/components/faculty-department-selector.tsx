@@ -188,11 +188,11 @@ const FacultyDepartmentSelector: React.FC<FacultyDepartmentSelectorProps> = ({
             }}
             onFocus={handleFacultyFocus}
             placeholder="Select or search faculty..."
-            className="w-full text-xs h-10 bg-transparent border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
+            className="w-full text-xs h-10 bg-slate-50 dark:bg-transparent border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
           />
           {showFacultySuggestions && (
-            <div className="absolute z-20 w-full mt-1 bg-slate-900 border border-slate-800 rounded-md shadow-2xl overflow-hidden">
-              <div className="h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700">
+            <div className="absolute z-20 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md shadow-xl dark:shadow-2xl overflow-hidden">
+              <div className="h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
                 {loadingFaculties ? (
                   <div className="px-3 py-4 text-center text-slate-500 text-[10px] flex flex-col items-center gap-2">
                     <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
@@ -203,7 +203,7 @@ const FacultyDepartmentSelector: React.FC<FacultyDepartmentSelectorProps> = ({
                     {filteredFaculties.map((faculty) => (
                       <li
                         key={faculty.id}
-                        className="px-4 py-2 text-xs cursor-pointer hover:cursor-pointer hover:bg-indigo-600/20 hover:text-indigo-300 text-slate-300 transition-colors"
+                        className="px-4 py-2 text-xs cursor-pointer hover:cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-600/20 hover:text-indigo-700 dark:hover:text-indigo-300 text-slate-700 dark:text-slate-300 transition-colors"
                         onClick={() => handleFacultySelect(faculty)}
                       >
                         {faculty.faculty}
@@ -238,12 +238,12 @@ const FacultyDepartmentSelector: React.FC<FacultyDepartmentSelectorProps> = ({
             }}
             onFocus={handleDepartmentFocus}
             placeholder={facultySelected ? "Select or search department..." : "Choose faculty first..."}
-            className="w-full text-xs h-10 bg-transparent border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full text-xs h-10 bg-slate-50 dark:bg-transparent border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={!facultySelected}
           />
           {showDepartmentSuggestions && facultySelected && (
-            <div className="absolute z-20 w-full mt-1 bg-slate-900 border border-slate-800 rounded-md shadow-2xl overflow-hidden">
-              <div className="h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700">
+            <div className="absolute z-20 w-full mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md shadow-xl dark:shadow-2xl overflow-hidden">
+              <div className="h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
                 {loadingDepartments ? (
                   <div className="px-3 py-4 text-center text-slate-500 text-[10px] flex flex-col items-center gap-2">
                     <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
@@ -253,13 +253,13 @@ const FacultyDepartmentSelector: React.FC<FacultyDepartmentSelectorProps> = ({
                   <ul className="py-1">
                     {filteredDepartments.map((category) => (
                       <React.Fragment key={category.category}>
-                        <li className="px-4 py-1.5 text-[9px] font-black text-indigo-500 uppercase tracking-widest bg-slate-800/30">
+                        <li className="px-4 py-1.5 text-[9px] font-black text-indigo-600 dark:text-indigo-500 uppercase tracking-widest bg-slate-100 dark:bg-slate-800/30">
                           {category.category}
                         </li>
                         {category.departments.map((department, index) => (
                           <li
                             key={`${category.category}-${index}`}
-                            className="px-6 py-2 text-xs cursor-pointer hover:cursor-pointer hover:bg-blue-600/20 hover:text-blue-300 text-slate-300 transition-colors"
+                            className="px-6 py-2 text-xs cursor-pointer hover:cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-600/20 hover:text-blue-700 dark:hover:text-blue-300 text-slate-700 dark:text-slate-300 transition-colors"
                             onClick={() => handleDepartmentSelect(department)}
                           >
                             {department}

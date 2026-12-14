@@ -1,6 +1,6 @@
 "use client";
 
-import StudentQRDisplay from "@/components/bus-pass/StudentQRDisplay";
+import dynamic from "next/dynamic";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent,CardHeader } from "@/components/ui/card";
@@ -9,7 +9,7 @@ import { WebSocketClient } from '@/domains/realtime/ws-client';
 import { getClientWsUrl } from '@/domains/realtime';
 import { getTransportEntitlement } from '@/lib/entitlement/transport-entitlement';
 import { authApiFetch } from '@/lib/secure-api-client';
-import { motion } from "motion/react";
+import { getCachedStudentDashboard, setCachedStudentDashboard } from '@/lib/student-cache';
 import {
 	Activity,
 	AlertCircle,
@@ -39,59 +39,60 @@ import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from 'react';
 // SPARK PLAN SAFETY: Migrated to usePaginatedCollection
 
-// In-memory 60s TTL cache to prevent redundant re-fetching and eliminate loading flicker during tab switching
-interface CachedStudentDashboard {
-  data: any;
-  timestamp: number;
-}
-let cachedStudentDashboard: CachedStudentDashboard | null = null;
-const CACHE_TTL_MS = 60_000;
+const StudentQRDisplay = dynamic(
+  () => import("@/components/bus-pass/StudentQRDisplay"),
+  { ssr: false }
+);
 
 export default function StudentDashboard() {
   const { userData, currentUser } = useAuth();
   const router = useRouter();
   const [showQRModal, setShowQRModal] = useState(false);
 
-  const isCacheFresh = Boolean(
-    cachedStudentDashboard && (Date.now() - cachedStudentDashboard.timestamp < CACHE_TTL_MS)
-  );
+  const initialCache = typeof window !== 'undefined' ? getCachedStudentDashboard(currentUser?.uid || userData?.uid) : null;
+  const isCacheFresh = Boolean(initialCache?.isFresh);
 
-  const [studentData, setStudentData] = useState<any>(() => cachedStudentDashboard?.data?.student ?? null);
-  const [busData, setBusData] = useState<any>(() => cachedStudentDashboard?.data?.bus ?? null);
-  const [routeData, setRouteData] = useState<any>(() => cachedStudentDashboard?.data?.route ?? null);
-  const [driverData, setDriverData] = useState<any>(() => cachedStudentDashboard?.data?.driver ?? null);
+  const [studentData, setStudentData] = useState<any>(() => initialCache?.data?.student ?? null);
+  const [busData, setBusData] = useState<any>(() => initialCache?.data?.bus ?? null);
+  const [routeData, setRouteData] = useState<any>(() => initialCache?.data?.route ?? null);
+  const [driverData, setDriverData] = useState<any>(() => initialCache?.data?.driver ?? null);
   const [loading, setLoading] = useState(!isCacheFresh);
-  const [tripActive, setTripActive] = useState<boolean>(() => cachedStudentDashboard?.data?.tripActive ?? false);
+  const [tripActive, setTripActive] = useState<boolean>(() => initialCache?.data?.tripActive ?? false);
   const [daysUntilExpiry, setDaysUntilExpiry] = useState<number | null>(() => {
-    if (cachedStudentDashboard?.data?.student?.validUntil) {
-      const v = cachedStudentDashboard.data.student.validUntil;
+    if (initialCache?.data?.student?.validUntil) {
+      const v = initialCache.data.student.validUntil;
       const expiryDate = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
       return Math.ceil((expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     }
     return null;
   });
 
-  // CONSOLIDATED DATA FETCH WITH TTL CACHE
+  // CONSOLIDATED DATA FETCH WITH UID-SCOPED MEMORY + SESSION CACHE
   useEffect(() => {
     if (!currentUser?.uid) return;
 
-    const isFresh = cachedStudentDashboard && (Date.now() - cachedStudentDashboard.timestamp < CACHE_TTL_MS);
-    if (isFresh) {
-      // Data is already fresh in memory, no need to hit DB or trigger loading skeleton
+    const cached = getCachedStudentDashboard(currentUser.uid);
+    if (cached?.data && !studentData) {
+      startTransition(() => {
+        if (cached.data.student) setStudentData(cached.data.student);
+        if (cached.data.bus) setBusData(cached.data.bus);
+        if (cached.data.route) setRouteData(cached.data.route);
+        if (cached.data.driver) setDriverData(cached.data.driver);
+        if (typeof cached.data.tripActive === 'boolean') setTripActive(cached.data.tripActive);
+        setLoading(false);
+      });
+    }
+    if (cached?.isFresh) {
       return;
     }
 
     const fetchDashboardData = async () => {
       try {
-        const { authApiFetch } = await import('@/lib/secure-api-client');
         const response = await authApiFetch(currentUser, '/api/student/dashboard-data');
         
         if (response.ok) {
           const result = await response.json();
-          cachedStudentDashboard = {
-            data: result,
-            timestamp: Date.now()
-          };
+          setCachedStudentDashboard(currentUser.uid, result);
 
           startTransition(() => {
             setStudentData(result.student);
@@ -271,9 +272,8 @@ export default function StudentDashboard() {
   const validUntil = studentData?.validUntil ? new Date(studentData.validUntil) : null;
   // Display-only hint for the renewal banner. NOT used for transport gating.
   const isExpired = validUntil ? validUntil < new Date() : false;
-  // FIX 19: Prioritize active student profile or assigned bus for dashboard view
-  const isActiveApproved = studentData?.status === 'active' || !!studentData?.busId || !!studentData?.bus_id;
-  const transportEntitled = isActiveApproved || getTransportEntitlement(studentData ?? userData).entitled;
+  // F-FE-01: Rely strictly on canonical getTransportEntitlement — never bypass via busId presence
+  const transportEntitled = getTransportEntitlement(studentData ?? userData).entitled;
   const rawStudentName = studentData?.fullName || studentData?.name || userData?.name || 'Student';
   const studentName = rawStudentName;
   const studentFirstName = rawStudentName.trim().split(/\s+/)[0];
@@ -286,19 +286,20 @@ export default function StudentDashboard() {
   return (
     <>
       <div className="w-full max-w-full min-w-0 flex-1 flex flex-col bg-[#FFF6F3] dark:bg-[#0a0f1f] text-slate-800 dark:text-white relative overflow-x-hidden transition-colors duration-200">
-        {/* Animated Background Elements */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-rose-400/15 dark:bg-blue-400/10 rounded-full blur-3xl animate-blob" />
-          <div className="absolute top-40 right-10 w-72 h-72 bg-amber-400/15 dark:bg-purple-400/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-          <div className="absolute bottom-20 left-1/3 w-72 h-72 bg-orange-400/15 dark:bg-cyan-400/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
-        </div>
+        {/* Static ambient gradient — zero blur filter, zero per-frame animation */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(600px circle at 15% 10%, rgba(251,113,133,0.10), transparent 60%), radial-gradient(600px circle at 85% 25%, rgba(251,191,36,0.08), transparent 60%)',
+          }}
+        />
 
         <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-16 sm:pt-20 pb-12 sm:pb-16 lg:pb-24 space-y-4 sm:space-y-6 relative z-10 min-w-0">
 
-          {/* Premium Header Section with Enhanced Gradient & Glass Morphism */}
-          <div className="w-full min-w-0 relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-purple-600 dark:via-blue-600 dark:to-cyan-600 p-[1px] md:p-[2px] animate-fade-in shadow-xl md:shadow-2xl">
-            <div className="absolute inset-0 bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-purple-600 dark:via-blue-600 dark:to-cyan-600 opacity-20 blur-2xl animate-pulse" />
-            <div className="relative bg-white/85 dark:bg-gray-900/98 backdrop-blur-2xl rounded-2xl md:rounded-3xl p-3.5 sm:p-6 md:p-8 min-w-0 border border-rose-100/60 dark:border-transparent overflow-hidden">
+          {/* Header Section */}
+          <div className="w-full min-w-0 relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-purple-600 dark:via-blue-600 dark:to-cyan-600 p-[1px] md:p-[2px] shadow-xl md:shadow-2xl">
+            <div className="relative bg-white dark:bg-gray-900 rounded-2xl md:rounded-3xl p-3.5 sm:p-6 md:p-8 min-w-0 border border-rose-100/60 dark:border-transparent overflow-hidden">
               {/* Subtle Campus Theme Background for Light Mode */}
               <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:hidden overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
                 <Image
@@ -307,7 +308,7 @@ export default function StudentDashboard() {
                   fill
                   sizes="(max-width: 640px) 288px, (max-width: 768px) 384px, 480px"
                   className="object-cover object-right"
-                  priority
+                  loading="lazy"
                 />
               </div>
 
@@ -315,7 +316,6 @@ export default function StudentDashboard() {
                 <div className="space-y-3 md:space-y-4 w-full lg:w-auto">
                   <div className="flex items-start gap-3 md:gap-4">
                     <div className="relative p-2 md:p-3 rounded-xl md:rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 dark:from-purple-500 dark:via-blue-600 dark:to-cyan-500 shadow-lg shadow-rose-500/20 dark:shadow-cyan-500/40 flex-shrink-0 mt-1 md:mt-0">
-                      <div className="hidden dark:block absolute inset-0 bg-gradient-to-br from-purple-500 via-blue-600 to-cyan-500 rounded-xl md:rounded-2xl blur-md opacity-50" />
                       <GraduationCap className="h-5 w-5 md:h-7 md:w-7 text-white relative z-10" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -338,7 +338,7 @@ export default function StudentDashboard() {
                         className="inline-flex items-center px-2.5 py-1 md:px-4 md:py-1.5 rounded-full bg-rose-100 dark:bg-gray-800 animate-pulse w-20 h-6 md:w-28 md:h-8"
                       />
                     ) : (
-                      <Badge className={`px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm font-semibold shadow-sm md:shadow-lg backdrop-blur-sm ${studentData?.status === 'active'
+                      <Badge className={`px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm font-semibold shadow-sm md:shadow-lg ${studentData?.status === 'active'
                         ? 'bg-gradient-to-r from-emerald-100 to-green-100 text-emerald-700 dark:from-green-900/40 dark:to-emerald-900/40 dark:text-green-400 border border-emerald-200 dark:border-green-800'
                         : studentData?.status === 'verified_upcoming'
                         ? 'bg-gradient-to-r from-rose-100 to-amber-100 text-rose-700 dark:from-indigo-900/40 dark:to-purple-900/40 dark:text-indigo-300 border border-rose-200 dark:border-indigo-800'
@@ -356,13 +356,13 @@ export default function StudentDashboard() {
                       </Badge>
                     )}
                     {studentData?.semester && (
-                      <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-sm">
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm bg-rose-50 dark:bg-gray-800 border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-sm">
                         <BookOpen className="h-3 w-3 mr-1 md:mr-1.5 text-rose-500 dark:text-gray-300" />
                         {studentData.semester}
                       </Badge>
                     )}
                     {studentData?.shift && (
-                      <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm bg-rose-50/70 dark:bg-gray-800/60 backdrop-blur-sm border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-sm">
+                      <Badge variant="outline" className="px-2.5 py-1 md:px-4 md:py-1.5 text-xs md:text-sm bg-rose-50 dark:bg-gray-800 border-rose-200/60 dark:border-gray-700 text-slate-700 dark:text-slate-200 shadow-sm">
                         <Clock className="h-3 w-3 mr-1 md:mr-1.5 text-amber-500 dark:text-gray-300" />
                         {studentData.shift.toString().replace(/\s*Shift\s*$/i, '')} Shift
                       </Badge>
@@ -423,9 +423,9 @@ export default function StudentDashboard() {
                   <AlertCircle className="h-6 w-6 text-white" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-red-900 dark:text-red-200 mb-1">
+                  <h2 className="text-lg font-bold text-red-900 dark:text-red-200 mb-1">
                     Service Expired - Action Required
-                  </h3>
+                  </h2>
                   <p className="text-sm font-medium text-red-800 dark:text-red-300 mb-2">
                     Your bus pass expired on {validUntil?.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
@@ -458,12 +458,12 @@ export default function StudentDashboard() {
                   <Clock className="h-6 w-6 text-white" />
                 </div>
                 <div className="flex-1">
-                  <h3 className={`text-lg font-bold mb-1 ${daysUntilExpiry <= 7
+                  <h2 className={`text-lg font-bold mb-1 ${daysUntilExpiry <= 7
                     ? 'text-red-900 dark:text-red-200'
                     : 'text-yellow-900 dark:text-yellow-200'
                     }`}>
                     {daysUntilExpiry <= 7 ? '⚠️ Urgent: ' : ''}Renewal Reminder
-                  </h3>
+                  </h2>
                   <p className={`text-sm font-medium mb-2 ${daysUntilExpiry <= 7
                     ? 'text-red-800 dark:text-red-300'
                     : 'text-yellow-800 dark:text-yellow-300'
@@ -492,10 +492,10 @@ export default function StudentDashboard() {
           )}
 
           {/* Enhanced Premium Stats Grid - Mobile Optimized */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6 lg:gap-8 animate-slide-in-up w-full min-w-0">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-6 lg:gap-8 w-full min-w-0">
             {/* Current Status Card - Uses tripActive from Supabase active_trips (dynamic) */}
             <div className="group cursor-pointer h-full min-w-0 w-full">
-              <Card className={`relative overflow-hidden border-2 transition-all duration-500 hover:scale-[1.02] h-full w-full min-w-0 ${tripActive
+              <Card className={`relative overflow-hidden border-2 transition-transform duration-200 hover:scale-[1.02] h-full w-full min-w-0 ${tripActive
                 ? 'border-emerald-400/80 shadow-lg shadow-emerald-500/20 bg-gradient-to-br from-emerald-900/40 via-green-900/40 to-teal-900/40' // Active Green Theme - Trip is running
                 : 'border-amber-200/90 dark:border-white/10 shadow-md shadow-amber-950/5 hover:shadow-xl hover:border-amber-300/80 bg-gradient-to-br from-orange-50/90 via-white to-amber-50/70 dark:from-orange-900/40 dark:via-yellow-950/40 dark:to-amber-950/30' // Idle Orange Theme - No active trip
                 }`}>
@@ -549,7 +549,7 @@ export default function StudentDashboard() {
 
             {/* Shift & Timing Card - Vibrant with Desktop Hover */}
             <div className="group cursor-pointer h-full min-w-0 w-full">
-              <Card className="relative overflow-hidden border-2 border-purple-200/90 dark:border-white/10 shadow-md shadow-purple-950/5 hover:shadow-xl hover:border-purple-300/80 md:hover:shadow-purple-500/30 bg-gradient-to-br from-purple-50/80 via-white to-pink-50/70 dark:from-gray-900 dark:via-purple-950/40 dark:to-pink-950/30 transition-all duration-500 hover:scale-[1.02] h-full w-full min-w-0">
+              <Card className="relative overflow-hidden border-2 border-purple-200/90 dark:border-white/10 shadow-md shadow-purple-950/5 hover:shadow-xl hover:border-purple-300/80 md:hover:shadow-purple-500/30 bg-gradient-to-br from-purple-50/80 via-white to-pink-50/70 dark:from-gray-900 dark:via-purple-950/40 dark:to-pink-950/30 transition-transform duration-200 hover:scale-[1.02] h-full w-full min-w-0">
                 <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-pink-500/5 to-rose-500/5 md:group-hover:from-purple-500/15 md:group-hover:via-pink-500/15 md:group-hover:to-rose-500/15 transition-all duration-500 rounded-lg pointer-events-none" />
 
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
@@ -584,7 +584,7 @@ export default function StudentDashboard() {
 
             {/* Bus Operator Card - Vibrant with Desktop Hover */}
             <div className="group cursor-pointer h-full min-w-0 w-full">
-              <Card className="relative overflow-hidden border-2 border-cyan-200/90 dark:border-white/10 shadow-md shadow-cyan-950/5 hover:shadow-xl hover:border-cyan-300/80 md:hover:shadow-cyan-500/30 bg-gradient-to-br from-cyan-50/80 via-white to-teal-50/70 dark:from-cyan-900/40 dark:via-blue-950/40 dark:to-teal-950/30 transition-all duration-500 hover:scale-[1.02] h-full w-full min-w-0">
+              <Card className="relative overflow-hidden border-2 border-cyan-200/90 dark:border-white/10 shadow-md shadow-cyan-950/5 hover:shadow-xl hover:border-cyan-300/80 md:hover:shadow-cyan-500/30 bg-gradient-to-br from-cyan-50/80 via-white to-teal-50/70 dark:from-cyan-900/40 dark:via-blue-950/40 dark:to-teal-950/30 transition-transform duration-200 hover:scale-[1.02] h-full w-full min-w-0">
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/5 via-blue-500/5 to-teal-500/5 md:group-hover:from-cyan-500/15 md:group-hover:via-blue-500/15 md:group-hover:to-teal-500/15 transition-all duration-500 rounded-lg pointer-events-none" />
 
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
@@ -637,7 +637,7 @@ export default function StudentDashboard() {
 
             {/* Route Stops Card - Vibrant with Desktop Hover */}
             <div className="group cursor-pointer h-full min-w-0 w-full">
-              <Card className="relative overflow-hidden border-2 border-rose-200/90 dark:border-white/10 shadow-md shadow-rose-950/5 hover:shadow-xl hover:border-rose-300/80 md:hover:shadow-pink-500/30 bg-gradient-to-br from-rose-50/80 via-white to-red-50/70 dark:from-pink-900/40 dark:via-rose-950/40 dark:to-red-950/30 transition-all duration-500 hover:scale-[1.02] h-full w-full min-w-0">
+              <Card className="relative overflow-hidden border-2 border-rose-200/90 dark:border-white/10 shadow-md shadow-rose-950/5 hover:shadow-xl hover:border-rose-300/80 md:hover:shadow-pink-500/30 bg-gradient-to-br from-rose-50/80 via-white to-red-50/70 dark:from-pink-900/40 dark:via-rose-950/40 dark:to-red-950/30 transition-transform duration-200 hover:scale-[1.02] h-full w-full min-w-0">
                 <div className="absolute inset-0 bg-gradient-to-br from-pink-500/5 via-rose-500/5 to-red-500/5 md:group-hover:from-pink-500/15 md:group-hover:via-rose-500/15 md:group-hover:to-red-500/15 transition-all duration-500 rounded-lg pointer-events-none" />
 
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
@@ -672,14 +672,14 @@ export default function StudentDashboard() {
           </div>
 
           {/* Bus Assigned - Distinct Card with Light Theme Contrast */}
-          <div className="w-full min-w-0 rounded-2xl md:rounded-3xl border border-rose-200/90 dark:border-white/10 bg-white/95 dark:bg-gray-900/98 backdrop-blur-2xl shadow-xl shadow-rose-950/5 dark:shadow-xl overflow-hidden p-5 sm:p-7 space-y-5">
+          <div className="w-full min-w-0 rounded-2xl md:rounded-3xl border border-rose-200/90 dark:border-white/10 bg-white dark:bg-gray-900 shadow-xl shadow-rose-950/5 dark:shadow-xl overflow-hidden p-5 sm:p-7 space-y-5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}>
             <div className="flex items-center justify-between pb-1">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-blue-400">
                   <Bus className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Bus Assigned</h3>
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Bus Assigned</h2>
                   <p className="text-[11px] text-gray-500 dark:text-slate-400 font-medium">Transit details & allocation</p>
                 </div>
               </div>
@@ -777,9 +777,10 @@ export default function StudentDashboard() {
                           const stopName = typeof stop === 'string' ? stop : (stop.name || stop.stop_name || `Stop ${idx + 1}`);
                           const isFirst = idx === 0;
                           const isLast = idx === routeData.stops.length - 1;
-                          const isStudentStop = studentData?.stop && (
-                            stopName.toLowerCase().includes(studentData.stop.toLowerCase()) ||
-                            studentData.stop.toLowerCase().includes(stopName.toLowerCase())
+                          const studentStop = studentData?.stop || studentData?.stop_name || studentData?.stopName;
+                          const isStudentStop = studentStop && (
+                            stopName.toLowerCase().includes(studentStop.toLowerCase()) ||
+                            studentStop.toLowerCase().includes(stopName.toLowerCase())
                           );
 
                           return (
@@ -848,14 +849,14 @@ export default function StudentDashboard() {
           </div>
 
           {/* Session Validity Card - Distinct Card with Elevation & Meaningful Progress */}
-          <div className="w-full min-w-0 rounded-2xl md:rounded-3xl border border-rose-200/90 dark:border-white/10 bg-white/95 dark:bg-gray-900/98 backdrop-blur-2xl shadow-xl shadow-rose-950/5 dark:shadow-xl overflow-hidden p-5 sm:p-7 space-y-5">
+          <div className="w-full min-w-0 rounded-2xl md:rounded-3xl border border-rose-200/90 dark:border-white/10 bg-white dark:bg-gray-900 shadow-xl shadow-rose-950/5 dark:shadow-xl overflow-hidden p-5 sm:p-7 space-y-5" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}>
             <div className="flex items-center justify-between gap-3 pb-1">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-blue-400">
                   <Timer className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Session Status</h3>
+                  <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">Session Status</h2>
                   <p className="text-[11px] text-gray-500 dark:text-slate-400 font-medium">Bus pass validity & duration</p>
                 </div>
               </div>
@@ -964,7 +965,7 @@ export default function StudentDashboard() {
                     </p>
                   </div>
                   <Link href="/student/renew" className="shrink-0">
-                    <Button size="sm" className="h-8 px-3 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg">
+                    <Button size="sm" className="h-9 px-3.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg">
                       Renew Pass
                     </Button>
                   </Link>
@@ -975,17 +976,19 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      <StudentQRDisplay
-        isOpen={showQRModal}
-        onClose={() => setShowQRModal(false)}
-        studentUid={currentUser?.uid || ''}
-        studentName={studentName}
-        enrollmentId={studentData?.enrollmentId}
-        busNumber={busData?.busNumber || studentData?.busId || studentData?.busId}
-        routeName={routeData?.routeName || studentData?.routeId || studentData?.routeId}
-        validUntil={studentData?.validUntil}
-        isActive={transportEntitled}
-      />
+      {showQRModal && (
+        <StudentQRDisplay
+          isOpen={showQRModal}
+          onClose={() => setShowQRModal(false)}
+          studentUid={currentUser?.uid || ''}
+          studentName={studentName}
+          enrollmentId={studentData?.enrollmentId}
+          busNumber={busData?.busNumber || studentData?.busId || studentData?.busId}
+          routeName={routeData?.routeName || studentData?.routeId || studentData?.routeId}
+          validUntil={studentData?.validUntil}
+          isActive={transportEntitled}
+        />
+      )}
     </>
   );
 }

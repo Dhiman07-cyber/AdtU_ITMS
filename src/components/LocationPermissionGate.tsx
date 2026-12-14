@@ -76,10 +76,10 @@ export default function LocationPermissionGate({
         if (error.code === error.PERMISSION_DENIED) {
           setPermissionStatus('denied');
           setErrorMessage('Location permission was denied. Please update your browser site permissions.');
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
-          setErrorMessage('Device GPS / Location is currently turned off in your phone settings.');
-        } else if (error.code === error.TIMEOUT) {
-          setErrorMessage('Location request timed out. Please tap retry.');
+        } else if (error.code === error.POSITION_UNAVAILABLE || error.code === error.TIMEOUT) {
+          // Permission was granted by the browser, but hardware GPS fix is unavailable or timed out
+          // (common on desktops/indoors). Allow entry so the tracking page can acquire GPS asynchronously.
+          setPermissionStatus('granted');
         } else {
           setErrorMessage(error.message || 'Failed to obtain location.');
         }

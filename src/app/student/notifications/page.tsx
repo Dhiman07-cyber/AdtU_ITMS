@@ -101,7 +101,7 @@ export default function StudentNotificationsPage() {
         <div className="relative overflow-hidden rounded-2xl md:rounded-3xl p-4 sm:p-6 shadow-xl border border-rose-200/80 dark:border-white/10 bg-gradient-to-r from-rose-500 via-purple-600 to-indigo-600 dark:from-blue-600 dark:via-indigo-600 dark:to-purple-700 text-white">
           <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 backdrop-blur-md flex-shrink-0 shadow-inner">
+              <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 flex-shrink-0 shadow-inner">
                 <Bell className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               </div>
               <div className="min-w-0">
@@ -118,7 +118,7 @@ export default function StudentNotificationsPage() {
                 size="sm"
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                className="h-9 px-3.5 bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-md font-bold text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 whitespace-nowrap cursor-pointer shadow-sm"
+                className="h-9 px-3.5 bg-white/20 hover:bg-white/30 text-white border border-white/30 font-bold text-xs uppercase tracking-wider rounded-xl transition-colors active:scale-95 whitespace-nowrap cursor-pointer shadow-sm"
               >
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                 Refresh
@@ -129,7 +129,7 @@ export default function StudentNotificationsPage() {
 
         <Tabs defaultValue="all" value={activeTab} onValueChange={(value) => setActiveTab(value as TabType)} className="space-y-4">
           {/* Responsive High-Contrast Tab List */}
-          <TabsList className="grid w-full grid-cols-5 gap-1 bg-white/95 dark:bg-gray-900/90 backdrop-blur-xl border border-rose-200/70 dark:border-white/10 rounded-2xl p-1.5 shadow-md h-auto">
+          <TabsList className="grid w-full grid-cols-5 gap-1 bg-white dark:bg-gray-900 border border-rose-200/70 dark:border-white/10 rounded-2xl p-1.5 shadow-md h-auto">
             <TabsTrigger
               value="all"
               className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 sm:px-3 rounded-xl font-semibold text-xs transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-500 data-[state=active]:to-purple-600 dark:data-[state=active]:from-blue-600 dark:data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -208,7 +208,7 @@ export default function StudentNotificationsPage() {
                 ))}
               </div>
             ) : filteredNotifications.length === 0 ? (
-              <Card className="border border-rose-200/70 dark:border-white/10 shadow-lg shadow-rose-950/5 dark:shadow-xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl md:rounded-3xl overflow-hidden">
+              <Card className="border border-rose-200/70 dark:border-white/10 shadow-lg shadow-rose-950/5 dark:shadow-xl bg-white dark:bg-gray-900 rounded-2xl md:rounded-3xl overflow-hidden">
                 <CardContent className="py-14 sm:py-20 text-center space-y-4">
                   <div className="inline-flex p-4 sm:p-5 bg-gradient-to-br from-rose-50 to-purple-50 dark:from-white/5 dark:to-white/10 rounded-3xl border border-rose-100 dark:border-white/10 shadow-sm">
                     <div className="text-rose-500 dark:text-blue-400">

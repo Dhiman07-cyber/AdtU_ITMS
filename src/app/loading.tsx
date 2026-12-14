@@ -39,22 +39,13 @@ export function PremiumPageLoader({
   if (timedOut && fallback) return <>{fallback}</>;
 
   const content = (
-    <div className="flex flex-col items-center gap-3.5 text-center">
-      <div className="relative scale-110 sm:scale-125">
-        {/* Ambient Glows */}
-        <div className="absolute -inset-10 bg-pink-500/15 blur-[40px] animate-pulse rounded-full" />
-        <div className="absolute -inset-10 bg-purple-500/10 blur-[30px] animate-pulse delay-700 rounded-full" />
-
-        {/* Main Spinner Container */}
-        <div className="relative z-10">
-          <div className="pink-purple-spinner bg-dark-blue shadow-2xl shadow-pink-500/30"></div>
-          {/* Inner pulse ring */}
-          <div className="absolute inset-0 border border-white/5 rounded-full scale-150 opacity-20 animate-ping" />
-        </div>
+    <div className="flex flex-col items-center gap-3 text-center">
+      <div className="relative">
+        <div className="pink-purple-spinner bg-dark-blue"></div>
       </div>
 
-      <div className="space-y-2.5 z-10 w-full max-w-xl mt-1 px-4">
-        <h3 className="text-base sm:text-lg md:text-xl font-bold bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent animate-pulse tracking-tight leading-tight sm:whitespace-nowrap">
+      <div className="space-y-2 z-10 w-full max-w-xl mt-1 px-4">
+        <h3 className="text-base sm:text-lg md:text-xl font-bold bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent tracking-tight leading-tight sm:whitespace-nowrap">
           {message}
         </h3>
         <p className="text-[9px] sm:text-[10px] text-zinc-500 dark:text-zinc-500 font-black uppercase tracking-[0.2em] opacity-80 leading-relaxed sm:whitespace-nowrap">

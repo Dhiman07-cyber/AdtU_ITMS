@@ -157,8 +157,8 @@ export default function DriverLiveTrackingPage() {
   const latestOfflineCoordRef = useRef<QueuedGpsPoint | null>(null);
   const inFlightLocationAbortRef = useRef<AbortController | null>(null);
 
-  // Active Trip View Mode: 'cockpit' (Telemetry & Pickup Queue Cockpit) or 'map' (Interactive Navigation Map)
-  const [tripViewMode, setTripViewMode] = useState<'cockpit' | 'map'>('cockpit');
+  // Active Trip View Mode: 'map' (Interactive Navigation Map) or 'cockpit' (Telemetry & Pickup Queue Cockpit)
+  const [tripViewMode, setTripViewMode] = useState<'cockpit' | 'map'>('map');
   // End Trip Confirmation Dialog State
   const [showEndTripConfirm, setShowEndTripConfirm] = useState(false);
   // Map Full Screen State - Automatically syncs with trip status
@@ -168,7 +168,7 @@ export default function DriverLiveTrackingPage() {
   useEffect(() => {
     setIsFullScreenMap(tripActive);
     if (tripActive) {
-      setTripViewMode('cockpit');
+      setTripViewMode('map');
     }
   }, [tripActive]);
 
@@ -231,9 +231,16 @@ export default function DriverLiveTrackingPage() {
         const list = data.buses || [];
         setAvailableBuses(list);
         if (list.length > 0) {
-          // Dynamic bus selection: select the first available, unoccupied bus
+          // Prioritize driver's own assigned bus first, then first available unoccupied bus
+          const assignedId = resolvedBusIdRef.current || busData?.busId || busData?.id || driverData?.busId;
+          const assignedMatch = assignedId
+            ? list.find((b: any) => b.id === assignedId && b.status !== 'inactive')
+            : null;
           const firstAvailable = list.find((b: any) => !b.is_operated_by_other && b.status !== 'inactive');
-          setSelectedBusId(firstAvailable ? firstAvailable.id : list[0].id);
+          setSelectedBusId(assignedMatch ? assignedMatch.id : (firstAvailable ? firstAvailable.id : list[0].id));
+        } else {
+          const fallbackBusId = resolvedBusIdRef.current || busData?.busId || busData?.id || driverData?.busId || '';
+          if (fallbackBusId) setSelectedBusId(fallbackBusId);
         }
       }
     } catch (e) {
@@ -1400,7 +1407,7 @@ export default function DriverLiveTrackingPage() {
         const data = await res.json();
         manuallyEndedTripRef.current = false;
         setTripActive(true);
-        setTripViewMode('cockpit');
+        setTripViewMode('map');
         setIsFullScreenMap(true);
         setTripId(data.tripId);
         setShowStartTripModal(false);
@@ -1745,10 +1752,14 @@ export default function DriverLiveTrackingPage() {
         {/* Active Trip Mode: Display Driver Cockpit HUD or Interactive Live Map */}
         {tripActive ? (
           <div className="flex-1 w-full h-full flex flex-col min-h-0 relative overflow-hidden bg-[#0a0f1f]">
-            {/* Ambient Background Glow matching Driver Dashboard Theme */}
-            <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
+            {/* Static ambient gradient — zero blur filter */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(600px circle at 10% 10%, rgba(37,99,235,0.10), transparent 60%), radial-gradient(600px circle at 90% 90%, rgba(79,70,229,0.10), transparent 60%)',
+              }}
+            />
 
             {/* Standardized Active Trip Header Bar */}
             <div className="relative z-20 px-3 sm:px-6 pt-3 pb-2.5 flex items-center justify-between gap-3 border-b border-white/10 bg-[#0a0f1f]/90 backdrop-blur-md shrink-0">
@@ -1973,7 +1984,7 @@ export default function DriverLiveTrackingPage() {
               </div>
             ) : (
               /* View Mode 2: Interactive Live Map */
-              <div className="flex-1 w-full h-full min-h-0 relative flex flex-col">
+              <div className="flex-1 w-full h-full min-h-[420px] relative flex flex-col">
                 <LiveTrackingDriverMap
                   driverLocation={currentLocation}
                   waitingStudents={formattedWaitingStudents}

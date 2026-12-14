@@ -16,6 +16,44 @@ html.light {
   color-scheme: light;
 }
 
+/* Instant theme switching: prevents staggered transition-colors lag & white patches */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* Disable expensive page-enter/slide/blur GPU workloads for instant, zero-lag transitions */
+.animate-page-enter,
+.animate-fade-in,
+.animate-slide-in-up,
+.animate-slide-in-down,
+.animate-slide-in-left,
+.animate-slide-in-right,
+.animate-scale-in {
+  animation: none !important;
+}
+
+/* Disable expensive backdrop-filter blur and large ambient blurs across all devices for smooth 60/120fps scrolling */
+.backdrop-blur-sm,
+.backdrop-blur,
+.backdrop-blur-md,
+.backdrop-blur-lg,
+.backdrop-blur-xl,
+.backdrop-blur-2xl,
+.backdrop-blur-3xl {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.blur-md,
+.blur-lg,
+.blur-xl,
+.blur-2xl,
+.blur-3xl {
+  filter: none !important;
+}
+
 /* System-only font stacks; avoid network font dependencies on low-end devices. */
 :root {
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -147,8 +185,10 @@ html.light {
   --admin-shadow: 0 0% 0% / 0.06;
 }
 
-* {
-  border-color: hsl(var(--border));
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
 }
 
 body {
@@ -327,7 +367,7 @@ body.fleet-map-fullscreen .admin-layout > *:first-child:not(.main-content) {
 
 body.fleet-map-fullscreen .main-content {
   grid-column: 1 / -1 !important;
-  padding: 48px 0 0 0 !important;
+  padding: 0 !important;
   width: 100vw !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
@@ -337,8 +377,8 @@ body.fleet-map-fullscreen .main-content {
 body.fleet-map-fullscreen .fleet-map-page-container {
   padding: 0 !important;
   width: 100vw !important;
-  height: calc(100dvh - 48px) !important;
-  max-height: calc(100dvh - 48px) !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
   overflow: hidden !important;
 }
 
@@ -559,7 +599,7 @@ html.no-global-scrollbar body::-webkit-scrollbar {
 
 /* Enhanced card hover effects */
 .card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .card-hover:hover {
@@ -595,7 +635,7 @@ html.no-global-scrollbar body::-webkit-scrollbar {
 .btn-premium {
   position: relative;
   overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
 }
 
 .btn-premium::before {
@@ -930,7 +970,7 @@ html.no-global-scrollbar body::-webkit-scrollbar {
 
 /* Hover lift effect */
 .hover-lift {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .hover-lift:hover {
@@ -1766,7 +1806,7 @@ html.lenis body {
 /* AppShell layout styles */
 :root {
   --sidebar-width-expanded: 220px;
-  --sidebar-width-collapsed: 64px;
+  --sidebar-width-collapsed: 76px;
 }
 
 .app-shell {
@@ -1796,7 +1836,7 @@ html.lenis body {
   body:not(.fleet-map-fullscreen) .admin-layout {
     display: flex !important;
     flex-direction: column !important;
-    min-height: calc(100dvh - 48px) !important;
+    min-height: 100dvh !important;
     width: 100% !important;
     max-width: 100% !important;
     overflow: visible !important;
@@ -1934,7 +1974,7 @@ body.fleet-map-fullscreen #app-footer {
   margin-right: auto;
   padding-left: 1.5rem;
   padding-right: 1.5rem;
-  padding-top: 4.25rem;
+  padding-top: 1.25rem;
   padding-bottom: 5rem;
   box-sizing: border-box;
 }
@@ -1943,7 +1983,7 @@ body.fleet-map-fullscreen #app-footer {
   .itms-admin-container {
     padding-left: 3rem;
     padding-right: 3rem;
-    padding-top: 4.25rem;
+    padding-top: 1.25rem;
   }
 }
 
@@ -1960,7 +2000,7 @@ body.fleet-map-fullscreen #app-footer {
   margin-right: auto;
   padding-left: 1.5rem;
   padding-right: 1.5rem;
-  padding-top: 4.25rem;
+  padding-top: 1.25rem;
   padding-bottom: 5rem;
   box-sizing: border-box;
 }
@@ -1969,6 +2009,26 @@ body.fleet-map-fullscreen #app-footer {
   .itms-admin-form-container {
     padding-left: 2rem;
     padding-right: 2rem;
-    padding-top: 4.25rem;
+    padding-top: 1.25rem;
   }
+}
+
+/* Hide all scrollbars visually while keeping scroll functionality intact */
+html,
+body,
+.admin-layout,
+.main-content,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.admin-layout::-webkit-scrollbar,
+.main-content::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }

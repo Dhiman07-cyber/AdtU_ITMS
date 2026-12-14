@@ -45,8 +45,8 @@ export default function StudentLayout({ children }: StudentLayoutProps) {
         data-bottom-nav="true"
         style={{ bottom: 0, touchAction: 'manipulation' }}
       >
-        {/* Glassmorphism Container with Hardware Acceleration & Safe Area Inset Support */}
-        <div className="bg-white/95 dark:bg-[#0E0F12]/98 backdrop-blur-2xl border-t border-rose-200/80 dark:border-white/10 shadow-[0_-4px_20px_rgba(244,63,94,0.08)] dark:shadow-lg transform-gpu pb-[env(safe-area-inset-bottom,0px)]">
+        {/* Solid High-Contrast Container with Safe Area Inset Support */}
+        <div className="bg-white dark:bg-[#0E0F12] border-t border-rose-200/80 dark:border-white/10 shadow-[0_-4px_20px_rgba(244,63,94,0.08)] dark:shadow-lg pb-[env(safe-area-inset-bottom,0px)]">
           <div className="flex justify-around items-center px-1.5 py-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -64,7 +64,7 @@ export default function StudentLayout({ children }: StudentLayoutProps) {
                   prefetch={true}
                   onPointerDown={() => router.prefetch(item.href)}
                   onTouchStart={() => router.prefetch(item.href)}
-                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 py-0.5 group active:scale-95 transition-transform touch-manipulation select-none cursor-pointer"
+                  className="relative flex flex-col items-center justify-center gap-0.5 flex-1 min-h-[48px] py-1 group active:scale-95 transition-transform touch-manipulation select-none cursor-pointer"
                   style={{ touchAction: 'manipulation' }}
                 >
                   {/* Icon Container with Crisp Active State */}
