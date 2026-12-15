@@ -88,7 +88,7 @@ function parseUrl(urlStr?: string): { host: string; port: number; tls: boolean; 
       port: parseInt(u.port || (u.protocol === 'rediss:' ? '6379' : '6379'), 10),
       tls: u.protocol === 'rediss:',
       username: u.username ? decodeURIComponent(u.username) : undefined,
-      password: u.password ? decodeURIComponent(u.password) : undefined,
+      password: u.password ? decodeURIComponent(u.password) : process.env.ITMS_REDIS_PASSWORD || undefined,
     };
   } catch {
     return defaults;

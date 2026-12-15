@@ -72,7 +72,7 @@ function getBusVariations(busId: string): string[] {
  * Get shared bus trip snapshot with singleflight request deduplication
  */
 export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSnapshot> {
-  const normKey = normalizeBusKey(busId);
+  const normKey = normalizeBusKey(busId).replace(/^bus_/, '');
   if (!normKey) {
     return { tripActive: false, tripData: null, activeFlagsByStudentUid: {}, fetchedAtMs: Date.now() };
   }
@@ -92,7 +92,7 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
   }
 
   // 3. Initiate fetch promise
-  const fetchPromise = (async (): Promise<BusTripSnapshot> => {
+  const fetchPromise: Promise<BusTripSnapshot> = Promise.resolve().then(async () => {
     try {
       const busVariations = getBusVariations(normKey);
       const supabase = getSupabaseServer();
@@ -117,7 +117,7 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
 
       if (tripsRes.error) {
         console.error('[trip-snapshot-cache] Error querying active_trips:', tripsRes.error.message);
-        return { tripActive: false, tripData: null, activeFlagsByStudentUid: {}, fetchedAtMs: Date.now() };
+        throw new Error('Active trip lookup unavailable');
       }
 
       const activeRow = tripsRes.data && tripsRes.data.length > 0 ? tripsRes.data[0] : null;
@@ -129,7 +129,7 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
           activeFlagsByStudentUid: {},
           fetchedAtMs: Date.now(),
         };
-        busSnapshotCache.set(normKey, {
+        if (inFlightBusFetches.get(normKey) === fetchPromise) busSnapshotCache.set(normKey, {
           snapshot: inactiveSnapshot,
           expiresAtMs: Date.now() + SNAPSHOT_CACHE_TTL_MS,
         });
@@ -167,9 +167,9 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
       }
 
       let currentLocation = null;
-      if (lastLoc) {
+      if (lastLoc && Date.parse(lastLoc.timestamp) >= Date.parse(activeRow.start_time)) {
         currentLocation = {
-          busId: normKey,
+          busId: activeRow.bus_id,
           driverUid: activeRow.driver_id,
           lat: lastLoc.lat,
           lng: lastLoc.lng,
@@ -196,10 +196,10 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
         fetchedAtMs: Date.now(),
       };
 
-      // Store in L1 cache for all variations of this busId
+      // Both bus ID spellings share this cache key.
       const expiresAtMs = Date.now() + SNAPSHOT_CACHE_TTL_MS;
-      for (const v of busVariations) {
-        busSnapshotCache.set(v, { snapshot, expiresAtMs });
+      if (inFlightBusFetches.get(normKey) === fetchPromise) {
+        busSnapshotCache.set(normKey, { snapshot, expiresAtMs });
       }
 
       // Bound cache size
@@ -210,9 +210,9 @@ export async function getSharedBusTripSnapshot(busId: string): Promise<BusTripSn
 
       return snapshot;
     } finally {
-      inFlightBusFetches.delete(normKey);
+      if (inFlightBusFetches.get(normKey) === fetchPromise) inFlightBusFetches.delete(normKey);
     }
-  })();
+  });
 
   inFlightBusFetches.set(normKey, fetchPromise);
   return fetchPromise;

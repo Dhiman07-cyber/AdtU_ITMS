@@ -25,7 +25,8 @@ export function setActiveTripCache(busId: string, data: { tripId: string; driver
   negativeLockCache.delete(cacheKey);
 
   // Preserve existing fields if omitted or undefined in data (Fix 1)
-  const existing = positiveLockCache.get(cacheKey);
+  const previous = positiveLockCache.get(cacheKey);
+  const existing = previous?.tripId === data.tripId ? previous : undefined;
   const routeId = data.routeId || existing?.routeId;
   const shift = data.shift || existing?.shift;
   const deviceId = data.deviceId || existing?.deviceId;
@@ -47,7 +48,7 @@ export function setActiveTripCache(busId: string, data: { tripId: string; driver
 export function getPositiveTripLock(driverId: string, busId: string): PositiveTripLock | null {
   const cacheKey = `${driverId}:${busId}`;
   const entry = positiveLockCache.get(cacheKey);
-  if (entry && Date.now() < entry.cachedUntilMs) {
+  if (entry && Date.now() < Math.min(entry.cachedUntilMs, entry.expiresAtMs)) {
     return entry;
   }
   return null;
@@ -95,7 +96,6 @@ export async function checkActiveTrip(driverId: string, busId: string, tripId: s
       if (tripId && positiveEntry.tripId !== tripId) {
         return { valid: false, reason: 'Trip mismatch for location update' };
       }
-      positiveEntry.cachedUntilMs = now + POSITIVE_CACHE_TTL_MS;
       return { valid: true, tripId: positiveEntry.tripId, routeId: positiveEntry.routeId, shift: positiveEntry.shift };
     }
   }
@@ -129,7 +129,7 @@ export async function checkActiveTrip(driverId: string, busId: string, tripId: s
 
   const { data: activeTrip, error } = await supabase
     .from('active_trips')
-    .select('trip_id, route_id, driver_id, shift, status, expires_at')
+    .select('trip_id, route_id, driver_id, device_id, shift, status, expires_at')
     .in('bus_id', busVariations)
     .eq('driver_id', driverId)
     .eq('status', 'active')
@@ -165,6 +165,7 @@ export async function checkActiveTrip(driverId: string, busId: string, tripId: s
       driverId,
       routeId: activeTrip.route_id,
       shift: activeTrip.shift,
+      deviceId: activeTrip.device_id,
       expiresAtMs,
     }).catch(() => {});
 
@@ -174,6 +175,7 @@ export async function checkActiveTrip(driverId: string, busId: string, tripId: s
       driverId,
       routeId: activeTrip.route_id,
       shift: activeTrip.shift,
+      deviceId: activeTrip.device_id,
       expiresAtMs,
       cachedUntilMs: now + POSITIVE_CACHE_TTL_MS,
     });

@@ -35,14 +35,14 @@ export function parseTimestampMs(ts: any): number {
     if (ts > 1e9 && ts < 1e11) return ts * 1000; // 10-digit Unix timestamp in seconds
     return ts;
   }
-  if (!ts) return Date.now();
+  if (typeof ts !== 'string' || !ts.trim()) return 0;
   const num = Number(ts);
   if (Number.isFinite(num)) {
     if (num > 1e9 && num < 1e11) return num * 1000;
     if (num > 100000000000) return num;
   }
   const parsed = new Date(ts).getTime();
-  return Number.isFinite(parsed) ? parsed : Date.now();
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 const rejected = (
@@ -65,8 +65,12 @@ export function decideLocationPacket(
 ): TripPacketDecision {
   const incomingTsMs = parseTimestampMs(packet.timestamp);
 
+  if (!(incomingTsMs > 0) || !Number.isFinite(new Date(incomingTsMs).getTime())) {
+    return rejected(state, 'stale-timestamp', incomingTsMs);
+  }
+
   // Tombstoned trip: any packet still claiming this tripId is dead forever.
-  if (state.endedTripId && packet.tripId && packet.tripId === state.endedTripId) {
+  if (state.endedTripId && (!packet.tripId || packet.tripId === state.endedTripId)) {
     return rejected(state, 'ended-trip', incomingTsMs);
   }
 
@@ -94,7 +98,7 @@ export function decideLocationPacket(
   ) {
     // A packet from a different trip is stale only if it is strictly
     // OLDER than the last accepted position from the current trip (with 5s skew tolerance).
-    if (incomingTsMs > 0 && incomingTsMs + 5000 < decision.lastTimestampMs) {
+    if (incomingTsMs > 0 && incomingTsMs < decision.lastTimestampMs) {
       return rejected(state, 'cross-trip-stale', incomingTsMs);
     }
     // Adopt the newer trip; untombstone if one was set. A packet we accept
@@ -110,11 +114,7 @@ export function decideLocationPacket(
     decision.activeTripId = packet.tripId;
   }
 
-  // Monotonic timestamp guard with 5-second clock skew tolerance:
-  // Drops packets only if they are genuinely older than 5s before the last accepted packet.
-  // This prevents driver device clock lag from starving student live updates.
-  const SKEW_TOLERANCE_MS = 5000;
-  if (incomingTsMs > 0 && decision.lastTimestampMs > 0 && incomingTsMs + SKEW_TOLERANCE_MS < decision.lastTimestampMs) {
+  if (decision.lastTimestampMs > 0 && incomingTsMs < decision.lastTimestampMs) {
     return rejected(state, 'stale-timestamp', incomingTsMs);
   }
   if (incomingTsMs > 0) {

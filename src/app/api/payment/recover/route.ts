@@ -1,5 +1,5 @@
 import { getByApplicantUid } from '@/domains/application';
-import { isPaymentProcessed, processCapturedPayment } from '@/lib/payment/payment.service';
+import { processCapturedPayment } from '@/lib/payment/payment.service';
 import { fetchOrderDetails, fetchOrderPayments, fetchPaymentDetails } from '@/lib/payment/razorpay.service';
 import { isOriginAllowed, withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
@@ -52,14 +52,19 @@ async function isRecoveryThrottled(uid: string): Promise<boolean> {
     return false;
 }
 
-const withTimeout = <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
-    return Promise.race([
-        promise,
-        new Promise<T>((_, reject) =>
-            setTimeout(() => reject(new Error('Razorpay Gateway Timeout')), timeoutMs)
-        )
-    ]);
-};
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error('Razorpay gateway timeout')), timeoutMs);
+            }),
+        ]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 const RecoverQuerySchema = z.object({
     orderId: z.string().min(1).max(100).optional(),
@@ -69,7 +74,6 @@ const RecoverQuerySchema = z.object({
 
 export const GET = withSecurity(
     async (request, { auth, body }) => {
-        console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover API GET handler ENTER. body/query:`, JSON.stringify(body), `auth:`, JSON.stringify(auth));
         // withSecurity for GET passes validated query parameters in body
         const { orderId: queryOrderId, paymentId: queryPaymentId, studentUid: queryStudentUid } = body as z.infer<typeof RecoverQuerySchema>;
         const requesterUid = auth.uid;
@@ -80,7 +84,6 @@ export const GET = withSecurity(
         const targetUid = (isStaff && queryStudentUid) ? queryStudentUid : requesterUid;
 
         if (!isStaff && queryStudentUid && queryStudentUid !== requesterUid) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Forbidden for studentUid:`, queryStudentUid, `requesterUid:`, requesterUid);
             return NextResponse.json({ error: 'Forbidden: Cannot recover payments for other students' }, { status: 403 });
         }
 
@@ -112,11 +115,9 @@ export const GET = withSecurity(
             }
         }
 
-        console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: appPaymentId=${appPaymentId} appOrderId=${appOrderId} isApplicationApproved=${isApplicationApproved} isRenewalCompleted=${isRenewalCompleted}`);
 
         // 3. Fast-path: already approved / completed -> Return success immediately
-        if (isApplicationApproved || isRenewalCompleted) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Fast-path already approved/completed.`);
+        if (!queryOrderId && !queryPaymentId && (isApplicationApproved || isRenewalCompleted)) {
             return NextResponse.json({
                 success: true,
                 status: 'already_processed',
@@ -126,6 +127,12 @@ export const GET = withSecurity(
 
         // Fetch payment history of target student from Supabase
         const studentPayments = await paymentsSupabaseService.getPaymentsByStudentUid(targetUid, { limit: 5 });
+
+        // Older orders can fall outside the recent-history window.
+        if (queryOrderId && !studentPayments.some(p => p.razorpay_order_id === queryOrderId)) {
+            const record = await paymentsSupabaseService.getPaymentByRazorpayOrderId(queryOrderId);
+            if (record?.student_uid === targetUid) studentPayments.push(record);
+        }
 
         // Collect all verified IDs belonging to target student for Ownership validation
         const allowedPaymentIds = new Set<string>();
@@ -147,7 +154,7 @@ export const GET = withSecurity(
             p.status === 'Completed' && 
             p.metadata?.entitlement_status === 'application_rejected_unconsumed'
         );
-        if (unconsumedPayment && (!queryPaymentId || queryPaymentId === unconsumedPayment.payment_id)) {
+        if (unconsumedPayment && (!queryOrderId || queryOrderId === unconsumedPayment.razorpay_order_id) && (!queryPaymentId || queryPaymentId === unconsumedPayment.payment_id)) {
             return NextResponse.json({
                 success: true,
                 status: 'unconsumed_payment_available',
@@ -163,17 +170,15 @@ export const GET = withSecurity(
         // Strict Security Ownership Verification:
         // Disallow clients trying to verify order/payment IDs that do not belong to targetUid
         if (queryPaymentId && !allowedPaymentIds.has(queryPaymentId)) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Forbidden payment ID ownership mismatch:`, queryPaymentId);
             return NextResponse.json({ error: 'Forbidden: Invalid payment ownership' }, { status: 403 });
         }
         if (queryOrderId && !allowedOrderIds.has(queryOrderId)) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Forbidden order ID ownership mismatch:`, queryOrderId);
             return NextResponse.json({ error: 'Forbidden: Invalid order ownership' }, { status: 403 });
         }
 
         // Resolve inputs (prefer verified query parameters, fallback to latest records)
-        let resolvedPaymentId = queryPaymentId || appPaymentId || renewalPaymentId || '';
-        let resolvedOrderId = queryOrderId || appOrderId || renewalOrderId || '';
+        let resolvedPaymentId = queryPaymentId || (!queryOrderId && (appPaymentId || renewalPaymentId)) || '';
+        let resolvedOrderId = queryOrderId || (!queryPaymentId && (appOrderId || renewalOrderId)) || '';
 
         let matchedPendingOnline: any = null;
         if (!resolvedOrderId && !resolvedPaymentId) {
@@ -190,11 +195,9 @@ export const GET = withSecurity(
             }
         }
 
-        console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Resolved IDs: resolvedPaymentId=${resolvedPaymentId} resolvedOrderId=${resolvedOrderId}`);
 
         // If no payment was ever initiated, let them restart payment safely
         if (!resolvedOrderId && !resolvedPaymentId) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: No order or payment ID resolved.`);
             return NextResponse.json({
                 success: false,
                 status: 'not_found',
@@ -202,20 +205,24 @@ export const GET = withSecurity(
             });
         }
 
-        // 4. Throttling Gate: check Redis throttle
+        const ledgerRecord = studentPayments.find(p =>
+            (resolvedOrderId || resolvedPaymentId) &&
+            (!resolvedOrderId || p.razorpay_order_id === resolvedOrderId) &&
+            (!resolvedPaymentId || p.razorpay_payment_id === resolvedPaymentId || p.payment_id === resolvedPaymentId)
+        );
+        if (ledgerRecord?.status && ['Duplicate_Pending_Refund', 'Captured_Pending_Review', 'Refund_Denied', 'Refunded'].includes(ledgerRecord.status)) {
+            return NextResponse.json({
+                success: true,
+                status: ledgerRecord.status.toLowerCase(),
+                paymentId: ledgerRecord.razorpay_payment_id || ledgerRecord.payment_id,
+                orderId: ledgerRecord.razorpay_order_id,
+            });
+        }
+
+        if (!resolvedPaymentId && ledgerRecord?.razorpay_payment_id) {
+            resolvedPaymentId = ledgerRecord.razorpay_payment_id;
+        }
         if (await isRecoveryThrottled(targetUid)) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Throttle active.`);
-            // Throttled: bypass Razorpay, return current database status
-            const dbProcessed = resolvedPaymentId ? await isPaymentProcessed(resolvedPaymentId) : false;
-            if (dbProcessed) {
-                console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Throttle active, but DB records resolvedPaymentId=${resolvedPaymentId} as processed.`);
-                return NextResponse.json({
-                    success: true,
-                    status: 'success',
-                    message: 'Payment verified and processed successfully.'
-                });
-            }
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Throttle active, returning verification_pending.`);
             return NextResponse.json({
                 success: true,
                 status: 'verification_pending',
@@ -226,12 +233,11 @@ export const GET = withSecurity(
         // 5. Query Razorpay
         try {
             let razorpayPayment: any = null;
+            let emptyOrderConfirmed = false;
 
             if (resolvedPaymentId) {
                 try {
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetching payment details for:`, resolvedPaymentId);
                     razorpayPayment = await withTimeout(fetchPaymentDetails(resolvedPaymentId), RAZORPAY_TIMEOUT_MS);
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetched payment details:`, JSON.stringify(razorpayPayment));
                 } catch (err: any) {
                     console.warn(`[recover] Failed to fetch payment details for ${resolvedPaymentId}, trying order details:`, err);
                 }
@@ -240,16 +246,14 @@ export const GET = withSecurity(
             // 1. Fetch payments associated with the order directly from Razorpay
             if (!razorpayPayment && resolvedOrderId) {
                 try {
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetching payments for order:`, resolvedOrderId);
                     const orderPayments = await withTimeout(fetchOrderPayments(resolvedOrderId), RAZORPAY_TIMEOUT_MS);
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetched order payments:`, JSON.stringify(orderPayments));
+                    emptyOrderConfirmed = Array.isArray(orderPayments?.items) && orderPayments.items.length === 0;
                     if (orderPayments && orderPayments.items && orderPayments.items.length > 0) {
                         // Find the first captured or authorized payment, fallback to the first one
-                        const successfulPayment = orderPayments.items.find((p: any) => p.status === 'captured' || p.status === 'authorized');
+                        const successfulPayment = orderPayments.items.find((p: any) => p.status === 'captured') || orderPayments.items.find((p: any) => p.status === 'authorized');
                         razorpayPayment = successfulPayment || orderPayments.items[0];
                         if (razorpayPayment) {
                             resolvedPaymentId = razorpayPayment.id;
-                            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: resolved payment from order payments:`, resolvedPaymentId);
                         }
                     }
                 } catch (err: any) {
@@ -260,25 +264,23 @@ export const GET = withSecurity(
             // 2. Fallback: Fetch order details to see if status is paid and map from local ledger
             if (!razorpayPayment && resolvedOrderId) {
                 try {
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetching order details for:`, resolvedOrderId);
                     const orderData = await withTimeout(fetchOrderDetails(resolvedOrderId), RAZORPAY_TIMEOUT_MS);
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetched order details:`, JSON.stringify(orderData));
                     if (orderData && orderData.id) {
+                        emptyOrderConfirmed = emptyOrderConfirmed && orderData.status === 'created';
                         if (orderData.status === 'paid') {
                             if (!resolvedPaymentId) {
                                 const supabaseRec = await paymentsSupabaseService.getPaymentByRazorpayOrderId(orderData.id);
                                 if (supabaseRec) {
                                     resolvedPaymentId = supabaseRec.razorpay_payment_id || supabaseRec.payment_id;
-                                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: mapped orderId to resolvedPaymentId:`, resolvedPaymentId);
                                 }
                             }
                             if (resolvedPaymentId) {
                                 razorpayPayment = await withTimeout(fetchPaymentDetails(resolvedPaymentId), RAZORPAY_TIMEOUT_MS);
-                                console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: fetched payment details in fallback:`, JSON.stringify(razorpayPayment));
                             }
                         }
                     }
                 } catch (err: any) {
+                    emptyOrderConfirmed = false;
                     console.warn(`[recover] Failed to fetch order details for ${resolvedOrderId}:`, err);
                 }
             }
@@ -286,8 +288,10 @@ export const GET = withSecurity(
             // Scenario C/D/E/F based on payment status
             if (razorpayPayment) {
                 const status = razorpayPayment.status;
-                console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: Razorpay payment status:`, status);
 
+                if (resolvedOrderId && razorpayPayment.order_id !== resolvedOrderId) {
+                    return NextResponse.json({ error: 'Payment and order do not match' }, { status: 400 });
+                }
                 if (status === 'captured') {
                     // Scenario A: Captured -> validate currency/amount against authoritative order and prioritize server order notes
                     if (razorpayPayment.currency && String(razorpayPayment.currency).toUpperCase() !== 'INR') {
@@ -307,6 +311,7 @@ export const GET = withSecurity(
                         }
                     }
 
+                    if (!orderInfo) throw new Error('Order verification unavailable');
                     if (orderInfo?.currency && String(orderInfo.currency).toUpperCase() !== 'INR') {
                         return NextResponse.json(
                             { success: false, error: 'Unsupported order currency' },
@@ -320,13 +325,15 @@ export const GET = withSecurity(
                         );
                     }
 
+                    if (orderInfo.notes?.userId !== targetUid) {
+                        return NextResponse.json({ error: 'Order ownership could not be verified' }, { status: 403 });
+                    }
+
                     // Trusted server-generated orderInfo.notes must override untrusted razorpayPayment.notes
                     const mergedNotes: Record<string, any> = {
-                        ...(razorpayPayment.notes || {}),
                         ...((matchedPendingOnline?.metadata as any) || {}),
                         ...(orderInfo?.notes || {}),
                     };
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: captured. Invoking processCapturedPayment...`);
                     const completion = await processCapturedPayment({
                         paymentId: resolvedPaymentId,
                         orderId: resolvedOrderId || razorpayPayment.order_id,
@@ -335,7 +342,6 @@ export const GET = withSecurity(
                         notes: mergedNotes,
                         source: 'recovery'
                     });
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: processCapturedPayment returned:`, JSON.stringify(completion));
 
                     if (completion.status === 'error') {
                         throw new Error(completion.error || 'Completion handler failed');
@@ -366,6 +372,8 @@ export const GET = withSecurity(
                             success: true,
                             pendingApproval: true,
                             status: 'pending_approval',
+                            paymentId: resolvedPaymentId,
+                            orderId: effectiveOrderId,
                             message: 'Payment received. Your renewal is now awaiting approval — transport access will be restored once an administrator approves it.'
                         });
                     }
@@ -373,6 +381,8 @@ export const GET = withSecurity(
                     return NextResponse.json({
                         success: true,
                         status: 'success',
+                        paymentId: resolvedPaymentId,
+                        orderId: effectiveOrderId,
                         message: 'Payment verified and processed successfully.'
                     });
                 } else if (status === 'failed') {
@@ -384,7 +394,6 @@ export const GET = withSecurity(
                         status: 'failed',
                         message: 'Your payment was not completed. No transport service has been activated. Please try again using the same or another payment method.'
                     };
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: payment failed, returning:`, JSON.stringify(resBody));
                     return NextResponse.json(resBody);
                 } else {
                     // Scenario D: Processing (created, authorized, processing)
@@ -394,18 +403,19 @@ export const GET = withSecurity(
                         status: 'processing',
                         message: 'We are confirming your payment with Razorpay. Please do not make another payment. This usually completes within a few moments.'
                     };
-                    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: status other, returning:`, JSON.stringify(resBody));
                     return NextResponse.json(resBody);
                 }
             } else {
-                // Scenario E: Payment not found in Razorpay
+                if (!emptyOrderConfirmed || resolvedPaymentId) {
+                    return NextResponse.json({ success: false, status: 'verification_pending' });
+                }
+                // The gateway returned an empty order with no payment attempts.
                 console.warn(`[recover] No razorpay payment found for orderId=${resolvedOrderId} paymentId=${resolvedPaymentId} uid=${targetUid}`);
                 const resBody = {
                     success: false,
                     status: 'not_found',
                     message: 'No online payment history was found for this order. You can safely start a new payment.'
                 };
-                console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover: payment not found, returning:`, JSON.stringify(resBody));
                 return NextResponse.json(resBody);
             }
 
@@ -417,7 +427,6 @@ export const GET = withSecurity(
                 status: 'verification_pending',
                 message: 'We cannot confirm your payment yet. We are verifying it securely with Razorpay. If your payment has been captured, your application will update automatically.'
             };
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] recover error caught, returning:`, JSON.stringify(resBody));
             return NextResponse.json(resBody);
         }
     },

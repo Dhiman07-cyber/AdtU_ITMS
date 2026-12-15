@@ -14,9 +14,7 @@ import { usePaymentRecovery } from '@/hooks/usePaymentRecovery';
 import { useRazorpay } from '@/hooks/useRazorpay';
 import { isMobileDevice } from '@/lib/mobile-utils';
 import {
-	getCurrentPaymentSession,
 	getPaymentSession,
-	hasCompletedPayment,
 	PaymentSession,
 	savePaymentSession,
 	storePaymentReceipt,
@@ -282,20 +280,23 @@ export default function PaymentModeSelector({
     }
   };
 
-  const handleRecoverySuccess = () => {
-    const session = getCurrentPaymentSession();
+  const handleRecoverySuccess = (payment: { paymentId: string; orderId?: string }) => {
+    const session = getPaymentSession(userId, purpose);
+    if (!session || session.status !== 'processing' ||
+        (session.razorpayOrderId && session.razorpayOrderId !== payment.orderId)) return;
     const verifiedDetails = {
-      paymentId: session?.razorpayPaymentId || sessionPaymentId,
-      orderId: session?.razorpayOrderId || sessionOrderId,
+      paymentId: payment.paymentId,
+      orderId: payment.orderId,
+      razorpayPaymentId: payment.paymentId,
+      razorpayOrderId: payment.orderId,
       amount: session?.amount || amount,
       paymentStatus: 'success',
       paymentMethod: 'online',
       paymentTime: new Date().toISOString(),
     };
-    if (session) {
-      session.status = 'completed';
-      savePaymentSession(session);
-    }
+    updatePaymentSessionStatus(userId, purpose, 'completed', {
+      razorpayOrderId: payment.orderId, razorpayPaymentId: payment.paymentId,
+    });
     setPaymentCompleted(true);
     setPaymentDetails(verifiedDetails);
     setOnlinePaymentStatus('success');
@@ -307,48 +308,26 @@ export default function PaymentModeSelector({
 
   // ── Check for existing payment session on mount ───────────────────────────
   useEffect(() => {
-    // 1. Check if payment is already completed (via hasCompletedPayment or currentSession)
-    const isCompleted = hasCompletedPayment(userId, purpose);
-    const existingSession = getCurrentPaymentSession();
-    let isAlreadyCompleted = isCompleted;
-
-    if (isCompleted) {
-      setPaymentCompleted(true);
-      const session = getPaymentSession(userId, purpose);
-      if (session) {
-        setPaymentDetails({
-          paymentId: session.razorpayPaymentId,
-          orderId: session.razorpayOrderId,
-          amount: session.amount
-        });
-      }
-      return; // Stop here, do not check for recovery or set status to processing
-    }
-
-    if (existingSession && existingSession.userId === userId && existingSession.purpose === purpose) {
-      if (existingSession.status === 'completed') {
-        isAlreadyCompleted = true;
-        setPaymentCompleted(true);
-        setPaymentDetails({
-          paymentId: existingSession.razorpayPaymentId,
-          orderId: existingSession.razorpayOrderId,
-          amount: existingSession.amount
-        });
-      } else if (existingSession.paymentMode === 'online' && existingSession.status === 'processing') {
-        // Unfinished active online session — surface IDs for recovery hook
-        setSessionOrderId(existingSession.razorpayOrderId);
-        setSessionPaymentId(existingSession.razorpayPaymentId);
-        setHasOnlineSession(true);
-        setOnlinePaymentStatus('processing');
-      }
-    }
+    const session = getPaymentSession(userId, purpose);
+    const completed = session?.status === 'completed';
+    const recovering = session?.paymentMode === 'online' && session.status === 'processing';
+    setPaymentCompleted(completed);
+    setHasOnlineSession(recovering);
+    setSessionOrderId(session?.razorpayOrderId);
+    setSessionPaymentId(session?.razorpayPaymentId);
+    setPaymentDetails(completed && session ? {
+      paymentId: session.razorpayPaymentId, orderId: session.razorpayOrderId, amount: session.amount,
+    } : null);
+    setOnlinePaymentStatus(recovering ? 'processing' : null);
+    if (recovering) setPaymentMode('online');
   }, [userId, purpose]); // run once on mount
 
   // ── Recovery hook — auto-polls when session is unfinished ─────────────────
   const { state: recoveryState, triggerManualCheck } = usePaymentRecovery({
     getToken,
     onSuccess: handleRecoverySuccess,
-    autoStart: hasOnlineSession,
+    autoStart: hasOnlineSession && !isProcessingPayment && !paymentCompleted,
+    sessionKey: JSON.stringify([userId, purpose]),
     orderId: sessionOrderId,
     paymentId: sessionPaymentId,
   });
@@ -358,12 +337,17 @@ export default function PaymentModeSelector({
   // the recovery hook may fire during that window (e.g. on a previous session)
   // and must not clobber the active checkout's 'processing' state.
   useEffect(() => {
-    if (recoveryState.status && !paymentCompleted && !isProcessingPayment) {
+    if (recoveryState.status && hasOnlineSession && !paymentCompleted && !isProcessingPayment) {
       setOnlinePaymentStatus(recoveryState.status);
     }
-  }, [recoveryState.status, paymentCompleted, isProcessingPayment]);
+  }, [recoveryState.status, hasOnlineSession, paymentCompleted, isProcessingPayment]);
+
+  const awaitingResolution = onlinePaymentStatus === 'verification_pending' ||
+    onlinePaymentStatus === 'processing' || onlinePaymentStatus === 'duplicate_pending_refund' ||
+    onlinePaymentStatus === 'captured_pending_review' || onlinePaymentStatus === 'refund_denied';
 
   const handleOnlinePayment = async () => {
+    if (isProcessingPayment || awaitingResolution || isReadOnly) return;
     if (paymentCompleted) {
       toast.warning('Payment already completed');
       return;
@@ -392,10 +376,15 @@ export default function PaymentModeSelector({
         updatedAt: new Date().toISOString()
       };
       savePaymentSession(session);
+      setHasOnlineSession(false);
       setSessionOrderId(undefined);
       setSessionPaymentId(undefined);
 
       const result = await processPayment({
+        onOrderCreated: (orderId) => {
+          updatePaymentSessionStatus(userId, purpose, 'processing', { razorpayOrderId: orderId });
+          setSessionOrderId(orderId);
+        },
         amount,
         userId,
         userName,
@@ -458,7 +447,16 @@ export default function PaymentModeSelector({
           setOnlinePaymentStatus(mapped);
           setPaymentErrorCode(result.errorCode);
           setPaymentErrorReason(result.errorReason);
-          updatePaymentSessionStatus(userId, purpose, 'failed');
+          if (mapped === 'failed') {
+            updatePaymentSessionStatus(userId, purpose, 'failed');
+          } else {
+            updatePaymentSessionStatus(userId, purpose, 'processing', {
+              razorpayOrderId: result.orderId,
+              razorpayPaymentId: result.paymentId,
+            });
+            setSessionPaymentId(result.paymentId);
+            setHasOnlineSession(mapped === 'verification_pending' || mapped === 'processing' || mapped === 'banking_issue');
+          }
           if (process.env.NODE_ENV === 'development') {
             console.info(
               `[PaymentModeSelector] payment outcome: status=${mapped}, ` +
@@ -470,7 +468,7 @@ export default function PaymentModeSelector({
     } catch (error: any) {
       console.error('[PaymentModeSelector] unexpected error:', error);
       setOnlinePaymentStatus('verification_pending');
-      updatePaymentSessionStatus(userId, purpose, 'failed');
+      setHasOnlineSession(true);
     } finally {
       setIsProcessingPayment(false);
     }
@@ -552,6 +550,7 @@ export default function PaymentModeSelector({
   };
 
   const handleOfflinePayment = async () => {
+    if (isProcessingPayment || awaitingResolution || isReadOnly) return;
     if (paymentCompleted) {
       toast.warning('Payment already completed');
       return;
@@ -885,8 +884,8 @@ export default function PaymentModeSelector({
                   {/* Offline Payment Option */}
                   <button
                     type="button"
-                    onClick={() => !isReadOnly && setPaymentMode('offline')}
-                    disabled={isReadOnly}
+                    onClick={() => setPaymentMode('offline')}
+                    disabled={isReadOnly || awaitingResolution || isProcessingPayment}
                     className={`relative group px-1.5 sm:px-4 py-2.5 sm:py-3.5 rounded-xl transition-all duration-300 select-none touch-manipulation ${isReadOnly ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'}`}
                   >
                     <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
@@ -1203,7 +1202,7 @@ export default function PaymentModeSelector({
                       </div>
                       <div className="flex items-start gap-2.5">
                         <div className="flex-shrink-0 w-4 h-4 rounded-full bg-purple-600 flex items-center justify-center text-white text-[9px] font-bold">3</div>
-                        <p className="text-[9px] text-gray-400 font-medium">Instant confirmation &amp; auto-activation</p>
+                        <p className="text-[9px] text-gray-400 font-medium">View payment confirmation and application status</p>
                       </div>
                     </div>
                   </div>
@@ -1219,6 +1218,7 @@ export default function PaymentModeSelector({
                     errorReason={paymentErrorReason}
                     onManualCheck={triggerManualCheck}
                     onRetry={() => {
+                      setHasOnlineSession(false);
                       setOnlinePaymentStatus(null);
                       setPaymentErrorCode(undefined);
                       setPaymentErrorReason(undefined);
@@ -1260,9 +1260,10 @@ export default function PaymentModeSelector({
                   const isRetryable =
                     onlinePaymentStatus === 'failed' ||
                     onlinePaymentStatus === 'banking_issue';
-                  const disabled = isTerminalSuccess || (isActivelyProcessing && !isRetryable);
+                  const disabled = isReadOnly || awaitingResolution || isTerminalSuccess || isProcessingPayment || (isActivelyProcessing && !isRetryable);
 
-                  if (isTerminalSuccess) return null; // Success panel already shown above
+                  if (isTerminalSuccess || onlinePaymentStatus === 'duplicate_pending_refund' ||
+                      onlinePaymentStatus === 'captured_pending_review' || onlinePaymentStatus === 'refund_denied') return null; // Success panel already shown above
 
                   return (
                     <Button

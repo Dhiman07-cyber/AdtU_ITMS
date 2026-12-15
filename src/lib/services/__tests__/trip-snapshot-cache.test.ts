@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getSharedBusTripSnapshot, invalidateBusTripSnapshot } from '../trip-snapshot-cache';
+import { getLastLocationForBusAsync } from '@/domains/gps';
 import { getSupabaseServer } from '@/lib/supabase-server';
 
 vi.mock('@/lib/supabase-server', () => ({
@@ -118,6 +119,39 @@ describe('Optimization 1: getSharedBusTripSnapshot (Singleflight & Snapshot Cach
     const second = await getSharedBusTripSnapshot('bus_04');
     expect(queryCount).toBe(1); // 0 additional DB queries
     expect(second.tripData?.tripId).toBe('trip_100');
+  });
+
+  it('coalesces both spellings of the bus ID', async () => {
+    await Promise.all([getSharedBusTripSnapshot('04'), getSharedBusTripSnapshot('bus_04')]);
+    expect(queryCount).toBe(1);
+  });
+
+  it('keeps a previous shift location out of a newly active trip', async () => {
+    vi.mocked(getLastLocationForBusAsync).mockResolvedValueOnce({
+      lat: 26.1445, lng: 91.7362, timestamp: '2026-10-18T06:59:00.000Z',
+    });
+    const snapshot = await getSharedBusTripSnapshot('04');
+    expect(snapshot.tripActive).toBe(true);
+    expect(snapshot.tripData?.current_location).toBeNull();
+  });
+
+  it('propagates a trip lookup failure and retries on the next request', async () => {
+    const db = getSupabaseServer();
+    vi.mocked(db.from).mockReturnValueOnce({
+      select: () => ({ in: () => ({ eq: () => ({ gt: () => ({ order: () => ({
+        limit: () => Promise.resolve({ data: null, error: { message: 'offline' } }),
+      }) }) }) }) }),
+    } as any);
+    await expect(getSharedBusTripSnapshot('04')).rejects.toThrow('unavailable');
+    expect((await getSharedBusTripSnapshot('04')).tripActive).toBe(true);
+  });
+
+  it('prevents an invalidated in-flight read from repopulating the cache', async () => {
+    const first = getSharedBusTripSnapshot('bus_04');
+    invalidateBusTripSnapshot('04');
+    await first;
+    await getSharedBusTripSnapshot('bus_04');
+    expect(queryCount).toBe(2);
   });
 
   it('immediately queries database after invalidateBusTripSnapshot is called', async () => {

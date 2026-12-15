@@ -1,5 +1,5 @@
 export { checkActiveTrip, setActiveTripCache, invalidateActiveTripCache, getPositiveTripLock, type PositiveTripLock } from './services/gps-persistence.service';
-export { getRedisTripLock, getStudentTripFlagCount, incrementStudentTripFlagCount } from './services/gps-redis-guard';
+export { getRedisTripLock } from './services/gps-redis-guard';
 export {
 	clearHistory,
 	getLastLocationForBus,

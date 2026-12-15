@@ -1,5 +1,7 @@
 "use client";
 
+import { isFreshBusFix } from "@/lib/maps/location-display-guards";
+
 import ErrorBoundary from "@/components/ErrorBoundary";
 import LocationPermissionGate from "@/components/LocationPermissionGate";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +93,7 @@ function getOfflineQueue(activeTripId?: string | null): QueuedGpsPoint[] {
     if (!raw) return [];
     const list: QueuedGpsPoint[] = JSON.parse(raw);
     const now = Date.now();
-    return list.filter(p => (now - p.createdAtMs <= OFFLINE_POINT_TTL_MS) && (!activeTripId || p.tripId === activeTripId));
+    return list.filter(p => (now - p.createdAtMs <= OFFLINE_POINT_TTL_MS) && (!activeTripId || p.tripId === activeTripId) && isFreshBusFix(Date.parse(p.timestamp), now));
   } catch {
     return [];
   }
@@ -101,6 +103,7 @@ function enqueueOfflinePoint(point: QueuedGpsPoint) {
   if (typeof window === 'undefined') return;
   try {
     const queue = getOfflineQueue(point.tripId);
+    if (queue.some(p => p.timestamp === point.timestamp)) return;
     queue.push(point);
     while (queue.length > MAX_OFFLINE_QUEUE_POINTS) {
       queue.shift();
@@ -134,7 +137,7 @@ export default function DriverLiveTrackingPage() {
   const [tripActive, setTripActive] = useState(false);
   const [wsClientReady, setWsClientReady] = useState(false);
   const [tripId, setTripId] = useState<string | null>(null);
-  const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number; accuracy: number; capturedAt?: number; heading?: number; isFallback?: boolean } | null>(null);
   const [speed, setSpeed] = useState(0);
   const [accuracy, setAccuracy] = useState(0);
 
@@ -148,7 +151,7 @@ export default function DriverLiveTrackingPage() {
   // Holds the latest broadcast inputs so the broadcast interval can read fresh
   // values without being torn down / recreated on every GPS tick (prevents interval churn).
   const broadcastInputsRef = useRef<any>(null);
-  const lastBroadcastSampleRef = useRef<{ lat: number; lng: number; t: number } | null>(null);
+  const gpsGeneration = useRef(0);
   const manuallyEndedTripRef = useRef<boolean>(false); // Track if trip was manually ended
   // Ref to track resolved busId so WS subscription can read latest value without stale closure
   const resolvedBusIdRef = useRef<string | null>(null);
@@ -192,7 +195,7 @@ export default function DriverLiveTrackingPage() {
     tripId?: string;
     since?: string;
   } | null>(null);
-  const lastValidLocationRef = useRef<{ lat: number; lng: number } | null>(null);
+  const lastSentFixRef = useRef<{ tripId: string; timestamp: number } | null>(null);
 
   // Mirror frequently-changing state into refs so the periodic checkActiveTrip effect
   // can read fresh values WITHOUT listing them as deps. Previously currentLocation/
@@ -200,7 +203,7 @@ export default function DriverLiveTrackingPage() {
   // interval — and fired /api/driver/check-active-trip — on every GPS tick (~1s).
   const tripIdRef = useRef<string | null>(null);
   const busLockedByOtherRef = useRef(false);
-  const currentLocationRef = useRef<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const currentLocationRef = useRef<typeof currentLocation>(null);
 
   // WAIT REQUEST STATE
   const [activeWaitRequest, setActiveWaitRequest] = useState<{
@@ -269,7 +272,7 @@ export default function DriverLiveTrackingPage() {
     try {
       const idToken = await currentUser.getIdToken();
 
-      await fetch('/api/driver/respond-wait', {
+      const res = await fetch('/api/driver/respond-wait', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -282,6 +285,7 @@ export default function DriverLiveTrackingPage() {
         })
       });
 
+      if (!res.ok) throw new Error(`Wait response failed (${res.status})`);
       // Clear request
       setActiveWaitRequest(null);
       setWaitRequestTimer(10);
@@ -379,6 +383,11 @@ export default function DriverLiveTrackingPage() {
       return;
     }
 
+    const generation = ++gpsGeneration.current;
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
     // Detect if on desktop/laptop for development fallback
     const isDesktop = !(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
 
@@ -398,10 +407,11 @@ export default function DriverLiveTrackingPage() {
 
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          if (generation !== gpsGeneration.current) return;
           const { latitude, longitude, speed: gpsSpeed, accuracy: gpsAccuracy } = position.coords;
           const speedKmh = gpsSpeed != null && gpsSpeed >= 0 ? Math.round(gpsSpeed * 3.6 * 10) / 10 : 0;
 
-          setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy });
+          setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, capturedAt: position.timestamp });
           setSpeed(speedKmh);
           setAccuracy(gpsAccuracy);
 
@@ -411,14 +421,16 @@ export default function DriverLiveTrackingPage() {
           // Start watching with lower accuracy
           watchIdRef.current = navigator.geolocation.watchPosition(
             (position) => {
+              if (generation !== gpsGeneration.current) return;
               const { latitude, longitude, speed: gpsSpeed, accuracy: gpsAccuracy } = position.coords;
               const speedKmh = gpsSpeed != null && gpsSpeed >= 0 ? Math.round(gpsSpeed * 3.6 * 10) / 10 : 0;
 
-              setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy });
+              setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, capturedAt: position.timestamp });
               setSpeed((prev) => (Math.abs(prev - speedKmh) > 0.5 ? speedKmh : prev));
               setAccuracy((prev) => (Math.abs(prev - gpsAccuracy) > 3 ? gpsAccuracy : prev));
             },
             (error) => {
+              if (generation !== gpsGeneration.current) return;
               console.warn("⚠️ Watch error (lower accuracy):", error.code, error.message);
             },
             {
@@ -429,6 +441,7 @@ export default function DriverLiveTrackingPage() {
           );
         },
         (error) => {
+          if (generation !== gpsGeneration.current) return;
           console.log("💡 Network location unavailable - using default location");
 
           // Use default location as last resort (ADTU Campus UI display placeholder)
@@ -449,11 +462,12 @@ export default function DriverLiveTrackingPage() {
     // First try with high accuracy
     navigator.geolocation.getCurrentPosition(
       (initialPosition) => {
+        if (generation !== gpsGeneration.current) return;
         const { latitude, longitude, speed: gpsSpeed, accuracy: gpsAccuracy } = initialPosition.coords;
         const speedKmh = gpsSpeed != null && gpsSpeed >= 0 ? Math.round(gpsSpeed * 3.6 * 10) / 10 : 0;
 
         // Set initial location (real device GPS)
-        setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, isFallback: false } as any);
+        setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, capturedAt: initialPosition.timestamp });
         setSpeed(speedKmh);
         setAccuracy(gpsAccuracy);
 
@@ -463,14 +477,16 @@ export default function DriverLiveTrackingPage() {
         // Now start continuous tracking
         watchIdRef.current = navigator.geolocation.watchPosition(
           (position) => {
+            if (generation !== gpsGeneration.current) return;
             const { latitude, longitude, speed: gpsSpeed, accuracy: gpsAccuracy, heading: gpsHeading } = position.coords;
             const speedKmh = gpsSpeed != null && gpsSpeed >= 0 ? Math.round(gpsSpeed * 3.6 * 10) / 10 : 0;
 
-            setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, heading: gpsHeading ?? 0 } as any);
+            setCurrentLocation({ lat: latitude, lng: longitude, accuracy: gpsAccuracy, heading: gpsHeading ?? 0, capturedAt: position.timestamp });
             setSpeed((prev) => (Math.abs(prev - speedKmh) > 0.5 ? speedKmh : prev));
             setAccuracy((prev) => (Math.abs(prev - gpsAccuracy) > 3 ? gpsAccuracy : prev));
           },
           (error) => {
+            if (generation !== gpsGeneration.current) return;
             console.error("❌ Geolocation watch error:", { code: error.code, message: error.message });
 
             // Handle specific errors
@@ -503,6 +519,7 @@ export default function DriverLiveTrackingPage() {
         );
       },
       (error) => {
+        if (generation !== gpsGeneration.current) return;
         console.warn("⚠️ High accuracy geolocation unavailable:", error.code, error.message);
 
         if (error.code === error.PERMISSION_DENIED) {
@@ -534,6 +551,7 @@ export default function DriverLiveTrackingPage() {
 
   // Stop location tracking
   const stopLocationTracking = useCallback(() => {
+    gpsGeneration.current++;
     if (watchIdRef.current !== null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
@@ -709,6 +727,8 @@ export default function DriverLiveTrackingPage() {
   useEffect(() => {
     if (!currentUser) return;
 
+    let disposed = false;
+    let checking = false;
     const checkActiveTrip = async () => {
       if (!currentUser?.uid) {
         console.log("⚠️ Cannot check active trip - missing user");
@@ -721,6 +741,9 @@ export default function DriverLiveTrackingPage() {
         return;
       }
 
+      if (checking) return;
+      checking = true;
+      const originalTripId = tripIdRef.current;
       try {
         console.log("🔍 Checking for active trip...");
         const idToken = await currentUser.getIdToken();
@@ -737,10 +760,11 @@ export default function DriverLiveTrackingPage() {
           }),
         });
 
+        if (disposed || manuallyEndedTripRef.current) return;
         if (!response.ok) {
           console.error("❌ Check active trip API error:", response.status, response.statusText);
-          // Only reset state if currently active (avoid unnecessary re-renders)
-          if (tripActiveRef.current) {
+          // A transient server failure leaves the last known trip in effect.
+          if ((response.status === 401 || response.status === 403) && tripActiveRef.current) {
             setTripActive(false);
             setTripId(null);
             stopLocationTracking();
@@ -749,6 +773,7 @@ export default function DriverLiveTrackingPage() {
         }
 
         const result = await response.json();
+        if (disposed || manuallyEndedTripRef.current || tripIdRef.current !== originalTripId) return;
         console.log("📊 Active trip check result:", result);
 
         // =====================================================
@@ -786,7 +811,7 @@ export default function DriverLiveTrackingPage() {
               startLocationTracking();
             }
           }
-        } else {
+        } else if (result.hasActiveTrip === false) {
           // Server says no active trip - only update if currently active
           if (tripActiveRef.current) {
             setTripActive(false);
@@ -796,25 +821,22 @@ export default function DriverLiveTrackingPage() {
           }
         }
       } catch (error: any) {
-        console.error("❌ Error checking active trip:", error);
-
-        // Only reset state if it's NOT a network error (we want to keep state during network issues)
-        if (!error?.message?.includes('Failed to fetch') && !error?.message?.includes('NetworkError')) {
-          // Reset state on non-network errors
-          setTripActive(false);
-          setTripId(null);
-        } else {
-          console.warn("⚠️ Network error checking active trip - keeping current state");
-        }
+        console.error("Error checking active trip:", error);
+      } finally {
+        checking = false;
       }
     };
-
-    // Run the check once on mount / bus change to resume active trip or check lock.
-    // Periodic polling is managed by the effect below which reacts to tripActive
-    // and busLockedByOther state so the interval arms/disarms correctly.
-    checkActiveTrip();
-
-    return () => { };
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') void checkActiveTrip();
+    };
+    void checkActiveTrip();
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    window.addEventListener('online', checkWhenVisible);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', checkWhenVisible);
+      window.removeEventListener('online', checkWhenVisible);
+    };
   }, [currentUser, busData?.busId, startLocationTracking, stopLocationTracking]);
 
   // ==========================================
@@ -1023,9 +1045,12 @@ export default function DriverLiveTrackingPage() {
 
       for (let i = 0; i < pointsToFlush.length; i++) {
         const item = pointsToFlush[i];
+        if (tripIdRef.current !== activeTripId) return;
+        if (!isFreshBusFix(Date.parse(item.timestamp))) continue;
         try {
           let res = await fetch("/api/location/update", {
             method: "POST",
+            signal: AbortSignal.timeout(4500),
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${idToken}`,
@@ -1052,6 +1077,7 @@ export default function DriverLiveTrackingPage() {
             idToken = await currentUser.getIdToken(true);
             res = await fetch("/api/location/update", {
               method: "POST",
+              signal: AbortSignal.timeout(4500),
               headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${idToken}`,
@@ -1075,12 +1101,12 @@ export default function DriverLiveTrackingPage() {
           }
 
           if (!res.ok) {
-            if (res.status >= 400 && res.status < 500) {
+            if (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408) {
               // 4xx client error (e.g. 400 stale_raw, 403, 404, 409) -> Drop point immediately, do NOT retry
               console.warn(`[OfflineGPS] Dropping point due to ${res.status}:`, item.timestamp);
               continue;
             }
-            if (res.status >= 500) {
+            if (res.status >= 500 || res.status === 429 || res.status === 408) {
               // 5xx server error -> Retain remaining items and retry next cycle
               remaining.push(...pointsToFlush.slice(i));
               break;
@@ -1092,9 +1118,11 @@ export default function DriverLiveTrackingPage() {
           break;
         }
       }
-      if (typeof window !== 'undefined') {
-        if (remaining.length > 0) {
-          localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+      if (typeof window !== 'undefined' && tripIdRef.current === activeTripId) {
+        const delivered = new Set(pointsToFlush.slice(0, pointsToFlush.length - remaining.length).map(p => p.timestamp));
+        const pending = getOfflineQueue(activeTripId).filter(p => !delivered.has(p.timestamp));
+        if (pending.length > 0) {
+          localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(pending));
         } else {
           clearOfflineQueue();
         }
@@ -1110,35 +1138,16 @@ export default function DriverLiveTrackingPage() {
     const inputs = broadcastInputsRef.current;
     if (!inputs) return;
     const { currentLocation, accuracy, speed, busData, routeData, tripId, currentUser } = inputs;
-    let loc = currentLocation;
-    if (!loc || (loc as any).isFallback) {
-      if (lastValidLocationRef.current && tripActiveRef.current) {
-        // Fix 113: stationary / phone call heartbeat fallback
-        loc = {
-          lat: lastValidLocationRef.current.lat,
-          lng: lastValidLocationRef.current.lng,
-          accuracy: accuracy || 10,
-        } as any;
-      } else {
-        if ((currentLocation as any)?.isFallback) {
-          console.log("⏳ Skipping location broadcast — waiting for real device GPS fix");
-        }
-        return;
-      }
-    } else {
-      lastValidLocationRef.current = { lat: loc.lat, lng: loc.lng };
-    }
+    const capturedAt = currentLocation?.capturedAt;
+    if (!tripId || !currentUser || !capturedAt || currentLocation.isFallback ||
+        !isFreshBusFix(capturedAt) || inFlightLocationAbortRef.current) return;
+    const lastSent = lastSentFixRef.current;
+    if (lastSent?.tripId === tripId && lastSent.timestamp >= capturedAt) return;
 
     const resolvedBus = busData?.busId || busData?.id || selectedBusId;
-    const currentHeading = (loc as any).heading ?? 0;
-    const currentIsoTimestamp = new Date().toISOString();
+    const currentHeading = currentLocation.heading ?? 0;
+    const currentIsoTimestamp = new Date(capturedAt).toISOString();
     const currentRouteId = routeData?.routeId || routeData?.id || busData?.route_id || 'unassigned';
-
-    // Fix 14: Abort previous in-flight location request to prevent HTTP connection-pool starvation
-    if (inFlightLocationAbortRef.current) {
-      inFlightLocationAbortRef.current.abort();
-      inFlightLocationAbortRef.current = null;
-    }
 
     const abortController = new AbortController();
     inFlightLocationAbortRef.current = abortController;
@@ -1163,8 +1172,8 @@ export default function DriverLiveTrackingPage() {
           deviceId,
           busId: resolvedBus,
           routeId: currentRouteId,
-          lat: loc.lat,
-          lng: loc.lng,
+          lat: currentLocation.lat,
+          lng: currentLocation.lng,
           accuracy: accuracy,
           speed: speed,
           heading: currentHeading,
@@ -1203,12 +1212,14 @@ export default function DriverLiveTrackingPage() {
         });
       }
 
+      if (!tripActiveRef.current || tripIdRef.current !== tripId) return;
       if (!response.ok) {
         console.warn("⚠️ Location update failed:", response.status);
         if (response.status >= 500 || response.status === 429) {
           setIsNetworkOffline(true);
         }
       } else {
+        lastSentFixRef.current = { tripId, timestamp: capturedAt };
         // Successful response - clear offline indicator and pending slot
         setIsNetworkOffline(false);
         latestOfflineCoordRef.current = null;
@@ -1216,10 +1227,7 @@ export default function DriverLiveTrackingPage() {
         clearOfflineQueue();
       }
     } catch (error: any) {
-      if (error?.name === 'AbortError') {
-        // Request aborted because next tick started or 4.5s timeout expired; do not buffer stale abort
-        return;
-      }
+      if (!tripActiveRef.current || tripIdRef.current !== tripId) return;
       console.warn("⚠️ Error broadcasting location (buffering offline):", error);
       setIsNetworkOffline(true);
       const point: QueuedGpsPoint = {
@@ -1250,7 +1258,7 @@ export default function DriverLiveTrackingPage() {
   const workerRef = useRef<Worker | null>(null);
 
   // Send location to /api/location/update every 3s via Web Worker background ticker (Fix 112).
-  // Web Worker timers are not throttled to 1-minute or frozen by mobile browsers when the driver switches to WhatsApp or takes a phone call.
+  // Foreground resume rechecks GPS after mobile browsers suspend the page.
   useEffect(() => {
     if (!tripActive) {
       if (workerRef.current) {
@@ -1270,28 +1278,19 @@ export default function DriverLiveTrackingPage() {
     broadcastLocation();
 
     let workerStarted = false;
-    if (typeof window !== 'undefined' && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
+    if (typeof window !== 'undefined' && typeof Worker !== 'undefined') {
       try {
-        const workerCode = `
-          let timer = null;
-          self.onmessage = function(e) {
-            if (e.data === 'start') {
-              if (timer) clearInterval(timer);
-              timer = setInterval(function() {
-                self.postMessage('tick');
-              }, 3000);
-            } else if (e.data === 'stop') {
-              if (timer) clearInterval(timer);
-              timer = null;
-            }
-          };
-        `;
-        const blob = new Blob([workerCode], { type: 'application/javascript' });
-        const workerUrl = URL.createObjectURL(blob);
-        const worker = new Worker(workerUrl);
+        const worker = new Worker('/workers/driver-tracker-worker.js');
         worker.onmessage = (e) => {
           if (e.data === 'tick') {
             broadcastLocation();
+          }
+        };
+        worker.onerror = () => {
+          worker.terminate();
+          workerRef.current = null;
+          if (!locationIntervalRef.current) {
+            locationIntervalRef.current = setInterval(broadcastLocation, 3000);
           }
         };
         worker.postMessage('start');
@@ -1316,6 +1315,7 @@ export default function DriverLiveTrackingPage() {
         clearInterval(locationIntervalRef.current);
         locationIntervalRef.current = null;
       }
+      inFlightLocationAbortRef.current?.abort();
       console.log("🛑 Location broadcasting stopped");
     };
   }, [tripActive, broadcastLocation]);
@@ -1344,7 +1344,7 @@ export default function DriverLiveTrackingPage() {
 
         // Restart GPS watch if OS dropped it during screen off
         if (tripActiveRef.current) {
-          if (watchIdRef.current === null) {
+          if (watchIdRef.current === null || !isFreshBusFix(currentLocationRef.current?.capturedAt ?? 0)) {
             console.log("🔄 Re-starting location tracking after screen wake...");
             startLocationTracking();
           }
@@ -1374,7 +1374,7 @@ export default function DriverLiveTrackingPage() {
       window.removeEventListener('focus', handleResume);
       window.removeEventListener('online', handleOnline);
     };
-  }, [broadcastLocation, startLocationTracking]);
+  }, [broadcastLocation, startLocationTracking, flushOfflineQueue]);
 
   // CRIT-01: Auto-boarding removed. Boarding requires explicit manual driver confirmation
   // via handleMarkBoarded or digital QR pass verification. Automatic proximity-based
@@ -1467,9 +1467,6 @@ export default function DriverLiveTrackingPage() {
 
     try {
       setLoading(true);
-      stopLocationTracking();
-      clearOfflineQueue();
-
       const idToken = await currentUser.getIdToken();
       console.log("🏁 Ending trip with data:", {
         busId: targetBusId,
@@ -1507,9 +1504,9 @@ export default function DriverLiveTrackingPage() {
           result = {};
         }
 
-        if (!response.ok) {
-          console.error("❌ End trip API failed:", result.error);
-          throw new Error(result.error || result.message || `Failed to end trip (${response.status})`);
+        if (!response.ok || result?.success !== true) {
+          console.error("❌ End trip API failed:", result?.error);
+          throw new Error(result?.error || result?.message || `Failed to end trip (${response.status})`);
         }
 
         // Response is OK
@@ -1517,6 +1514,8 @@ export default function DriverLiveTrackingPage() {
 
         // CRITICAL: Set flag to prevent checkActiveTrip from overriding
         manuallyEndedTripRef.current = true;
+        stopLocationTracking();
+        clearOfflineQueue();
 
         // IMPORTANT: Set states immediately
         setTripActive(false);

@@ -60,7 +60,11 @@ class HealthChecker {
       if (!redisUrl) {
         return { status: 'UP', details: { mode: 'in-memory-fallback' } };
       }
-      return { status: 'UP', details: { configured: true } };
+      const { executeGpsRedisCommand } = await import('@/domains/gps/services/gps-redis-guard');
+      const reply = await executeGpsRedisCommand(['PING']);
+      return reply === 'PONG'
+        ? { status: 'UP', details: { responding: true } }
+        : { status: 'DOWN', error: 'Redis did not respond to PING' };
     });
   }
 

@@ -84,7 +84,7 @@ function parseRedisUrl(urlStr?: string): {
       port: parseInt(u.port || (u.protocol === 'rediss:' ? '6379' : '6379'), 10),
       tls: u.protocol === 'rediss:',
       username: u.username ? decodeURIComponent(u.username) : undefined,
-      password: u.password ? decodeURIComponent(u.password) : undefined,
+      password: u.password ? decodeURIComponent(u.password) : process.env.ITMS_REDIS_PASSWORD || undefined,
     };
   } catch {
     return { host: '127.0.0.1', port: 6379, tls: false };
@@ -345,8 +345,8 @@ if newRawTs > 0 and curRawTs ~= nil and newRawTs + 2000 < curRawTs then
   return 'stale_raw'
 end
 
--- Normalised timestamp ordering guard (5s skew tolerance)
-if curTs ~= nil and newTs > 0 and newTs + 5000 < curTs then
+-- Keep accepted capture times monotonic
+if curTs ~= nil and newTs > 0 and newTs < curTs then
   return 'out_of_order'
 end
 
@@ -485,8 +485,8 @@ function memoryGuard(
 
     const timeDiffSec = (newTs - cur.ts) / 1000;
 
-    // Out-of-order normalised timestamp (allow 5s tolerance)
-    if (timeDiffSec < -5) return 'out_of_order';
+    // Keep accepted capture times monotonic
+    if (timeDiffSec < 0) return 'out_of_order';
 
     const dist = haversineM(cur.lat, cur.lng, newLat, newLng);
 
@@ -785,6 +785,8 @@ export async function getRedisTripLock(busId: string): Promise<RedisTripLockData
           return data;
         }
       }
+      memTripLocks.delete(busId);
+      return null;
     } catch {
       // fall through to in-memory fallback
     }
@@ -797,7 +799,8 @@ export async function getRedisTripLock(busId: string): Promise<RedisTripLockData
 }
 
 export async function setRedisTripLock(busId: string, data: RedisTripLockData): Promise<void> {
-  const existing = memTripLocks.get(busId);
+  const previous = memTripLocks.get(busId);
+  const existing = previous?.tripId === data.tripId && previous.driverId === data.driverId ? previous : undefined;
   const merged: RedisTripLockData = {
     tripId: data.tripId,
     driverId: data.driverId,
@@ -883,10 +886,8 @@ export interface ActiveWaitingFlag {
 
 const FLAGS_ACTIVE_PREFIX = 'flags:active:';
 const FLAGS_HYDRATED_PREFIX = 'flags:hydrated:';
-const FLAG_COUNT_PREFIX = 'flag:count:';
 const memActiveFlags = new Map<string, Map<string, ActiveWaitingFlag>>();
 const memFlagsHydrated = new Set<string>();
-const memFlagCounts = new Map<string, number>();
 const lastFlagSyncMs = new Map<string, number>();
 
 export async function getRedisActiveFlags(busId: string): Promise<Record<string, ActiveWaitingFlag>> {
@@ -1094,54 +1095,6 @@ export async function clearRedisActiveFlags(busId: string): Promise<void> {
     await sendCommand(state, ['DEL', `${FLAGS_HYDRATED_PREFIX}${busId}`]);
   } catch { /* best-effort */ }
 }
-
-export async function getStudentTripFlagCount(tripId: string, studentUid: string): Promise<number> {
-  const key = `${tripId}:${studentUid}`;
-  const memCount = memFlagCounts.get(key) || 0;
-
-  const state = getState();
-  if (!state.ready || !state.socket || state.socket.destroyed) {
-    return memCount;
-  }
-
-  try {
-    const redisKey = `${FLAG_COUNT_PREFIX}${key}`;
-    const raw = await sendCommand(state, ['GET', redisKey]);
-    if (!raw) return memCount;
-    const parsed = parseInt(raw, 10);
-    return Number.isFinite(parsed) ? Math.max(parsed, memCount) : memCount;
-  } catch {
-    return memCount;
-  }
-}
-
-export async function incrementStudentTripFlagCount(tripId: string, studentUid: string): Promise<number> {
-  const key = `${tripId}:${studentUid}`;
-  const memCount = (memFlagCounts.get(key) || 0) + 1;
-  memFlagCounts.set(key, memCount);
-
-  const state = getState();
-  if (!state.ready || !state.socket || state.socket.destroyed) {
-    return memCount;
-  }
-
-  try {
-    const redisKey = `${FLAG_COUNT_PREFIX}${key}`;
-    const raw = await sendCommand(state, ['INCR', redisKey]);
-    const count = raw ? parseInt(raw, 10) : memCount;
-    if (count === 1) {
-      await sendCommand(state, ['EXPIRE', redisKey, '7200']);
-    }
-    return count;
-  } catch {
-    return memCount;
-  }
-}
-
-export function clearStudentTripFlagCounts(): void {
-  memFlagCounts.clear();
-}
-
 
 /**
  * Seed the process-local guard anchor for a bus.

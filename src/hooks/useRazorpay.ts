@@ -56,6 +56,7 @@ export interface PaymentConfig {
   durationYears?: number;
   purpose?: string;
   notes?: Record<string, any>;
+  onOrderCreated?: (orderId: string) => void;
 }
 
 export interface PaymentResult {
@@ -194,7 +195,6 @@ export function useRazorpay() {
 
 
 
-      console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] verifyPayment: calling verify-payment with body:`, requestBody);
       const verifyResponse = await fetch('/api/payment/razorpay/verify-payment', {
         method: 'POST',
         headers: {
@@ -204,10 +204,16 @@ export function useRazorpay() {
         body: JSON.stringify(requestBody),
       });
 
-      console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] verifyResponse HTTP status:`, verifyResponse.status);
       const data = await verifyResponse.json();
-      console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] verifyResponse Body:`, data);
 
+      if (data.duplicatePayment || data.pendingReview) {
+        return {
+          success: false,
+          paymentId: response.razorpay_payment_id,
+          orderId: response.razorpay_order_id,
+          frontendStatus: data.duplicatePayment ? 'duplicate_pending_refund' : 'captured_pending_review',
+        };
+      }
       if (data.success) {
         return {
           success: true,
@@ -220,12 +226,16 @@ export function useRazorpay() {
         return {
           success: false,
           error: data.error || 'Payment verification failed',
+          paymentId: response.razorpay_payment_id,
+          orderId: response.razorpay_order_id,
           frontendStatus: 'verification_pending',
         };
       }
     } catch (error: any) {
       return {
         success: false,
+        paymentId: response.razorpay_payment_id,
+        orderId: response.razorpay_order_id,
         error: error.message || 'Payment verification failed',
         frontendStatus: 'verification_pending',
       };
@@ -264,6 +274,7 @@ export function useRazorpay() {
       toast.loading('Creating payment order...');
 
       const orderData = await createOrder(config);
+      config.onOrderCreated?.(orderData.order.id);
 
       toast.dismiss();
 
@@ -336,32 +347,27 @@ export function useRazorpay() {
           // Called by Razorpay after a payment is captured.
           // SUCCESS is ALWAYS the highest-priority terminal state.
           handler: async (response: RazorpayResponse) => {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] options.handler (payment.success) ENTER. response:`, response);
             // ⚠️  SYNCHRONOUS section — runs before any await.
             // Razorpay fires ondismiss immediately after invoking the handler
             // (because it closes the modal). Setting terminalResult here — before
             // the first await — ensures ondismiss sees a non-null terminalResult
             // and exits without resolving the Promise as failed.
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Clearing pendingFailure (was:`, pendingFailure, `)`);
             pendingFailure = null;
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Setting terminalResult to success sentinel`);
             terminalResult = { success: true, frontendStatus: undefined } as PaymentResult;
 
             toast.loading('Verifying payment...');
 
             const result = await verifyPayment(response, config);
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] options.handler: verifyPayment result:`, result);
 
             toast.dismiss();
             if (result.success) {
               toast.success('Payment completed successfully!');
             } else {
               // Verification pending — recovery will handle it
-              toast.error(result.error || 'Payment verification failed');
+              toast.info('Check your payment status below.');
             }
 
             // Overwrite sentinel with real result, then resolve.
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Overwriting terminalResult with result and safeResolving`);
             terminalResult = result;
             safeResolve(checkoutSessionId, result);
           },
@@ -373,12 +379,10 @@ export function useRazorpay() {
             // Razorpay fires ondismiss when the checkout modal is closed.
             // This fires AFTER handler on success path too, so we must guard.
             ondismiss: () => {
-              console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] options.modal.ondismiss ENTER. terminalResult:`, terminalResult, `pendingFailure:`, pendingFailure);
               toast.dismiss();
 
               // Case A: Success already resolved — ondismiss is a no-op.
               if (terminalResult !== null) {
-                console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] options.modal.ondismiss Case A: terminalResult is not null. Exiting.`);
                 return;
               }
 
@@ -392,7 +396,6 @@ export function useRazorpay() {
                 errorReason: 'payment_cancelled',
                 frontendStatus: 'failed',
               };
-              console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] options.modal.ondismiss Case B/C: resolving with:`, finalResult);
               safeResolve(checkoutSessionId, finalResult);
             },
           },
@@ -403,7 +406,6 @@ export function useRazorpay() {
         let historyCleanedUp = false;
 
         const cleanupHistory = () => {
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] cleanupHistory() ENTER. historyCleanedUp:`, historyCleanedUp);
           if (historyCleanedUp) return;
           historyCleanedUp = true;
           window.removeEventListener('popstate', handlePopState);
@@ -411,10 +413,7 @@ export function useRazorpay() {
             window.history.state?.isRazorpayOpen &&
             window.history.state?.sessionId === checkoutSessionId
           ) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] cleanupHistory() - calling window.history.back()`);
             window.history.back();
-          } else {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] cleanupHistory() - condition not met, skipping back()`);
           }
         };
 
@@ -426,24 +425,18 @@ export function useRazorpay() {
         // Wrap success handler to also clean up history
         const originalHandler = options.handler;
         options.handler = async (response: RazorpayResponse) => {
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped success handler wrapper ENTER.`);
           cleanupHistory();
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped success handler wrapper calling originalHandler...`);
           await originalHandler(response);
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped success handler wrapper EXIT.`);
         };
 
         // Wrap ondismiss to also clean up history
         const originalOnDismiss = options.modal?.ondismiss;
         if (options.modal) {
           options.modal.ondismiss = () => {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped ondismiss wrapper ENTER.`);
             cleanupHistory();
             if (originalOnDismiss) {
-              console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped ondismiss wrapper calling originalOnDismiss...`);
               originalOnDismiss();
             }
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Wrapped ondismiss wrapper EXIT.`);
           };
         }
 
@@ -468,10 +461,8 @@ export function useRazorpay() {
         // We ONLY buffer the failure. We never call safeResolve here.
         // Final resolution happens in ondismiss (user closes) or handler (success).
         razorpay.on('payment.failed', (response: any) => {
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] payment.failed event callback ENTER. response:`, response);
           // Guard: if success already locked in, ignore all subsequent events
           if (terminalResult !== null) {
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] payment.failed: Success already locked in, ignoring event.`);
             return;
           }
 
@@ -494,12 +485,12 @@ export function useRazorpay() {
           // Overwrite with the latest failure — earlier ones are irrelevant
           pendingFailure = {
             success: false,
+            orderId: orderData.order.id,
             error: frontendStatus,
             errorCode: rawCode,
             errorReason: rawReason,
             frontendStatus,
           };
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] payment.failed: Set pendingFailure to:`, pendingFailure);
 
           // DO NOT call safeResolve — checkout is still open, user can retry.
         });
@@ -509,7 +500,6 @@ export function useRazorpay() {
         try {
           window.history.pushState(historyState, '');
           window.addEventListener('popstate', handlePopState);
-          console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] CHECKOUT_OPEN: calling razorpay.open()`);
           razorpay.open();
         } catch (err: any) {
           cleanupHistory();

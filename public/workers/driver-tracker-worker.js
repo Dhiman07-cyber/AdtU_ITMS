@@ -1,9 +1,6 @@
 /**
  * Driver Tracker Web Worker Ticker
- * 
- * Provides an unthrottled 3-second background interval ticker that does not
- * get suspended or throttled to 1 minute by mobile browsers (Safari / Chrome)
- * when the driver switches to another app (e.g. phone call, navigation, WhatsApp).
+ * Requests a broadcast tick while the browser is running the worker.
  */
 let timer = null;
 

@@ -1,3 +1,4 @@
+import { healthRegistry } from '@/lib/observability/health';
 import { adminAuth } from '@/lib/firebase-admin';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
@@ -76,6 +77,15 @@ export async function GET(request?: Request) {
     checks['environment'] = missingEnvVars.length > 0
         ? { status: 'degraded', message: `Missing: ${missingEnvVars.join(', ')}` }
         : { status: 'ok' };
+
+    if (process.env.REDIS_URL) {
+        const redis = await healthRegistry.runCheck('redis');
+        checks.redis = {
+            status: redis.status === 'UP' ? 'ok' : 'error',
+            latency_ms: redis.latencyMs,
+            message: redis.status === 'UP' ? undefined : 'Redis unavailable',
+        };
+    }
 
     // ── memory: heap usage ─────────────────────────────────────────────────────
     try {

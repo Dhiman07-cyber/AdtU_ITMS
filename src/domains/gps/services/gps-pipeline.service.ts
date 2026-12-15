@@ -171,22 +171,21 @@ export function getLastLocationForBus(busId: string): LastLocation | null {
 
 /**
  * Read last accepted location for a bus across instances.
- * Checks in-memory cache first (0ms), then falls back to Redis state (multi-instance safe).
- * Seeds in-memory cache upon cache miss so subsequent reads are immediate.
+ * Consult shared state when Redis is configured. Another instance may have accepted a newer fix.
  */
 export async function getLastLocationForBusAsync(busId: string): Promise<LastLocation | null> {
   if (!busId) return null;
   const syncLoc = getLastLocationForBus(busId);
-  if (syncLoc) return syncLoc;
+  if (!process.env.REDIS_URL && syncLoc) return syncLoc;
 
   for (const id of getBusIdVariations(busId)) {
     const redisLoc = await getGpsStateFromRedis(id);
-    if (redisLoc) {
+    if (redisLoc && (!syncLoc || Date.parse(redisLoc.timestamp) >= Date.parse(syncLoc.timestamp))) {
       inMemoryLastLocations.set(id, redisLoc);
       return redisLoc;
     }
   }
-  return null;
+  return syncLoc;
 }
 
 export async function processLocationUpdate(raw: LocationUpdate): Promise<PipelineResult> {

@@ -1,9 +1,6 @@
 import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
-import { BusIdSchema } from '@/lib/security/validation-schemas';
 import { getSupabaseServer } from '@/lib/supabase-server';
-import { shouldWriteHeartbeat } from '@/lib/services/location-write-throttle';
-import { setActiveTripCache } from '@/domains/gps/services/gps-persistence.service';
 import { NextResponse } from 'next/server';
 
 /**
@@ -15,8 +12,7 @@ import { NextResponse } from 'next/server';
  * Returns trip data if found, null if not
  */
 export const POST = withSecurity(
-  async (request, { auth, body }) => {
-    const { busId: inputBusId } = (body || {}) as any;
+  async (_request, { auth }) => {
     const driverUid = auth.uid;
 
     const supabase = getSupabaseServer();
@@ -25,7 +21,7 @@ export const POST = withSecurity(
     // IMPORTANT: Do NOT filter by inputBusId here! Any driver can start any bus, so if this
     // driver has an active trip on ANY bus, we must return that active trip immediately.
     const now = new Date().toISOString();
-    const { data: myTrip } = await supabase
+    const { data: myTrip, error } = await supabase
       .from('active_trips')
       .select('trip_id, driver_id, bus_id, route_id, shift, start_time')
       .eq('driver_id', driverUid)
@@ -33,29 +29,13 @@ export const POST = withSecurity(
       .gt('expires_at', now)
       .maybeSingle();
 
+    if (error) {
+      console.error('[check-active-trip] Active trip lookup failed', error.code);
+      return NextResponse.json({ error: 'Trip status temporarily unavailable' }, { status: 503 });
+    }
+
     if (myTrip) {
       const nowMs = Date.now();
-      // Keep trip lock alive under temporary satellite blindness
-      if (shouldWriteHeartbeat(myTrip.bus_id, nowMs)) {
-        const extendedExpiresAt = new Date(nowMs + 1800 * 1000).toISOString();
-        setActiveTripCache(myTrip.bus_id, {
-          tripId: myTrip.trip_id,
-          driverId: driverUid,
-          routeId: myTrip.route_id,
-          shift: myTrip.shift,
-          expiresAtMs: nowMs + 1800 * 1000,
-        });
-        Promise.resolve(
-          supabase
-            .from('active_trips')
-            .update({
-              last_heartbeat: new Date(nowMs).toISOString(),
-              expires_at: extendedExpiresAt,
-            })
-            .eq('trip_id', myTrip.trip_id)
-        ).catch(() => {});
-      }
-
       const startTime = myTrip.start_time ? new Date(myTrip.start_time).getTime() : nowMs;
       return NextResponse.json({
         hasActiveTrip: true,

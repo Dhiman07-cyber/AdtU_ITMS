@@ -27,7 +27,8 @@ export type PaymentFrontendStatus =
   | 'verification_pending'
   | 'duplicate_pending_refund'
   | 'captured_pending_review'
-  | 'refund_denied';
+  | 'refund_denied'
+  | 'refunded';
 
 /**
  * Canonical database/ledger payment status (Supabase).
@@ -133,6 +134,7 @@ export function mapRecoverStatusToState(
 ): PaymentFrontendStatus {
   switch (apiStatus) {
     case 'success':
+    case 'pending_approval':
     case 'already_processed':
       return 'success';
     case 'duplicate_pending_refund':
@@ -144,6 +146,8 @@ export function mapRecoverStatusToState(
     case 'refund_denied':
     case 'Refund_Denied':
       return 'refund_denied';
+    case 'refunded':
+      return 'refunded';
     case 'processing':
       return 'processing';
     case 'failed':
@@ -180,6 +184,10 @@ export const PAYMENT_STATE_CONTENT: Record<PaymentFrontendStatus, PaymentStateCo
       'This transaction has been securely recorded in the university ledger.',
       'It has been flagged for manual refund review by the transport office.',
     ],
+  },
+  refunded: {
+    title: 'Payment Refunded',
+    lines: ['The transport office has recorded a refund for this payment.'],
   },
   refund_denied: {
     title: 'Refund Request Denied',

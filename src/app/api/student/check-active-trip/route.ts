@@ -3,7 +3,7 @@ import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
 import { BusIdSchema } from '@/lib/security/validation-schemas';
 import { getSupabaseServer } from '@/lib/supabase-server';
-import { isShiftCompatible } from '@/lib/utils';
+import { isMatchingBusId, isShiftCompatible } from '@/lib/utils';
 import { NextResponse } from 'next/server';
 
 /**
@@ -26,7 +26,7 @@ export const POST = withSecurity(
         
         const student = gate.student;
         const studentBusId = student.busId || student.bus_id || null;
-        if (studentBusId && studentBusId !== busId && studentBusId !== busId.replace('bus_', '') && `bus_${studentBusId}` !== busId) {
+        if (!studentBusId || !isMatchingBusId(studentBusId, busId)) {
           return NextResponse.json({ success: false, error: 'Forbidden: You are not assigned to this bus', requestId }, { status: 403 });
         }
         studentShift = student.shift || null;

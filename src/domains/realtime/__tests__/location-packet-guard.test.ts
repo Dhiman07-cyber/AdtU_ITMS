@@ -13,6 +13,10 @@ const active = (over: Partial<TripGuardState> = {}): TripGuardState => ({
 });
 
 describe('decideLocationPacket — trip lifecycle guard', () => {
+  it.each(['', 'invalid-date', Number.NaN])('rejects an undated fix %s', timestamp => {
+    expect(decideLocationPacket({ tripId: 'trip-abc', timestamp }, active()).apply).toBe(false);
+  });
+
   it('accepts a live packet from the active trip and advances the timestamp', () => {
     const d = decideLocationPacket({ tripId: 'trip-abc', timestamp: 3000 }, active());
     expect(d.apply).toBe(true);

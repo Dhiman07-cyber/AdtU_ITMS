@@ -7,7 +7,6 @@ import { invalidateCachedDeviceSession } from '@/lib/services/device-session-cac
 import { invalidateBusTripSnapshot } from '@/lib/services/trip-snapshot-cache';
 import { invalidateScannerBusCache } from '@/lib/security/scanner-auth';
 import { getSupabaseServer } from '@/lib/supabase-server';
-import { getBusIdVariations } from '@/lib/utils';
 
 /**
  * Evict all bus runtime state across all memory and distributed Redis layers.
@@ -70,34 +69,11 @@ export async function cleanupTrip(
   }
 
   const supabase = getSupabaseServer();
-  const busVariations = getBusIdVariations(busId);
-
-  // 1. Delete waiting_flags across busId variations and trip_id (Fix 99)
-  const busDeleteQuery = supabase.from('waiting_flags').delete();
-  const busDeletePromise = typeof (busDeleteQuery as any).in === 'function' && busVariations.length > 1
-    ? (busDeleteQuery as any).in('bus_id', busVariations).select('id, student_uid, bus_id')
-    : (busDeleteQuery as any).eq('bus_id', busId).select('id, student_uid, bus_id');
-
-  const tripDeletePromise = tripId
-    ? supabase.from('waiting_flags')
-        .delete()
-        .eq('trip_id', tripId)
-        .select('id, student_uid, bus_id')
-    : Promise.resolve({ data: [] });
-
-  const [{ data: deletedByBus }, { data: deletedByTrip }] = await Promise.all([
-    busDeletePromise,
-    tripDeletePromise,
-    driverId ? supabase.from('device_sessions').delete().eq('user_id', driverId) : Promise.resolve({ data: null }),
-  ]);
-
-  const flagMap = new Map<string, any>();
-  for (const flag of [...(deletedByBus || []), ...(deletedByTrip || [])]) {
-    if (flag?.id) {
-      flagMap.set(flag.id, flag);
-    }
-  }
-  const deletedFlags = Array.from(flagMap.values());
+  const { data: deletedFlags, error } = await supabase.from('waiting_flags')
+    .delete()
+    .eq('trip_id', tripId)
+    .select('id, student_uid, bus_id');
+  if (error) console.warn('[cleanupTrip] Flag cleanup failed:', error.code);
 
   // 2. Atomically evict all bus runtime state across all memory and Redis layers (Fix 6, Fix 56, Fix 99)
   await evictAllBusRuntimeState(busId, driverId, tripId);

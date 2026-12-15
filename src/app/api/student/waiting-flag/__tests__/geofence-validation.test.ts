@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const mockInsert = vi.hoisted(() => vi.fn());
 const mockFrom = vi.hoisted(() => vi.fn());
 const mockVerifyIdToken = vi.hoisted(() => vi.fn().mockResolvedValue({ uid: 'student_geofence_1', email: 'student@adtu.ac.in' }));
 const mockGetGpsState = vi.hoisted(() => vi.fn().mockResolvedValue(null));
-const mockIncrementFlagCount = vi.hoisted(() => vi.fn().mockResolvedValue(1));
-const mockGetFlagCount = vi.hoisted(() => vi.fn().mockResolvedValue(0));
 
 vi.mock('@/lib/supabase-server', () => ({
   getSupabaseServer: vi.fn(() => ({ from: mockFrom })),
@@ -47,8 +46,6 @@ vi.mock('@/domains/gps/services/gps-redis-guard', () => ({
   getGpsStateFromRedis: mockGetGpsState,
   setRedisActiveFlag: vi.fn().mockResolvedValue(undefined),
   removeRedisActiveFlag: vi.fn().mockResolvedValue(undefined),
-  incrementStudentTripFlagCount: mockIncrementFlagCount,
-  getStudentTripFlagCount: mockGetFlagCount,
 }));
 
 import { POST } from '../route';
@@ -60,7 +57,8 @@ function makeChain(data: any) {
   chain.in = vi.fn(() => chain);
   chain.limit = vi.fn(() => chain);
   chain.maybeSingle = vi.fn().mockResolvedValue({ data, error: null });
-  chain.single = vi.fn().mockResolvedValue({
+  chain.single = mockInsert;
+  mockInsert.mockResolvedValue({
     data: { id: 'flag_test_id', student_uid: 'student_geofence_1', bus_id: 'bus_1', status: 'raised' },
     error: null,
   });
@@ -95,8 +93,6 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
       lng: 91.8062,
       timestamp: new Date().toISOString(),
     });
-    mockIncrementFlagCount.mockResolvedValue(1);
-    mockGetFlagCount.mockResolvedValue(0);
     mockFrom.mockImplementation((table: string) => {
       if (table === 'active_trips') {
         return makeChain({ trip_id: 'trip_active_123', bus_id: 'bus_1', route_id: 'route_4' });
@@ -234,7 +230,7 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
 
   it('Lock 3: enforces per-trip anti-spam cooldown limit (<= 2 flags per trip) with HTTP 429 FLAG_COOLDOWN_ACTIVE', async () => {
     // Current count is 2 (student already reached limit)
-    mockGetFlagCount.mockResolvedValueOnce(2);
+    mockInsert.mockResolvedValueOnce({ data: null, error: { code: 'PT429' } });
 
     const req = makeRequest({
       lat: 26.1348,
@@ -248,7 +244,7 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
     const json = await res.json();
     expect(json.code).toBe('FLAG_COOLDOWN_ACTIVE');
     expect(json.error).toContain('maximum of 2 waiting flag raises');
-    expect(mockIncrementFlagCount).not.toHaveBeenCalled();
+    expect(mockInsert).toHaveBeenCalledOnce();
   });
 
   it('MANDATORY FIX 2: failed waiting-flag attempts (BUS_TOO_FAR_UPSTREAM & OUT_OF_ROUTE_CORRIDOR) do NOT burn cooldown quota', async () => {
@@ -258,7 +254,7 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
     const req1 = makeRequest({ lat: offCorridorLat, lng: offCorridorLng, accuracy: 20 });
     const res1 = await POST(req1);
     expect(res1.status).toBe(403);
-    expect(mockIncrementFlagCount).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
 
     // 2. Bus too far upstream attempt
     mockGetGpsState.mockResolvedValueOnce({
@@ -272,7 +268,7 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
     const req2 = makeRequest({ lat: 26.1518, lng: 91.8152, accuracy: 10 });
     const res2 = await POST(req2);
     expect(res2.status).toBe(400);
-    expect(mockIncrementFlagCount).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 
   it('MANDATORY FIX 3: rejects cross-shift waiting flag requests with HTTP 403 SHIFT_MISMATCH', async () => {
@@ -305,7 +301,7 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
     const json = await res.json();
     expect(json.code).toBe('SHIFT_MISMATCH');
     expect(json.error).toContain('outside your assigned shift');
-    expect(mockIncrementFlagCount).not.toHaveBeenCalled();
+    expect(mockInsert).not.toHaveBeenCalled();
   });
 
   it('MANDATORY FIX 4: canonical bus ID matching accepts "01" vs "bus_01" for student assignment', async () => {
@@ -343,6 +339,6 @@ describe('Waiting Flag 3-Lock Route Corridor & Approach Window Validation Endpoi
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
-    expect(mockIncrementFlagCount).toHaveBeenCalledTimes(1);
+    expect(mockInsert).toHaveBeenCalledTimes(1);
   });
 });

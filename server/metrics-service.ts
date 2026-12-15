@@ -17,13 +17,13 @@ function pollRedisStats() {
     const parsed = new URL(redisUrl);
     const host = parsed.hostname || '127.0.0.1';
     const port = parseInt(parsed.port || '6379', 10);
-    const password = parsed.password || '';
+    const password = parsed.password ? decodeURIComponent(parsed.password) : process.env.ITMS_REDIS_PASSWORD;
 
     const socket = net.createConnection({ host, port, timeout: 1500 });
     let buf = '';
 
     socket.on('connect', () => {
-      if (password) socket.write(`AUTH ${password}\r\n`);
+      if (password) socket.write(`*2\r\n$4\r\nAUTH\r\n$${Buffer.byteLength(password)}\r\n${password}\r\n`);
       socket.write('INFO memory\r\nINFO stats\r\nQUIT\r\n');
     });
 

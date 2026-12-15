@@ -2,6 +2,14 @@
  * Pure helpers for GPS/display sanity (unit-testable, no I/O).
  */
 
+export const BUS_FIX_MAX_AGE_MS = 30_000;
+
+export function isFreshBusFix(timestampMs: number, nowMs = Date.now()): boolean {
+    const ageMs = nowMs - timestampMs;
+    return Number.isFinite(timestampMs) && timestampMs > 0 &&
+        ageMs >= -BUS_FIX_MAX_AGE_MS && ageMs < BUS_FIX_MAX_AGE_MS;
+}
+
 export function isValidLatLng(lat: number, lng: number): boolean {
     if (lat === 0 && lng === 0) return false;
     return (

@@ -9,6 +9,9 @@ export interface TripPreflightResult {
   busData?: BusRow;
   conflict: boolean;
   existingTripId?: string;
+  existingRouteId?: string;
+  existingShift?: string;
+  existingDeviceId?: string;
   handover?: boolean;
   previousDriverId?: string;
   handoverFromTripId?: string;
@@ -35,7 +38,7 @@ export async function tripStartPreflight(driverId: string, busId: string): Promi
     ? busBuilder.maybeSingle()
     : Promise.resolve({ data: null, error: null });
 
-  const tripQuery = supabase.from('active_trips').select('trip_id, driver_id, bus_id, expires_at');
+  const tripQuery = supabase.from('active_trips').select('trip_id, driver_id, bus_id, expires_at, device_id, route_id, shift');
   let tripBuilder: any = typeof (tripQuery as any).in === 'function'
     ? (tripQuery as any).in('bus_id', busVariations)
     : (tripQuery as any).eq('bus_id', busId);
@@ -114,8 +117,9 @@ export async function tripStartPreflight(driverId: string, busId: string): Promi
   }
 
   // Same driver — idempotent re-entry
-  if (activeTrip.driver_id === driverId) {
-    return { authorized: true, busData, conflict: false, existingTripId: activeTrip.trip_id };
+  if (activeTrip.driver_id === driverId && (!activeTrip.expires_at || Date.parse(activeTrip.expires_at) > Date.now())) {
+    return { authorized: true, busData, conflict: false, existingTripId: activeTrip.trip_id,
+      existingRouteId: activeTrip.route_id, existingShift: activeTrip.shift, existingDeviceId: activeTrip.device_id };
   }
 
   // Different driver — seamless atomic handover! Driver 2 can take over the bus in 0 seconds.

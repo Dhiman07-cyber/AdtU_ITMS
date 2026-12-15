@@ -17,6 +17,8 @@ interface GuwahatiBusMapProps {
   speed?: number;
   accuracy?: number;
   journeyActive?: boolean;
+  statusUnknown?: boolean;
+  lastFixLabel?: string;
   isFullScreen?: boolean;
   onToggleFullScreen?: () => void;
   showStatsOnMobile?: boolean; // legacy
@@ -53,6 +55,8 @@ export default function GuwahatiBusMap({
   speed,
   accuracy,
   journeyActive = false,
+  statusUnknown,
+  lastFixLabel,
   isFullScreen = false,
   onToggleFullScreen,
   primaryActionLabel,
@@ -86,19 +90,9 @@ export default function GuwahatiBusMap({
 
   const mapRef = useRef<any>(null);
 
-  // Haversine distance display for students
-  const [etaTimer, setEtaTimer] = useState("Locating...");
-
-  useEffect(() => {
-    const text = getDistanceText(studentLocation, busLocation);
-    setEtaTimer(text);
-
-    const interval = setInterval(() => {
-      setEtaTimer(getDistanceText(studentLocation, busLocation));
-    }, 15000); // 15s refresh cycle as requested
-
-    return () => clearInterval(interval);
-  }, [studentLocation?.lat, studentLocation?.lng, busLocation?.lat, busLocation?.lng]);
+  const distanceText = lastFixLabel
+    ? `GPS delayed · Last update ${lastFixLabel}`
+    : getDistanceText(studentLocation, busLocation);
 
   const handleToggleTheme = () => setMapTheme(prev => prev === "dark" ? "light" : "dark");
 
@@ -150,10 +144,10 @@ export default function GuwahatiBusMap({
           </div>
 
           <h3 className={cn("text-xl font-black mb-2 tracking-tight", mapTheme === "dark" ? "text-white" : "text-rose-950")}>
-            No Active Journey
+            {statusUnknown ? 'Awaiting trip status' : 'No Active Journey'}
           </h3>
           <p className={cn("text-xs font-medium leading-relaxed", mapTheme === "dark" ? "text-slate-400" : "text-slate-600")}>
-            Live tracking will automatically begin once the bus starts its trip and goes en-route.
+            {statusUnknown ? 'Checking with the transport service.' : 'Live tracking begins when your bus starts its trip.'}
           </p>
 
           <div className={cn(
@@ -161,7 +155,7 @@ export default function GuwahatiBusMap({
             mapTheme === "dark" ? "bg-white/5 border-white/10" : "bg-rose-50 border-rose-200/60"
           )}>
             <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            <span className={cn("text-[9px] font-black uppercase tracking-widest", mapTheme === "dark" ? "text-slate-400" : "text-slate-600")}>System Inactive</span>
+            <span className={cn("text-[9px] font-black uppercase tracking-widest", mapTheme === "dark" ? "text-slate-400" : "text-slate-600")}>{statusUnknown ? 'Checking' : 'System inactive'}</span>
           </div>
         </div>
       </div>
@@ -229,9 +223,9 @@ export default function GuwahatiBusMap({
 
                 <div className="flex-1 bg-emerald-500/10 p-2.5 rounded-2xl border border-emerald-500/20 flex flex-col justify-center min-w-0">
 
-                  <p className="text-[9px] font-black uppercase text-emerald-600/60 dark:text-emerald-400/60 mb-0.5">ETA</p>
+                  <p className="text-[9px] font-black uppercase text-emerald-600/60 dark:text-emerald-400/60 mb-0.5">Distance</p>
                   <p className="text-[13px] font-black text-emerald-600 dark:text-emerald-300">
-                    {etaTimer}
+                    {distanceText}
                   </p>
                 </div>
                 <div className="flex-1 bg-blue-500/10 p-2.5 rounded-2xl border border-blue-500/20 flex flex-col justify-center min-w-0">
@@ -239,6 +233,7 @@ export default function GuwahatiBusMap({
                   <p className="text-[9px] font-black uppercase text-blue-600/60 dark:text-blue-400/60 mb-0.5">Speed</p>
                   <p className="text-[13px] font-black text-blue-600 dark:text-blue-300">
                     {(() => {
+                      if (!busLocation) return "—";
                       const rawSpeed = speed !== undefined && speed !== null ? speed : (busLocation as any)?.speed;
                       if (!rawSpeed || isNaN(Number(rawSpeed)) || Number(rawSpeed) <= 0) return "0 km/h";
                       const numSpeed = Number(rawSpeed);
@@ -317,7 +312,7 @@ export default function GuwahatiBusMap({
           <div className="absolute bottom-4 left-4 right-4 z-20 flex justify-between items-end pointer-events-none">
             {/* Bottom Left: Distance Text */}
             <div className="pointer-events-auto px-4 py-2 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md shadow-lg border border-black/5 dark:border-white/10 rounded-2xl text-sm font-black text-slate-700 dark:text-slate-200 tracking-wider">
-              {etaTimer}
+              {distanceText}
             </div>
 
             {/* Right Bottom: Current Location & Fullscreen */}

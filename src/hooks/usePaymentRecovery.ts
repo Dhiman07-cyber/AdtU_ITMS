@@ -17,7 +17,7 @@ import {
 	RECOVERY_MAX_ATTEMPTS,
 	RECOVERY_POLL_INTERVAL_MS,
 } from '@/lib/payment/payment-state';
-import { useEffect,useRef,useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface RecoveryState {
   status: PaymentFrontendStatus | null; // null = not yet run
@@ -31,7 +31,8 @@ export interface UsePaymentRecoveryOptions {
   /** JWT token (already fetched by caller) */
   getToken: () => Promise<string | null>;
   /** Fired whenever recovery resolves to success/already_processed */
-  onSuccess?: () => void;
+  onSuccess?: (payment: { paymentId: string; orderId?: string }) => void;
+  sessionKey?: string;
   /** Whether to start polling immediately on mount */
   autoStart?: boolean;
   /** Query params forwarded to /api/payment/recover */
@@ -43,162 +44,80 @@ export function usePaymentRecovery(opts: UsePaymentRecoveryOptions) {
   const { getToken, onSuccess, autoStart = true, orderId, paymentId } = opts;
 
   const [state, setState] = useState<RecoveryState>({
-    status: null,
-    isPolling: false,
-    attemptsDone: 0,
-    timedOut: false,
-    rawApiStatus: null,
+    status: null, isPolling: false, attemptsDone: 0, timedOut: false, rawApiStatus: null,
   });
+  const callbacks = useRef({ getToken, onSuccess });
+  useEffect(() => { callbacks.current = { getToken, onSuccess }; }, [getToken, onSuccess]);
 
-  const attemptsRef = useRef(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
+  const attempts = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    controller.current?.abort();
+    controller.current = null;
   }, []);
 
-  const runOnce = async (): Promise<void> => {
-    if (!mountedRef.current) return;
-
-    const token = await getToken();
-    if (!token) {
-      console.warn('[usePaymentRecovery] No auth token, aborting poll.');
-      return;
-    }
-
-    // Build query
-    const params = new URLSearchParams();
-    if (orderId) params.set('orderId', orderId);
-    if (paymentId) params.set('paymentId', paymentId);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-
-    let data: any;
+  const run = useCallback(async function poll(manual = false): Promise<void> {
+    cancel();
+    const request = new AbortController();
+    controller.current = request;
+    const timeout = setTimeout(() => request.abort(), 15_000);
+    setState(prev => ({ ...prev, isPolling: true, timedOut: false }));
+    let rawStatus = 'verification_pending';
+    let confirmedPaymentId: string | undefined;
+    let confirmedOrderId: string | undefined;
     try {
-      const res = await fetch(`/api/payment/recover${qs}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-      });
-
-      // Stop polling on terminal HTTP status codes (auth expired, unauthorized, or record not found)
-      if (res.status === 401 || res.status === 403 || res.status === 404) {
-        console.warn(`[usePaymentRecovery] Aborting poll due to terminal HTTP ${res.status}`);
-        setState(prev => ({
-          ...prev,
-          status: 'failed',
-          isPolling: false,
-          attemptsDone: attemptsRef.current + 1,
-          rawApiStatus: `http_${res.status}`,
-        }));
-        return;
+      const token = await callbacks.current.getToken();
+      if (token && !request.signal.aborted) {
+        const params = new URLSearchParams();
+        // The order is persisted before checkout opens. Its captured payment ID
+        // may not have reached the local ledger when the browser reconnects.
+        if (orderId) params.set('orderId', orderId);
+        else if (paymentId) params.set('paymentId', paymentId);
+        const response = await fetch(`/api/payment/recover?${params}`, {
+          signal: request.signal, headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        });
+        if (response.ok) {
+          const data = await response.json();
+          rawStatus = data.status ?? rawStatus;
+          confirmedPaymentId = data.paymentId;
+          confirmedOrderId = data.orderId;
+        }
       }
-
-      data = await res.json();
-    } catch (err) {
-      console.error('[usePaymentRecovery] network error:', err);
-      data = { success: false, status: 'verification_pending' };
+    } catch {
+      // Transport and sign-in failures leave the transaction unresolved.
+    } finally {
+      clearTimeout(timeout);
     }
-
-    const rawStatus: string = data?.status || 'verification_pending';
-    const frontendStatus = mapRecoverStatusToState(rawStatus);
-
-    console.log(`[usePaymentRecovery] attempt ${attemptsRef.current + 1} raw=${rawStatus} mapped=${frontendStatus}`);
-
-    if (!mountedRef.current) return;
-
-    // Terminal states — stop polling
-    if (frontendStatus === 'success') {
-      setState(prev => ({
-        ...prev,
-        status: 'success',
-        isPolling: false,
-        attemptsDone: attemptsRef.current + 1,
-        rawApiStatus: rawStatus,
-      }));
-      onSuccess?.();
-      return;
+    if (controller.current !== request) return;
+    let status = mapRecoverStatusToState(rawStatus);
+    const matchesSession = orderId ? confirmedOrderId === orderId : !!paymentId && confirmedPaymentId === paymentId;
+    if (status === 'success' && (!confirmedPaymentId || !matchesSession)) {
+      status = 'verification_pending';
     }
-
-    if (frontendStatus === 'duplicate_pending_refund') {
-      setState(prev => ({
-        ...prev,
-        status: 'duplicate_pending_refund',
-        isPolling: false,
-        attemptsDone: attemptsRef.current + 1,
-        rawApiStatus: rawStatus,
-      }));
-      return;
-    }
-
-    if (frontendStatus === 'failed') {
-      setState(prev => ({
-        ...prev,
-        status: 'failed',
-        isPolling: false,
-        attemptsDone: attemptsRef.current + 1,
-        rawApiStatus: rawStatus,
-      }));
-      return;
-    }
-
-    // Still in-flight (processing / verification_pending / banking_issue)
-    attemptsRef.current += 1;
-
-    if (attemptsRef.current >= RECOVERY_MAX_ATTEMPTS) {
-      // Polling limit hit
-      setState(prev => ({
-        ...prev,
-        status: frontendStatus,
-        isPolling: false,
-        attemptsDone: attemptsRef.current,
-        timedOut: true,
-        rawApiStatus: rawStatus,
-      }));
-      return;
-    }
-
-    // Schedule next
-    setState(prev => ({
-      ...prev,
-      status: frontendStatus,
-      isPolling: true,
-      attemptsDone: attemptsRef.current,
-      rawApiStatus: rawStatus,
-    }));
-
-    timerRef.current = setTimeout(() => {
-      if (mountedRef.current) runOnce();
-    }, RECOVERY_POLL_INTERVAL_MS);
-  };
-
-  const start = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    attemptsRef.current = 0;
+    const pending = status === 'verification_pending' || status === 'processing' || status === 'banking_issue';
+    attempts.current++;
+    const retry = pending && !manual && attempts.current < RECOVERY_MAX_ATTEMPTS;
     setState({
-      status: null,
-      isPolling: true,
-      attemptsDone: 0,
-      timedOut: false,
-      rawApiStatus: null,
+      status, isPolling: retry, attemptsDone: attempts.current,
+      timedOut: pending && !retry, rawApiStatus: rawStatus,
     });
-    runOnce();
-  };
+    if (status === 'success' && confirmedPaymentId) {
+      callbacks.current.onSuccess?.({ paymentId: confirmedPaymentId, orderId: confirmedOrderId });
+    }
+    if (retry) timer.current = setTimeout(() => void poll(), RECOVERY_POLL_INTERVAL_MS);
+  }, [orderId, paymentId, cancel]);
 
-  /** Trigger a single manual check without resetting the attempt counter */
-  const triggerManualCheck = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setState(prev => ({ ...prev, isPolling: true }));
-    runOnce();
-  };
+  const start = useCallback(() => {
+    attempts.current = 0;
+    void run();
+  }, [run]);
 
-  // Auto-start when autoStart transitions to true
   useEffect(() => {
     if (autoStart) start();
-  }, [autoStart]);
+    return cancel;
+  }, [autoStart, opts.sessionKey, start, cancel]);
 
-  return { state, start, triggerManualCheck };
+  return { state, start, triggerManualCheck: () => void run(true) };
 }

@@ -23,7 +23,6 @@ import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { setCachedDeviceSession } from '@/lib/services/device-session-cache';
-import { setActiveTripCache } from '@/domains/gps/services/gps-persistence.service';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -54,7 +53,7 @@ export const POST = withSecurity(
       });
       return NextResponse.json(
         { success: false, error: result.reason, errorCode: result.errorCode },
-        { status: result.errorCode === 'LOCKED_BY_OTHER' ? 409 : 500 },
+        { status: ['LOCKED_BY_OTHER', 'DEVICE_SESSION_CONFLICT'].includes(result.errorCode || '') ? 409 : 500 },
       );
     }
 
@@ -63,18 +62,6 @@ export const POST = withSecurity(
     // and active_trips.device_id atomically in 0ms. Prime the in-memory cache directly.
     if (requestDeviceId) {
       setCachedDeviceSession(driverUid, requestDeviceId, Date.now());
-    }
-
-    // Prime the active trip cache so GPS updates resolve instantly in memory
-    if (result.tripId) {
-      setActiveTripCache(busId, {
-        tripId: result.tripId,
-        driverId: driverUid,
-        routeId: result.routeId || '',
-        shift: result.shift,
-        deviceId: requestDeviceId,
-        expiresAtMs: Date.now() + 1800_000,
-      });
     }
 
     appLogger.info('trip', 'initiate_trip_success', {

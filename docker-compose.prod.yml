@@ -5,15 +5,19 @@ services:
     container_name: itms-redis
     image: redis:7.2-alpine
     # SECURITY: require password auth in production (set REDIS_PASSWORD in .env)
-    command: >-
-      redis-server
-      --save 60 1
-      --loglevel notice
-      ${REDIS_PASSWORD:+--requirepass ${REDIS_PASSWORD}}
+    environment:
+      REDISCLI_AUTH: "${REDIS_PASSWORD:-}"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        set -- redis-server --save 60 1 --loglevel notice
+        if [ -n "$$REDISCLI_AUTH" ]; then set -- "$$@" --requirepass "$$REDISCLI_AUTH"; fi
+        exec /usr/local/bin/docker-entrypoint.sh "$$@"
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning ping | grep -qx PONG"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -36,6 +40,7 @@ services:
       - HEALTH_PORT=9090
       - LOG_LEVEL=info
       - REDIS_URL=redis://redis:6379
+      - ITMS_REDIS_PASSWORD=${REDIS_PASSWORD:-}
     env_file:
       - .env
     depends_on:
@@ -64,9 +69,11 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
+      - WS_SERVER_URL=${WS_SERVER_URL:-ws://ws1:3001/ws}
       - PORT=3000
       - HOSTNAME=0.0.0.0
       - REDIS_URL=redis://redis:6379
+      - ITMS_REDIS_PASSWORD=${REDIS_PASSWORD:-}
     env_file:
       - .env
     healthcheck:
@@ -105,6 +112,15 @@ services:
   prometheus:
     container_name: itms-prometheus
     image: prom/prometheus:v2.54.0
+    environment:
+      METRICS_SECRET: "${METRICS_SECRET:-${AM_WEBHOOK_SECRET:-}}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        printf '%s' "$$METRICS_SECRET" > /tmp/itms-metrics-token
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --web.console.libraries=/usr/share/prometheus/console_libraries --web.console.templates=/usr/share/prometheus/consoles
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -118,6 +134,15 @@ services:
   alertmanager:
     container_name: itms-alertmanager
     image: prom/alertmanager:v0.27.0
+    environment:
+      AM_WEBHOOK_SECRET: "${AM_WEBHOOK_SECRET:-}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        printf '%s' "$$AM_WEBHOOK_SECRET" > /tmp/itms-alert-token
+        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
     ports:
       - "127.0.0.1:9093:9093"
     volumes:

@@ -37,12 +37,12 @@ async function probeRedis(): Promise<{ usedMemory: number; totalCommands: number
   const redisUrl = process.env.REDIS_URL || 'redis://redis:6379';
   let host = 'redis';
   let port = 6379;
-  let password = '';
+  let password = process.env.ITMS_REDIS_PASSWORD || '';
   try {
     const u = new URL(redisUrl);
     host = u.hostname || 'redis';
     port = parseInt(u.port || '6379', 10);
-    if (u.password) password = u.password;
+    if (u.password) password = decodeURIComponent(u.password);
   } catch {}
 
   return new Promise((resolve) => {
@@ -55,7 +55,7 @@ async function probeRedis(): Promise<{ usedMemory: number; totalCommands: number
     try {
       socket = net.createConnection({ host, port }, () => {
         let cmd = '';
-        if (password) cmd += `AUTH ${password}\r\n`;
+        if (password) cmd += `*2\r\n$4\r\nAUTH\r\n$${Buffer.byteLength(password)}\r\n${password}\r\n`;
         cmd += 'INFO memory\r\nINFO stats\r\nQUIT\r\n';
         socket.write(cmd);
       });

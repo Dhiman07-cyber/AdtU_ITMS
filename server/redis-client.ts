@@ -40,11 +40,9 @@ export class ResilientRedisClient {
             if (parsed.username) {
                 this.username = decodeURIComponent(parsed.username);
             }
-            if (parsed.password) {
-                this.password = decodeURIComponent(parsed.password);
-            }
+            this.password = parsed.password ? decodeURIComponent(parsed.password) : process.env.ITMS_REDIS_PASSWORD;
         } catch {
-            logger.warn('redis_url_parse_failed', { url: urlStr });
+            logger.warn('redis_url_parse_failed');
         }
     }
 

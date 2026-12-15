@@ -312,14 +312,13 @@ BEGIN
     END IF;
 
     -- 1. Check if the calling driver ALREADY has an active trip on this bus (Idempotent re-entry)
-    SELECT trip_id INTO v_existing FROM active_trips
-    WHERE bus_id = v_bus_id AND driver_id = p_driver_id AND status = 'active';
+    SELECT trip_id, device_id, route_id, shift INTO v_existing FROM active_trips
+    WHERE bus_id = v_bus_id AND driver_id = p_driver_id AND status = 'active' AND expires_at > v_now;
     IF FOUND THEN
-        IF p_device_id IS NOT NULL THEN
-            UPDATE active_trips SET device_id = p_device_id WHERE trip_id = v_existing.trip_id;
-            UPDATE buses SET driver_device_session = p_device_id WHERE id = v_bus_id;
+        IF v_existing.device_id IS NOT NULL AND v_existing.device_id IS DISTINCT FROM p_device_id THEN
+            RETURN jsonb_build_object('success', false, 'error', 'DEVICE_SESSION_CONFLICT');
         END IF;
-        RETURN jsonb_build_object('success', true, 'tripId', v_existing.trip_id::text, 'alreadyActive', true, 'handover', false);
+        RETURN jsonb_build_object('success', true, 'tripId', v_existing.trip_id::text, 'alreadyActive', true, 'handover', false, 'routeId', v_existing.route_id, 'shift', v_existing.shift);
     END IF;
 
     -- 3. Zero-Wait Instant Driver Handover:
@@ -354,7 +353,7 @@ BEGIN
         SELECT trip_id, bus_id, driver_id, route_id, shift, start_time
         FROM active_trips
         WHERE driver_id = p_driver_id AND status = 'active'
-          AND last_heartbeat < v_now - INTERVAL '1800 seconds'
+          AND expires_at <= v_now
     LOOP
         INSERT INTO driver_trip_history (
             trip_id, bus_id, driver_id, route_id, shift, status, ended_reason, start_time, end_time, duration_seconds
@@ -367,7 +366,6 @@ BEGIN
         DELETE FROM active_trips WHERE trip_id = v_existing.trip_id;
     END LOOP;
 
-    BEGIN
         INSERT INTO active_trips (trip_id, bus_id, driver_id, route_id, shift, device_id, status, start_time, last_heartbeat, expires_at)
         VALUES (p_trip_id::uuid, v_bus_id, p_driver_id, p_route_id, p_shift, p_device_id, 'active', v_now, v_now, v_expires_at);
 
@@ -402,13 +400,8 @@ BEGIN
             'previousDriverId', v_previous_driver_id,
             'previousTripId', v_previous_trip_id
         );
-    EXCEPTION WHEN unique_violation THEN
-        SELECT trip_id, driver_id INTO v_existing FROM active_trips WHERE bus_id = v_bus_id AND status = 'active' LIMIT 1;
-        IF FOUND AND v_existing.driver_id = p_driver_id THEN
-            RETURN jsonb_build_object('success', true, 'tripId', v_existing.trip_id::text, 'alreadyActive', true, 'handover', false);
-        END IF;
-        RETURN jsonb_build_object('success', false, 'error', 'LOCKED_BY_OTHER', 'activeDriverId', COALESCE(v_existing.driver_id, 'unknown'));
-    END;
+EXCEPTION WHEN unique_violation THEN
+    RETURN jsonb_build_object('success', false, 'error', 'LOCKED_BY_OTHER');
 END;
 $$;
 
@@ -1368,3 +1361,37 @@ GRANT EXECUTE ON FUNCTION public.is_faculty() TO authenticated, service_role;
 
 -- ── 8. Schema Cache Invalidation (Fix 18) ────────────────────────────────────
 NOTIFY pgrst, 'reload schema';
+
+-- The counter lives exactly as long as its active trip. Failed inserts roll back the increment.
+ALTER TABLE public.active_trips ADD COLUMN IF NOT EXISTS flag_raise_counts jsonb NOT NULL DEFAULT '{}';
+
+WITH counts AS (
+    SELECT trip_id, student_uid, count(*) AS raises
+    FROM public.waiting_flags WHERE trip_id IS NOT NULL AND student_uid IS NOT NULL
+    GROUP BY trip_id, student_uid
+), prior AS (
+    SELECT trip_id, jsonb_object_agg(student_uid, raises) AS counts FROM counts GROUP BY trip_id
+)
+UPDATE public.active_trips t SET flag_raise_counts = prior.counts || t.flag_raise_counts
+FROM prior WHERE t.trip_id::text = prior.trip_id;
+
+CREATE OR REPLACE FUNCTION public.count_trip_waiting_flag() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    UPDATE public.active_trips
+       SET flag_raise_counts = jsonb_set(flag_raise_counts, ARRAY[NEW.student_uid],
+           to_jsonb(coalesce((flag_raise_counts ->> NEW.student_uid)::int, 0) + 1))
+     WHERE trip_id::text = NEW.trip_id AND bus_id = NEW.bus_id
+       AND status = 'active' AND expires_at > clock_timestamp()
+       AND coalesce((flag_raise_counts ->> NEW.student_uid)::int, 0) < 2;
+    IF FOUND THEN RETURN NEW; END IF;
+    IF EXISTS (SELECT 1 FROM public.active_trips WHERE trip_id::text = NEW.trip_id
+               AND bus_id = NEW.bus_id AND status = 'active' AND expires_at > clock_timestamp()) THEN
+        RAISE EXCEPTION USING ERRCODE = 'PT429', MESSAGE = 'Waiting flag quota reached';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = 'PT409', MESSAGE = 'Trip no longer active';
+END;
+$$;
+DROP TRIGGER IF EXISTS count_trip_waiting_flag ON public.waiting_flags;
+CREATE TRIGGER count_trip_waiting_flag AFTER INSERT ON public.waiting_flags
+FOR EACH ROW EXECUTE FUNCTION public.count_trip_waiting_flag();

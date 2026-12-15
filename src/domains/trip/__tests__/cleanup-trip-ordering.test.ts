@@ -146,56 +146,12 @@ describe('WAIT-003: cleanupTrip — broadcast/delete ordering', () => {
     expect(removedCalls.length).toBe(0);
   });
 
-  it('unconditionally purges flags even if they had null or mismatched trip_id on the bus', async () => {
-    // Real-world worst-case: student raised a flag before driver started trip (trip_id was null or old),
-    // then driver completes trip t1. Both flags must be purged so no ghost pins linger.
-    const orphanedFlags = [
-      { id: 'f-orphaned-1', student_uid: 's1', bus_id: 'b1', trip_id: null },
-      { id: 'f-orphaned-2', student_uid: 's2', bus_id: 'b1', trip_id: 't-old-previous' },
-    ];
-
-    let deleteFilterBusId: string | null = null;
-    let busDeleteChainedTripId: string | null = null;
-
-    mockFrom.mockImplementation((table: string) => {
-      if (table === 'waiting_flags') {
-        let isBusDelete = false;
-        const chain: any = {};
-        chain.eq = vi.fn((field: string, val: string) => {
-          if (field === 'bus_id') {
-            deleteFilterBusId = val;
-            isBusDelete = true;
-          }
-          if (field === 'trip_id' && isBusDelete) {
-            busDeleteChainedTripId = val;
-          }
-          return chain;
-        });
-        chain.in = vi.fn((field: string, vals: any) => {
-          if (field === 'bus_id') {
-            deleteFilterBusId = Array.isArray(vals) ? vals[0] : vals;
-            isBusDelete = true;
-          }
-          return chain;
-        });
-        chain.select = vi.fn().mockResolvedValue({ data: orphanedFlags, error: null });
-        return {
-          delete: vi.fn(() => chain),
-        };
-      }
-      return { delete: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ data: null, error: null }) })) };
-    });
-
+  it('scopes late cleanup to the ended trip and preserves device sessions', async () => {
+    const select = vi.fn().mockResolvedValue({ data: [], error: null });
+    const eq = vi.fn(() => ({ select }));
+    mockFrom.mockReturnValue({ delete: () => ({ eq }) });
     await cleanupTrip({ driverId: 'd1', busId: 'b1', tripId: 't1' });
-
-    // Assert that the delete filter was strictly scoped to bus_id and DID NOT filter on trip_id
-    expect(deleteFilterBusId).toBe('b1');
-    expect(busDeleteChainedTripId).toBeNull();
-
-    // Verify broadcasts were dispatched for both orphaned flags
-    const removedCalls = mockEmitEvent.mock.calls.filter(
-      (c: any[]) => c[1] === 'waiting_flag_removed'
-    );
-    expect(removedCalls.length).toBe(4); // 2 flags × 2 channels (student + bus)
+    expect(eq.mock.calls).toEqual([['trip_id', 't1']]);
+    expect(mockFrom).not.toHaveBeenCalledWith('device_sessions');
   });
 });

@@ -55,8 +55,10 @@ export interface StartTripResult {
     success: boolean;
     tripId?: string;
     alreadyActive?: boolean;
+    routeId?: string;
+    shift?: string;
     reason?: string;
-    errorCode?: 'LOCKED_BY_OTHER' | 'SUPABASE_ERROR' | 'VALIDATION_ERROR';
+    errorCode?: 'DEVICE_SESSION_CONFLICT' | 'LOCKED_BY_OTHER' | 'SUPABASE_ERROR' | 'VALIDATION_ERROR';
     handover?: boolean;
     previousDriverId?: string;
     previousTripId?: string;
@@ -173,6 +175,9 @@ export class TripLockService {
             }
 
             if (!result?.success) {
+                if (result?.error === 'DEVICE_SESSION_CONFLICT') {
+                    return { success: false, reason: 'Another device owns this trip.', errorCode: 'DEVICE_SESSION_CONFLICT' };
+                }
                 if (result?.error === 'LOCKED_BY_OTHER') {
                     return {
                         success: false,
@@ -187,6 +192,8 @@ export class TripLockService {
                 success: true,
                 tripId: result.tripId || tripId,
                 alreadyActive: result.alreadyActive === true,
+                routeId: result.routeId,
+                shift: result.shift,
                 handover: result.handover === true,
                 previousDriverId: result.previousDriverId,
                 previousTripId: result.previousTripId,

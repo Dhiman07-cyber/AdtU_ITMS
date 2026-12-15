@@ -4,11 +4,20 @@ import {
 	isImpossibleJump,
 	isNewerTimestamp,
 	isValidLatLng,
+    isFreshBusFix,
 	shouldEmitDisplayUpdate,
 } from '../location-display-guards';
 import { engineFromMapProvider } from '../map-provider-types';
 
 describe('location-display-guards', () => {
+    it('expires a silent driver fix even while the student remains connected', () => {
+        const captured = Date.parse('2026-10-18T07:15:00Z');
+        expect(isFreshBusFix(captured, captured + 29_999)).toBe(true);
+        expect(isFreshBusFix(captured, captured + 30_000)).toBe(false);
+        expect(isFreshBusFix(NaN, captured)).toBe(false);
+        expect(isFreshBusFix(captured + 60_000, captured)).toBe(false);
+    });
+
     it('isValidLatLng rejects out of range', () => {
         expect(isValidLatLng(91, 0)).toBe(false);
         expect(isValidLatLng(26, 190)).toBe(false);

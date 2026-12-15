@@ -106,6 +106,16 @@ const STATUS_META: Record<
     containerBg: 'bg-indigo-900/20',
     containerBorder: 'border-indigo-500/25',
   },
+  refunded: {
+    icon: <XCircle className="h-7 w-7 text-slate-400" />,
+    iconBg: 'bg-slate-500/10',
+    iconRing: 'border-slate-500/20',
+    titleColor: 'text-slate-300',
+    bodyColor: 'text-slate-100/80',
+    containerBg: 'bg-slate-900/20',
+    containerBorder: 'border-slate-500/25',
+  },
+
   refund_denied: {
     icon: <XCircle className="h-7 w-7 text-rose-400" />,
     iconBg: 'bg-rose-500/10',

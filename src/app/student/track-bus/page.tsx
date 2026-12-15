@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/contexts/toast-context";
 import { WebSocketClient } from '@/domains/realtime/ws-client';
 import { getClientWsUrl } from '@/domains/realtime';
+import { BUS_FIX_MAX_AGE_MS, isFreshBusFix } from "@/lib/maps/location-display-guards";
 import { parseTimestampMs } from '@/domains/realtime/location-packet-guard';
 import { useBusLocation } from '@/hooks/useBusLocation';
 import {
@@ -75,7 +76,21 @@ function TrackBusLive() {
   const [currentFlagId, setCurrentFlagId] = useState<string | null>(null);
   const [eta, setEta] = useState<string | null>(null);
   const [distanceToBus, setDistanceToBus] = useState<number | null>(null);
-  const [tripActive, setTripActive] = useState(false);
+  const [tripActive, setTripActive] = useState<boolean | null>(null);
+  const fixTime = parseTimestampMs(busLocation?.timestamp);
+  const [expiredFixTime, setExpiredFixTime] = useState(0);
+  const hasFreshFix = fixTime !== expiredFixTime && isFreshBusFix(fixTime);
+  useEffect(() => {
+    if (!isFreshBusFix(fixTime)) return;
+    const expire = () => setExpiredFixTime(fixTime);
+    const timer = setTimeout(expire, Math.max(0, fixTime + BUS_FIX_MAX_AGE_MS - Date.now()));
+    const onResume = () => { if (!isFreshBusFix(fixTime)) expire(); };
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [fixTime]);
   const [wsClientReady, setWsClientReady] = useState(false);
 
   const [showManualLocation, setShowManualLocation] = useState(false);
@@ -218,7 +233,7 @@ function TrackBusLive() {
     };
   }, []); // Run once on mount
 
-  // Fallback to assigned bus stop location or AdtU Campus if device GPS is unavailable
+  // Use the assigned stop when device GPS is unavailable.
   useEffect(() => {
     if (studentLocation) return;
 
@@ -249,14 +264,6 @@ function TrackBusLive() {
       }
     }
 
-    // Default Fallback: AdtU Campus coordinates (26.2019, 91.8615) if no stop coordinates found
-    if (!studentLocation && studentData) {
-      setStudentLocation({
-        lat: 26.2019,
-        lng: 91.8615,
-        accuracy: 100,
-      });
-    }
   }, [studentLocation, studentData, routeData]);
 
 
@@ -402,16 +409,6 @@ function TrackBusLive() {
     return () => window.removeEventListener('focus', handleFocus);
   }, [loading, currentUser, userData, router, addToast]);
 
-  const [authToken, setAuthToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (currentUser) {
-      currentUser.getIdToken().then(t => setAuthToken(t)).catch(() => { });
-    } else {
-      setAuthToken(null);
-    }
-  }, [currentUser?.uid]);
-
   const targetBusId = busData?.id || busData?.busId || busData?.bus_id || studentData?.bus_id || studentData?.busId || '';
 
   // Create shared WebSocket client (single connection owner for all subscriptions)
@@ -457,6 +454,13 @@ function TrackBusLive() {
     wsConnectedRef.current = wsConnected;
   }, [wsConnected]);
 
+  const activeTripIdRef = useRef<string | null>(null);
+  const tripRevision = useRef(0);
+  useEffect(() => {
+    setBusLocation(null);
+    setTripActive(null);
+    lastWsTelemetryMsRef.current = 0;
+  }, [targetBusId, currentUser?.uid]);
   const tripActiveRef = useRef(tripActive);
   useEffect(() => {
     tripActiveRef.current = tripActive;
@@ -476,55 +480,7 @@ function TrackBusLive() {
     }
     setWsConnected(wsClient.isConnected());
 
-    let lastReconcileTime = 0;
-    const reconcileState = async () => {
-      const busIdToReconcile = targetBusId;
-      if (!busIdToReconcile || !currentUser) return;
-      const now = Date.now();
-      if (now - lastReconcileTime < 3000) return;
-      lastReconcileTime = now;
-      try {
-        const token = await currentUser.getIdToken();
-        const res = await fetch(`/api/student/trip-status?busId=${encodeURIComponent(busIdToReconcile)}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.tripActive) {
-          setTripActive(true);
-        } else {
-          setTripActive(false);
-        }
-        if (data.activeWaitingFlag) {
-          setIsWaiting(true);
-          setCurrentFlagId(data.activeWaitingFlag.id);
-        } else {
-          setIsWaiting(false);
-          setCurrentFlagId(null);
-        }
-      } catch {
-        // fail-safe background sync
-      }
-    };
-
-    const unsub = wsClient.onStatus((status) => {
-      setWsConnected(status === 'connected');
-      if (status === 'connected') {
-        reconcileState();
-      }
-    });
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        reconcileState();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      unsub();
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
+    return wsClient.onStatus((status) => setWsConnected(status === 'connected'));
   }, [wsClient, targetBusId, currentUser]);
 
 
@@ -560,15 +516,11 @@ function TrackBusLive() {
     return () => { unsub(); };
   }, [currentUser?.uid, wsClientReady, addToast]);
 
-  // useBusLocation receives the reactive wsClient state (not the ref snapshot).
-  // When wsClient is null on first render, the hook defers its WS subscription.
-  // When wsClient becomes available (after connect), the hook re-runs its effect
-  // and subscribes to bus_location_${busId} — this is now the single authoritative
-  // location producer for the student UI.
+  // Live packets and periodic authenticated snapshots share the same display timestamp guard.
   const {
     currentLocation: hookBusLocation,
     loading: busLocationLoading
-  } = useBusLocation(targetBusId, authToken || undefined, wsClient);
+  } = useBusLocation(targetBusId, undefined, wsClient);
 
 
   // Update local busLocation state whenever hook location changes (monotonic guard)
@@ -584,15 +536,6 @@ function TrackBusLive() {
     });
   }, [hookBusLocation]);
 
-  // useBusLocation (above) is the single authoritative bus-location producer.
-  // It handles both the initial HTTP snapshot AND live WS updates via the
-  // reactive wsClient state. The hook's applyIncomingLocation has a monotonic
-  // timestamp guard so out-of-order packets are rejected.
-  //
-  // DO NOT add a second bus_location_* WS subscription here — two subscribers
-  // on the same channel would race each other and could deliver duplicate or
-  // out-of-order state updates to setBusLocation.
-
   // Subscribe to trip status events via WebSocket
   useEffect(() => {
     if (!targetBusId || !wsClient) return;
@@ -605,13 +548,23 @@ function TrackBusLive() {
       const eventType = data.event || payload.event;
       if (eventType === "trip_started" || data.status === "active") {
         const studentShift = studentData?.shift || studentData?.student_shift;
-        if (data.shift && studentShift && !isShiftCompatible(studentShift, data.shift)) {
+        if (!studentShift || (data.shift && !isShiftCompatible(studentShift, data.shift))) {
+          tripRevision.current++;
+          setTripActive(false);
+          setBusLocation(null);
           console.log(`ℹ️ Ignoring trip_started broadcast for bus ${targetBusId} due to shift mismatch (student: ${studentShift}, trip: ${data.shift})`);
           return;
         }
+        tripRevision.current++;
+        setBusLocation(null);
+        activeTripIdRef.current = data.tripId || data.trip_id || null;
         setTripActive(true);
         addToast(`🚌 Trip started for ${formatIdForDisplay(data.routeId || data.busId || targetBusId)}!`, "success");
       } else if (eventType === "trip_ended" || data.status === "ended") {
+        const ended = data.tripId || data.trip_id;
+        if (ended && activeTripIdRef.current && activeTripIdRef.current !== ended) return;
+        activeTripIdRef.current = null;
+        tripRevision.current++;
         setTripActive(false);
         setBusLocation(null);
         setIsFullScreenMap(false);
@@ -641,14 +594,14 @@ function TrackBusLive() {
   // - WebSocket connected but silent (>20s): 25s check.
   // - Instant out-of-band sync on mount, tab wake (visibilitychange), and WS reconnect.
   useEffect(() => {
-    if (!targetBusId) return;
+    if (!targetBusId || !currentUser) return;
 
     let isMounted = true;
     let timerId: NodeJS.Timeout | null = null;
     let inFlight = false;
     let lastCheckTime = 0;
 
-    const checkActiveTrip = async () => {
+    const checkActiveTrip = async (force = false) => {
       if (!isMounted || inFlight) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         if (isMounted) {
@@ -662,7 +615,7 @@ function TrackBusLive() {
 
       // If WebSocket is actively receiving live 2s telemetry and trip is known active,
       // skip redundant HTTP poll to trip-status and schedule next check in 120s.
-      if (hasRecentTelemetry && tripActiveRef.current) {
+      if (!force && hasRecentTelemetry && tripActiveRef.current) {
         if (isMounted) {
           timerId = setTimeout(checkActiveTrip, 120000);
         }
@@ -677,25 +630,41 @@ function TrackBusLive() {
         return;
       }
 
+      const requestRevision = tripRevision.current;
       inFlight = true;
       lastCheckTime = now;
 
       try {
-        const token = authToken || await currentUser?.getIdToken();
+        const token = await currentUser?.getIdToken();
         const response = await fetch(`/api/student/trip-status?busId=${encodeURIComponent(targetBusId)}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: AbortSignal.timeout(10_000),
         });
 
-        if (!response.ok || !isMounted) return;
+        if (!isMounted || requestRevision !== tripRevision.current) return;
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            setBusLocation(null);
+            setTripActive(null);
+          }
+          return;
+        }
 
         const result = await response.json();
-        if (!isMounted) return;
+        if (!isMounted || tripRevision.current !== requestRevision || typeof result.tripActive !== 'boolean') return;
+        if (force) {
+          setIsWaiting(Boolean(result.activeWaitingFlag));
+          setCurrentFlagId(result.activeWaitingFlag?.id ?? null);
+        }
 
         if (result.tripActive) {
+          activeTripIdRef.current = result.tripData?.tripId || null;
           setTripActive(true);
-          if (result.tripData?.current_location) {
+          if (!result.tripData?.current_location) {
+            setBusLocation((prev: any) => prev?.tripId === result.tripData?.tripId ? prev : null);
+          } else {
             const loc = result.tripData.current_location;
-            if (loc && loc.lat && loc.lng) {
+            if (loc && loc.lat && loc.lng && parseTimestampMs(loc.timestamp) > 0) {
               const newLoc = {
                 busId: loc.busId || targetBusId,
                 driverUid: loc.driverUid || result.tripData.driverUid || '',
@@ -704,11 +673,12 @@ function TrackBusLive() {
                 speed: loc.speed !== undefined ? Number(loc.speed) : 0,
                 heading: loc.heading !== undefined ? Number(loc.heading) : 0,
                 accuracy: loc.accuracy,
-                timestamp: loc.timestamp || new Date().toISOString(),
+                timestamp: loc.timestamp,
+                tripId: result.tripData.tripId,
               };
 
               setBusLocation((prev: any) => {
-                if (!prev) return newLoc;
+                if (!prev || (prev.tripId && prev.tripId !== newLoc.tripId)) return newLoc;
                 const prevTs = parseTimestampMs(prev.timestamp);
                 const newTs = parseTimestampMs(newLoc.timestamp);
                 if (newTs > prevTs) return newLoc;
@@ -749,7 +719,7 @@ function TrackBusLive() {
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && isMounted) {
         if (timerId) clearTimeout(timerId);
-        checkActiveTrip();
+        checkActiveTrip(true);
       }
     };
 
@@ -757,21 +727,22 @@ function TrackBusLive() {
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
-    // Immediate initial check
-    checkActiveTrip();
+    window.addEventListener('online', handleVisibilityChange);
+    checkActiveTrip(true);
 
     return () => {
       isMounted = false;
+      window.removeEventListener('online', handleVisibilityChange);
       if (timerId) clearTimeout(timerId);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
-  }, [targetBusId, authToken, currentUser?.uid]);
+  }, [targetBusId, currentUser, wsConnected]);
 
   // Calculate distance and ETA between bus and student
   useEffect(() => {
-    if (!tripActive || !busLocation || !studentLocation) {
+    if (!tripActive || !hasFreshFix || !busLocation) {
       setDistanceToBus(null);
       setEta(null);
       return;
@@ -835,7 +806,7 @@ function TrackBusLive() {
         hasShownArrivalToastRef.current = false;
       }
     }
-  }, [busLocation, studentLocation, studentData, routeData, tripActive, addToast]);
+  }, [busLocation, studentLocation, studentData, routeData, tripActive, hasFreshFix, addToast]);
 
   // Subscribe to waiting flag changes via WebSocket (bus-level channel)
   useEffect(() => {
@@ -1252,7 +1223,7 @@ function TrackBusLive() {
                       : 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-700 dark:from-amber-900/40 dark:to-orange-900/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
                       }`}>
                       <span className={`inline-block w-1.5 h-1.5 md:w-2 md:h-2 rounded-full mr-1.5 md:mr-2 ${tripActive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                      {tripActive ? 'Trip Active' : 'Trip Inactive'}
+                      {tripActive === null ? 'Awaiting trip status' : tripActive ? 'Trip Active' : 'Trip Inactive'}
                     </Badge>
 
                     {busData?.busNumber && (
@@ -1293,16 +1264,18 @@ function TrackBusLive() {
                 <LiveTrackingBusMap
                   busId={targetBusId}
                   busNumber={busData?.busNumber || busData?.bus_number || targetBusId}
-                  routeId={routeData?.routeId || routeData?.id || busData?.route_id || 'route_4'}
+                  routeId={routeData?.routeId || routeData?.id || busData?.route_id || undefined}
                   routeName={routeData?.routeName || routeData?.route_name || busData?.route_name}
-                  journeyActive={tripActive}
+                  journeyActive={tripActive === true}
+                  statusUnknown={tripActive === null}
+                  lastFixLabel={busLocation && !hasFreshFix && fixTime > 0 ? new Date(fixTime).toLocaleTimeString() : undefined}
                   isFullScreen={isFullScreenMap}
                   onToggleFullScreen={() => setIsFullScreenMap(!isFullScreenMap)}
                   showStatsOnMobile={isFullScreenMap}
                   studentLocation={studentLocation}
                   onShowQrCode={() => setShowQrCode(true)}
-                  currentLocation={busLocation}
-                  speed={busLocation?.speed}
+                  currentLocation={hasFreshFix ? busLocation : null}
+                  speed={hasFreshFix ? busLocation?.speed : undefined}
                   loading={busLocationLoading}
                   route_stops={routeData?.stops?.map((s: { name: string; lat: number; lng: number; sequence?: number }) => ({
                     name: s.name,
@@ -1386,25 +1359,25 @@ function TrackBusLive() {
                     <div className="text-center">
                       <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">TRIP</p>
                       <div className={`text-[11px] md:text-xs font-black ${tripActive ? 'text-emerald-500' : 'text-slate-400'}`}>
-                        {tripActive ? "ACTIVE" : "OFFLINE"}
+                        {tripActive === null ? "UNKNOWN" : tripActive ? "ACTIVE" : "OFFLINE"}
                       </div>
                     </div>
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">ETA</p>
                       <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
-                        {tripActive && eta ? eta : "--"}
+                        {tripActive && hasFreshFix && eta ? eta : "--"}
                       </div>
                     </div>
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">DISTANCE</p>
                       <div className="text-[11px] md:text-xs font-black text-slate-800 dark:text-white truncate">
-                        {tripActive && distanceToBus !== null ? `${distanceToBus.toFixed(1)} km` : "--"}
+                        {tripActive && hasFreshFix && distanceToBus !== null ? `${distanceToBus.toFixed(1)} km` : "--"}
                       </div>
                     </div>
                     <div className="text-center border-l border-rose-100/80 dark:border-slate-700/60 pl-1">
                       <p className="text-[7px] md:text-[8px] font-bold text-slate-400 uppercase tracking-wider mb-1 leading-none truncate">DRIVER ETA</p>
                       <div className="text-[11px] md:text-xs font-black text-blue-600 dark:text-blue-400 truncate">
-                        {tripActive && eta ? `~ ${eta}` : "Unavailable"}
+                        {tripActive && hasFreshFix && eta ? `~ ${eta}` : "Unavailable"}
                       </div>
                     </div>
                   </div>

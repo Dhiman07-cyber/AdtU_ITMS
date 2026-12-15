@@ -20,6 +20,8 @@ export type LiveTrackingBusMapProps = {
     routeId?: string;
     routeName?: string;
     journeyActive?: boolean;
+    statusUnknown?: boolean;
+    lastFixLabel?: string;
     isFullScreen?: boolean;
     onToggleFullScreen?: () => void;
     showStatsOnMobile?: boolean;

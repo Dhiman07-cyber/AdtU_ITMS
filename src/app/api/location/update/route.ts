@@ -4,7 +4,7 @@ import { withSecurity } from '@/lib/security/api-security';
 import { RateLimits } from '@/lib/security/rate-limiter';
 import { LocationUpdateBodySchema } from '@/lib/security/validation-schemas';
 import { getSupabaseServer } from '@/lib/supabase-server';
-import { getCachedDeviceSession, setCachedDeviceSession } from '@/lib/services/device-session-cache';
+import { setCachedDeviceSession } from '@/lib/services/device-session-cache';
 import { shouldWriteHeartbeat } from '@/lib/services/location-write-throttle';
 import { NextResponse } from 'next/server';
 
@@ -13,6 +13,13 @@ export const POST = withSecurity(
     const { busId, routeId, lat, lng, accuracy, speed, heading, timestamp, tripId, deviceId } = body as any;
     const driverUid = auth.uid;
 
+    const captureMs = typeof timestamp === 'number' || /^\d+$/.test(timestamp ?? '')
+      ? Number(timestamp)
+      : Date.parse(timestamp);
+    const ageMs = Date.now() - captureMs;
+    if (!Number.isFinite(captureMs) || ageMs > 30_000 || ageMs < -5_000 || !tripId) {
+      return NextResponse.json({ error: 'A fresh GPS fix and current trip ID are required.', requestId }, { status: 400 });
+    }
     const requestDeviceId = deviceId || (request instanceof Request ? request.headers.get('x-device-id') : (request as any).headers?.get?.('x-device-id'));
     const supabase = getSupabaseServer();
     const writePromises: Promise<void>[] = [];
@@ -30,7 +37,7 @@ export const POST = withSecurity(
       }
     }
     if (activeLock && activeLock.driverId === driverUid) {
-      if (requestDeviceId && activeLock.deviceId && activeLock.deviceId !== requestDeviceId) {
+      if (activeLock.deviceId && activeLock.deviceId !== requestDeviceId) {
         // F-GPS-04: Reject unhanded-over device conflict instead of silently overwriting device_id
         return NextResponse.json(
           {
@@ -55,7 +62,7 @@ export const POST = withSecurity(
       // Check buses table directly
       const { data: busRow } = await supabase.from('buses').select('driver_device_session, driver_uid').eq('id', busId).maybeSingle();
       if (busRow && (busRow.driver_uid === driverUid || !busRow.driver_uid)) {
-        if (requestDeviceId && busRow.driver_device_session && busRow.driver_device_session !== requestDeviceId) {
+        if (busRow.driver_device_session && busRow.driver_device_session !== requestDeviceId) {
           return NextResponse.json(
             {
               success: false,
@@ -107,7 +114,7 @@ export const POST = withSecurity(
       accuracy: accuracy !== undefined ? Number(accuracy) : undefined,
       heading: heading !== undefined ? Number(heading) : undefined,
       speed: speed !== undefined ? Number(speed) : undefined,
-      timestamp: timestamp ? String(timestamp) : new Date().toISOString(),
+      timestamp: new Date(captureMs).toISOString(),
       correlationId: requestId,
       shift: (body as any).shift,
     } as any);
@@ -140,16 +147,6 @@ export const POST = withSecurity(
 
     if (shouldWriteHeartbeat(busId, nowMs)) {
       const extendedExpiresAt = new Date(nowMs + 7200 * 1000).toISOString();
-      const currentLock = getPositiveTripLock(driverUid, busId);
-      // F-GPS-03: Never let client routeId/shift override authoritative pipeline/lock metadata
-      setActiveTripCache(busId, {
-        tripId: norm?.tripId || currentLock?.tripId || tripId || 'unknown_trip',
-        driverId: driverUid,
-        routeId: norm?.routeId || currentLock?.routeId || routeId,
-        shift: norm?.shift || currentLock?.shift || (body as any).shift,
-        deviceId: currentLock?.deviceId || requestDeviceId || undefined,
-        expiresAtMs: nowMs + 7200 * 1000,
-      });
       writePromises.push(
         (async () => {
           const { error } = await supabase
@@ -160,6 +157,8 @@ export const POST = withSecurity(
             })
             .eq('bus_id', busId)
             .eq('driver_id', driverUid)
+            .eq('trip_id', norm?.tripId || tripId)
+            .gt('expires_at', new Date(nowMs).toISOString())
             .eq('status', 'active');
           if (error) console.warn('Failed to update active_trips heartbeat:', error);
         })()

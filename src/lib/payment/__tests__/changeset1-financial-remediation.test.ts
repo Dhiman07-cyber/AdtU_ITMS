@@ -348,6 +348,34 @@ describe('Changeset 1 — Financial Integrity & Reconciliation Regression Suite'
       expect(arg.notes.type).toBe('renewal');
     });
 
+    it('keeps a known order pending when the gateway cannot answer either lookup', async () => {
+      const { GET } = await import('@/app/api/payment/recover/route');
+      const { getByApplicantUid } = await import('@/domains/application');
+      vi.mocked(getByApplicantUid).mockResolvedValueOnce({ state: 'approved', paymentId: 'pay_previous' } as any);
+      mockPaymentsService.getPaymentsByStudentUid.mockResolvedValue([
+        { razorpay_order_id: 'order_offline', payment_id: 'order_offline', status: 'Pending' },
+      ]);
+      mockFetchOrderPayments.mockRejectedValue(new Error('offline'));
+      mockFetchOrderDetails.mockRejectedValue(new Error('offline'));
+      const response = await GET(new NextRequest('http://localhost/api/payment/recover?orderId=order_offline&studentUid=uid-offline'));
+      expect((await response.json()).status).toBe('verification_pending');
+      expect(mockFetchPaymentDetails).not.toHaveBeenCalled();
+      expect(mockProcessCapturedPayment).not.toHaveBeenCalled();
+    });
+
+    it.each(['Captured_Pending_Review', 'Duplicate_Pending_Refund', 'Refunded', 'Refund_Denied'])(
+      'returns the exact ledger outcome %s for an older explicitly selected order', async (status) => {
+        const { GET } = await import('@/app/api/payment/recover/route');
+        mockPaymentsService.getPaymentsByStudentUid.mockResolvedValue([]);
+        mockPaymentsService.getPaymentByRazorpayOrderId.mockResolvedValue({
+          razorpay_order_id: 'order_old', razorpay_payment_id: 'pay_old', status, student_uid: 'student-1',
+        });
+        const response = await GET(new NextRequest('http://localhost/api/payment/recover?orderId=order_old'));
+        expect(await response.json()).toMatchObject({ status: status.toLowerCase(), orderId: 'order_old', paymentId: 'pay_old' });
+        expect(mockProcessCapturedPayment).not.toHaveBeenCalled();
+      }
+    );
+
     it('rejects captured payment on /api/payment/recover when amount mismatches authoritative order', async () => {
       const { GET } = await import('@/app/api/payment/recover/route');
       mockPaymentsService.getPaymentByRazorpayOrderId.mockResolvedValue(null);

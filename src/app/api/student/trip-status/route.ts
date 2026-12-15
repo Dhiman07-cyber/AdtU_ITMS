@@ -54,7 +54,7 @@ export const GET = withSecurity(
                 studentProfile = await getStudentProfileAndShift(auth.uid);
             }
             const studentBusId = studentProfile.busId;
-            if (studentBusId && !isMatchingBusId(studentBusId, busId)) {
+            if (!studentBusId || !isMatchingBusId(studentBusId, busId)) {
                 return NextResponse.json({
                     tripActive: false,
                     error: 'Forbidden: You are not assigned to this bus',
@@ -78,7 +78,7 @@ export const GET = withSecurity(
 
         // Check shift compatibility for student role using already-resolved profile.
         if (auth.role === 'student' && studentProfile) {
-            if (studentProfile.shift && !isShiftCompatible(studentProfile.shift, snapshot.tripData.shift)) {
+            if (!studentProfile.shift || !isShiftCompatible(studentProfile.shift, snapshot.tripData.shift)) {
                 return NextResponse.json({
                     tripActive: false,
                     tripData: null,

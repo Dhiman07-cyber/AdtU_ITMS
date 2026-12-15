@@ -97,6 +97,8 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
     }
 
     if (eventType === 'trip_ended' || eventType === 'TRIP_ENDED' || data.status === 'ended') {
+      const ended = data.tripId || data.trip_id;
+      if (ended && activeTripIdRef.current && activeTripIdRef.current !== ended) return;
       isTripActiveRef.current = false;
       // Tombstone the ended trip: any later packet still carrying this tripId
       // is stale and must be rejected.
@@ -123,12 +125,14 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
       speed: data.speed !== undefined ? Number(data.speed) : 0,
       heading: data.heading !== undefined ? Number(data.heading) : 0,
       accuracy: data.accuracy !== undefined ? Number(data.accuracy) : undefined,
-      timestamp: data.ts || data.timestamp || new Date().toISOString(),
+      timestamp: data.timestamp ?? data.ts,
       tripId: data.tripId || data.trip_id || undefined,
     };
     applyIncomingLocation(newLocation);
   };
 
+  // The student page owns HTTP reconciliation when it supplies a shared client.
+  const sharedClientMode = externalClient !== undefined;
   useEffect(() => {
     isMountedRef.current = true;
     lastTimestampRef.current = 0;
@@ -143,8 +147,8 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
     }
     setCurrentLocation(null);
     historyRef.current = [];
-    setLoading(true);
-
+    setLoading(!sharedClientMode);
+    if (sharedClientMode) return () => { isMountedRef.current = false; };
 
     let isSubscribed = true;
 
@@ -170,7 +174,7 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
               speed: loc.speed || 0,
               heading: loc.heading || 0,
               accuracy: loc.accuracy,
-              timestamp: loc.timestamp || new Date().toISOString(),
+              timestamp: loc.timestamp,
               tripId: tripId ?? undefined,
             });
           }
@@ -198,18 +202,16 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
       isMountedRef.current = false;
       isSubscribed = false;
     };
-  }, [busId, token]);
+  }, [busId, token, sharedClientMode]);
 
   useEffect(() => {
-    if (!busId) return;
+    if (!busId || (sharedClientMode && !externalClient)) return;
 
-    // Build a handleResume function that re-syncs position from DB whenever
-    // the screen wakes up, the network comes back online, or the WS reconnects.
-    // This is registered for BOTH the externalClient and self-managed-client
-    // paths — the previous code skipped it for externalClient, which meant
-    // any screen-off/on or network blip left the student's marker frozen.
+    // Self-managed clients reconcile here. The shared client has a single poller on the page.
+    let disposed = false;
     let lastResumeFetchMs = 0;
     const handleResume = () => {
+      if (sharedClientMode) return;
       if ((typeof document === 'undefined' || document.visibilityState === 'visible') && busId) {
         const now = Date.now();
         if (now - lastResumeFetchMs < 3000) {
@@ -238,8 +240,8 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
-            if (!isMountedRef.current) return;
-            if (data?.tripActive) {
+            if (disposed || !isMountedRef.current || typeof data?.tripActive !== 'boolean') return;
+            if (data.tripActive) {
               // Update trip state metadata (authoritative regardless of timestamp).
               isTripActiveRef.current = true;
               const resumeTripId = data.tripData?.tripId || data.tripData?.trip_id || null;
@@ -260,7 +262,7 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
                     speed: loc.speed || 0,
                     heading: loc.heading || 0,
                     accuracy: loc.accuracy,
-                    timestamp: loc.timestamp || new Date().toISOString(),
+                    timestamp: loc.timestamp,
                     tripId: resumeTripId ?? undefined,
                   });
                 }
@@ -320,6 +322,7 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
       // externalClient is owned by the parent — don't disconnect it on cleanup.
       const unsub = setupSubscriptions(externalClient);
       return () => {
+        disposed = true;
         document.removeEventListener('visibilitychange', handleResume);
         window.removeEventListener('online', handleResume);
         unsub();
@@ -342,11 +345,12 @@ export const useBusLocation = (busId: string, token?: string | null, externalCli
     return () => {
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('online', handleResume);
+      disposed = true;
       unsub();
       client.disconnect();
       clientRef.current = null;
     };
-  }, [busId, token, externalClient]);
+  }, [busId, token, externalClient, sharedClientMode]);
 
   return { currentLocation, history: historyRef.current, loading, error };
 };

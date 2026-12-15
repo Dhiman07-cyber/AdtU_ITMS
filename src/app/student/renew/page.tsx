@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/auth-context';
 import {
 	calculateSessionDates,
 	clearPaymentSession,
+    getPaymentSession,
 	hasCompletedPayment
 } from '@/lib/payment/application-payment.service';
 import { daysUntil,isDateExpired,parseFirestoreDate } from '@/lib/utils/date-utils';
@@ -216,10 +217,13 @@ export default function StudentRenewalPage() {
   useEffect(() => {
     if (!currentUser || !studentData || renewalCompleted) return;
 
+    const session = getPaymentSession(currentUser.uid, 'renewal');
+    if (session?.status !== 'processing' || !session.razorpayOrderId) return;
+    const orderId = session.razorpayOrderId;
     const triggerRecovery = async () => {
       try {
         const token = await currentUser.getIdToken();
-        const response = await fetch('/api/payment/recover', {
+        const response = await fetch(`/api/payment/recover?orderId=${encodeURIComponent(orderId)}`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -227,7 +231,7 @@ export default function StudentRenewalPage() {
         if (response.ok) {
           const data = await response.json();
           const { status } = data;
-          if (status === 'success' || status === 'already_processed') {
+          if (data.orderId === orderId && data.paymentId && (status === 'success' || status === 'pending_approval')) {
             console.log('✅ Renewal recovered successfully!');
             toast.success('Your online payment was verified successfully!');
             setRenewalCompleted(true);
@@ -331,7 +335,7 @@ export default function StudentRenewalPage() {
     try {
       clearPaymentSession(currentUser!.uid, 'renewal');
       setRenewalCompleted(true);
-      toast.success('Bus service renewed successfully!');
+      toast.success('Renewal payment received. Check your dashboard for approval status.');
       setActiveTab('history');
 
       setTimeout(() => {
@@ -626,10 +630,10 @@ export default function StudentRenewalPage() {
                         <CheckCircle className="h-7 w-7 sm:h-10 sm:w-10 text-white" />
                       </div>
                       <h2 className="text-xl sm:text-2xl font-bold text-green-900 dark:text-green-100 mb-1 sm:mb-2 text-center">
-                        Renewal Completed!
+                        Renewal payment received
                       </h2>
                       <p className="text-sm sm:text-base text-green-700 dark:text-green-300 mb-4 sm:mb-6 text-center">
-                        Your bus service has been successfully renewed.
+                        Your dashboard shows the approval status of your bus service.
                       </p>
                       <Button
                         onClick={() => router.push('/student')}
