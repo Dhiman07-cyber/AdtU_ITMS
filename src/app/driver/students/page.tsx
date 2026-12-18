@@ -3,9 +3,17 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TableRowLoader } from "@/components/LoadingSpinner";
 import { useAuth } from "@/contexts/auth-context";
 import { useWaitingFlags } from "@/hooks/useWaitingFlags";
-import { getDriverById as getDriverByUid, getStudentsByBusId } from "@/lib/dataService";
+import { cachedFetch, getDriverById as getDriverByUid, getStudentsByBusId } from "@/lib/dataService";
 import { safeImageSrc } from "@/lib/security/url-sanitizer";
 import {
   CheckCircle,
@@ -130,15 +138,20 @@ export default function DriverStudentsPage() {
       if (!currentUser?.uid) return;
 
       try {
-        const token = await currentUser.getIdToken();
-        const manifestRes = await fetch('/api/driver/students', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }).catch(() => null);
-
-        let manifestData: any = null;
-        if (manifestRes && manifestRes.ok) {
-          manifestData = await manifestRes.json();
-        }
+        const manifestData = await cachedFetch(
+          `driver_students_${currentUser.uid}`,
+          async () => {
+            const token = await currentUser.getIdToken();
+            const manifestRes = await fetch('/api/driver/students', {
+              headers: { 'Authorization': `Bearer ${token}` }
+            }).catch(() => null);
+            if (manifestRes && manifestRes.ok) {
+              return await manifestRes.json();
+            }
+            return null;
+          },
+          24 * 60 * 60 * 1000
+        );
 
         let driver: any = null;
         let busStudents: any[] = [];
@@ -230,6 +243,16 @@ export default function DriverStudentsPage() {
     return matchesSearch && matchesShift;
   });
 
+  const morningCount = students.filter(s => {
+    const shift = (s.shift || s.assignedShift || s.busShift || '').toLowerCase();
+    return shift.includes('morning') || shift === 'both';
+  }).length;
+
+  const eveningCount = students.filter(s => {
+    const shift = (s.shift || s.assignedShift || s.busShift || '').toLowerCase();
+    return shift.includes('evening') || shift === 'both';
+  }).length;
+
   if (loading && !driverData && students.length === 0) {
     return (
       <div className="flex-1 pb-24 max-w-4xl mx-auto px-4 pt-4 sm:pt-6 space-y-4 animate-pulse">
@@ -301,77 +324,59 @@ export default function DriverStudentsPage() {
           </div>
         )}
 
-        {/* Search Bar - Directly on Page */}
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            placeholder="Search by student name or ID..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 h-11 rounded-2xl border-gray-200/80 dark:border-white/10 bg-white/80 dark:bg-[#12141c]/80 backdrop-blur-md text-sm shadow-sm"
-          />
-        </div>
-
-        {/* Shift Filter Pills - Directly on Page */}
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShiftFilter("all")}
-              className={`text-xs font-semibold h-8 rounded-xl px-3 transition-all ${
-                shiftFilter === "all"
-                  ? "bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
-                  : "bg-white/80 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10"
-              }`}
-            >
-              All Shifts ({students.length})
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShiftFilter("morning")}
-              className={`text-xs font-semibold h-8 rounded-xl px-3 transition-all ${
-                shiftFilter === "morning"
-                  ? "bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
-                  : "bg-white/80 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10"
-              }`}
-            >
-              Morning
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShiftFilter("evening")}
-              className={`text-xs font-semibold h-8 rounded-xl px-3 transition-all ${
-                shiftFilter === "evening"
-                  ? "bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
-                  : "bg-white/80 dark:bg-white/[0.04] text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10"
-              }`}
-            >
-              Evening
-            </Button>
+        {/* Compact Search Bar & Theme-Aware Shift Filter Dropdown */}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="relative flex-1 min-w-[180px] max-w-xs sm:max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+            <Input
+              placeholder="Search name or ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 pr-8 h-10 rounded-xl border-gray-200/80 dark:border-white/10 bg-white/80 dark:bg-[#12141c]/80 backdrop-blur-md text-sm shadow-sm"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchTerm("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-0.5"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          {(shiftFilter !== "all" || searchTerm) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setShiftFilter("all");
-                setSearchTerm("");
-              }}
-              className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20"
-            >
-              <X className="h-3.5 w-3.5 mr-1" />
-              Reset Filters
-            </Button>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            <Select value={shiftFilter} onValueChange={setShiftFilter}>
+              <SelectTrigger
+                aria-label="Filter by shift"
+                className="w-[155px] sm:w-[175px] h-10 rounded-xl border-gray-200/80 dark:border-white/10 bg-white/80 dark:bg-[#12141c]/80 backdrop-blur-md text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-100 shadow-sm"
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <Filter className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <SelectValue placeholder="All Shifts" />
+                </div>
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-gray-200 dark:border-white/10 bg-white dark:bg-[#12141c] text-gray-900 dark:text-gray-100 shadow-xl">
+                <SelectItem value="all" className="text-xs sm:text-sm cursor-pointer">
+                  All Shifts ({students.length})
+                </SelectItem>
+                <SelectItem value="morning" className="text-xs sm:text-sm cursor-pointer">
+                  Morning ({morningCount})
+                </SelectItem>
+                <SelectItem value="evening" className="text-xs sm:text-sm cursor-pointer">
+                  Evening ({eveningCount})
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {/* Student Cards - Directly on Page, One-by-One Full Width */}
         <div className="space-y-3 pt-1">
-          {filteredStudents.length === 0 ? (
+          {loading ? (
+            <TableRowLoader rows={6} />
+          ) : filteredStudents.length === 0 ? (
             <div className="rounded-2xl border border-gray-200/60 dark:border-white/10 bg-white/70 dark:bg-[#12141c]/80 backdrop-blur-md p-10 text-center">
               <Users className="h-12 w-12 text-gray-400 dark:text-gray-600 mx-auto mb-3 opacity-60" />
               <h3 className="text-base font-bold text-gray-900 dark:text-white">No Students Found</h3>
@@ -385,13 +390,13 @@ export default function DriverStudentsPage() {
             filteredStudents.map((student) => (
               <div
                 key={student.uid}
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 90px' }}
-                className="w-full rounded-2xl border border-gray-200/60 dark:border-white/10 bg-white/70 dark:bg-[#12141c]/80 backdrop-blur-md p-3.5 sm:p-4 hover:border-blue-500/30 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
-                onClick={() => router.push(`/driver/students/${student.uid}`)}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 80px' }}
+                className="w-full rounded-2xl border border-gray-200/60 dark:border-white/10 bg-white/70 dark:bg-[#12141c]/80 backdrop-blur-md p-3.5 sm:p-4 hover:border-blue-500/30 transition-all cursor-pointer flex items-center justify-between gap-3 shadow-sm"
+                onClick={() => router.push(`/driver/students/${encodeURIComponent(student.uid || student.id)}`)}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <StudentImage
-                    src={student.profilePicture}
+                    src={student.profilePhotoUrl || student.profilePicture || student.photoUrl}
                     alt={student.fullName || student.name || "Student"}
                     size={46}
                     className="rounded-full border border-gray-200/80 dark:border-white/10"
@@ -401,41 +406,17 @@ export default function DriverStudentsPage() {
                       <h3 className="font-bold text-sm sm:text-base text-gray-900 dark:text-white truncate">
                         {student.fullName || student.name || "Student"}
                       </h3>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 shrink-0">
                         {student.shift || student.assignedShift || "Morning"}
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate mt-0.5">
-                      ID: {student.enrollmentId || student.studentId || "N/A"} • {student.faculty || student.department || student.pickupStop || "Assigned Route"}
+                      ID: {student.enrollmentId || student.studentId || "N/A"}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-white/5">
-                  {student.phone || student.phoneNumber ? (
-                    <a
-                      href={'tel:' + (student.phone || student.phoneNumber)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-1.5 rounded-xl bg-gray-100/80 dark:bg-white/5 font-medium"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                      <span>{student.phone || student.phoneNumber}</span>
-                    </a>
-                  ) : null}
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs font-semibold h-8 rounded-xl px-3 border-gray-200/80 dark:border-white/10 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/driver/students/${student.uid}`);
-                    }}
-                  >
-                    <span>View Profile</span>
-                    <ChevronRight className="h-3.5 w-3.5 ml-1" />
-                  </Button>
-                </div>
+                <ChevronRight className="h-5 w-5 text-gray-400 dark:text-gray-500 shrink-0" />
               </div>
             ))
           )}

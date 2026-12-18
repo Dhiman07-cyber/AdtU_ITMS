@@ -126,14 +126,15 @@ export { isMatchingBusId } from '@/lib/utils';
  * Clear process-local GPS state for a bus and also evict from Redis.
  * Called when a trip ends to reset the guard for the next trip.
  */
-export function clearInMemoryLastLocation(busId: string): void {
+export async function clearInMemoryLastLocation(busId: string, tripId?: string): Promise<void> {
   if (!busId) return;
   for (const id of getBusIdVariations(busId)) {
+    if (tripId && inMemoryLastLocations.get(id)?.tripId !== tripId) continue;
     inMemoryLastLocations.delete(id);
     inMemoryLastRawTs.delete(id);
   }
   // Best-effort Redis eviction — does not block the caller.
-  clearGpsState(busId).catch(() => { /* ignore */ });
+  await clearGpsState(busId, tripId).catch(() => { /* ignore */ });
 }
 
 /**
@@ -246,6 +247,7 @@ export async function processLocationUpdate(raw: LocationUpdate): Promise<Pipeli
     normalized.speed,
     normalized.heading,
     normalized.accuracy,
+    normalized.tripId,
   );
 
   if (guardResult !== 'ok') {
@@ -274,6 +276,7 @@ export async function processLocationUpdate(raw: LocationUpdate): Promise<Pipeli
   // Keep the process-local cache in sync so getLastLocationForBus() returns
   // a fresh value for the WS server fallback and trip-status DB readers.
   inMemoryLastLocations.set(normalized.busId, {
+    tripId: normalized.tripId,
     lat: normalized.lat,
     lng: normalized.lng,
     timestamp: normalized.timestamp.toISOString(),

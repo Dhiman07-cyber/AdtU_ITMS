@@ -3,6 +3,7 @@ import { invalidateActiveTripCache } from '@/domains/gps/services/gps-persistenc
 import { adminAuth } from '@/lib/firebase-admin';
 import { withSecurity } from '@/lib/security/api-security';
 import { invalidateDriverStatusCache } from '@/lib/security/driver-status';
+import { requireModeratorPermission } from '@/lib/security/moderator-permissions';
 import { invalidateCachedRole } from '@/lib/security/role-cache';
 import { invalidateCachedDeviceSession } from '@/lib/services/device-session-cache';
 import { UIDSchema, validateInput } from '@/lib/security/validation-schemas';
@@ -21,6 +22,9 @@ const DriverStatusSchema = z.object({
 export const PATCH = withSecurity(
   async (request, { auth, body, requestId }) => {
     try {
+      const permissionDenied = await requireModeratorPermission(auth, 'drivers', 'canRevoke', requestId);
+      if (permissionDenied) return permissionDenied;
+
       const url = new URL(request.url);
       const pathParts = url.pathname.split('/');
       // /api/drivers/[id]/status -> pathParts[length - 2] is [id]
@@ -98,6 +102,6 @@ export const PATCH = withSecurity(
     }
   },
   {
-    requiredRoles: ['admin'],
+    requiredRoles: ['admin', 'moderator'],
   }
 );

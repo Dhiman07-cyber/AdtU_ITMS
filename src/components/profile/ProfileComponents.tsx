@@ -86,6 +86,10 @@ interface ProfileHeaderCardProps {
   email: string;
   profilePhotoUrl?: string;
   roleBadgeColor?: string;
+  bannerClassName?: string;
+  bannerOverlayClassName?: string;
+  mobileGlowClassName?: string;
+  mobileRoleBadgeClassName?: string;
   quickStats?: QuickStat[];
   actions?: ReactNode;
   statusBadge?: ReactNode;
@@ -99,6 +103,10 @@ export function ProfileHeaderCard({
   email,
   profilePhotoUrl,
   roleBadgeColor = 'bg-blue-600',
+  bannerClassName = 'bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600',
+  bannerOverlayClassName = 'bg-gradient-to-r from-blue-700/90 via-purple-700/90 to-pink-700/90',
+  mobileGlowClassName = 'bg-gradient-to-r from-blue-400/30 via-purple-400/30 to-pink-400/30',
+  mobileRoleBadgeClassName = 'bg-purple-600 hover:bg-purple-700',
   quickStats = [],
   actions,
   statusBadge,
@@ -117,8 +125,8 @@ export function ProfileHeaderCard({
       {/* Mobile Layout */}
       <div className="md:hidden block">
         {/* Banner Gradient - Cover Style */}
-        <div className="h-24 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 relative -mx-6 -mt-6">
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-700/90 via-purple-700/90 to-pink-700/90" />
+        <div className={`h-24 relative -mx-6 -mt-6 ${bannerClassName}`}>
+          <div className={`absolute inset-0 ${bannerOverlayClassName}`} />
           <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-white/5" />
         </div>
 
@@ -127,23 +135,23 @@ export function ProfileHeaderCard({
           {/* Avatar Area */}
           <div className="relative mb-3">
             {/* Glow effect */}
-            <div className="absolute inset-0 bg-gradient-to-r from-blue-400/30 via-purple-400/30 to-pink-400/30 rounded-full blur-lg scale-110"></div>
+            <div className={`absolute inset-0 rounded-full blur-lg scale-110 ${mobileGlowClassName}`}></div>
 
             <Avatar className="relative h-24 w-24 border-4 border-white dark:border-gray-900 shadow-2xl">
               <AvatarImage
-                src={safeImageSrc(profilePhotoUrl)}
+                src={profilePhotoUrl ? (safeImageSrc(profilePhotoUrl, '') || undefined) : undefined}
                 alt={name}
                 className="object-cover"
                 style={{ objectFit: 'cover' }}
               />
-              <AvatarFallback className="text-2xl font-bold bg-gradient-to-br from-blue-600 to-purple-600 text-white">
+              <AvatarFallback className="text-2xl font-bold bg-gradient-to-br from-sky-600 to-teal-600 text-white">
                 {initials}
               </AvatarFallback>
             </Avatar>
 
             {/* Role Badge - Centered below avatar */}
             <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-10 w-full flex justify-center">
-              <Badge className="bg-purple-600 hover:bg-purple-700 text-white border-2 border-white dark:border-gray-900 shadow-md text-xs font-medium px-3 py-0.5 rounded-full whitespace-nowrap">
+              <Badge className={`${mobileRoleBadgeClassName} text-white border-2 border-white dark:border-gray-900 shadow-md text-xs font-medium px-3 py-0.5 rounded-full whitespace-nowrap`}>
                 {role.charAt(0).toUpperCase() + role.slice(1)}
               </Badge>
             </div>
@@ -182,14 +190,14 @@ export function ProfileHeaderCard({
       </div>
 
       {/* Desktop Layout - Horizontal (Preserved) */}
-      <div className="hidden md:block bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 relative -m-6 mb-0">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-700/90 via-purple-700/90 to-pink-700/90" />
+      <div className={`hidden md:block relative -m-6 mb-0 ${bannerClassName}`}>
+        <div className={`absolute inset-0 ${bannerOverlayClassName}`} />
         <div className="relative p-6 pt-8 flex items-center gap-6">
           {/* Avatar */}
           <div className="relative ml-6">
             <Avatar className="h-24 w-24 border-4 border-white/30 shadow-xl">
               <AvatarImage
-                src={safeImageSrc(profilePhotoUrl)}
+                src={profilePhotoUrl ? (safeImageSrc(profilePhotoUrl, '') || undefined) : undefined}
                 alt={name}
                 className="object-cover"
                 style={{ objectFit: 'cover' }}

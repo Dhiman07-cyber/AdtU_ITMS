@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
 
     // Driver access check: drivers may only view students assigned to a bus
-    // on which they currently hold a non-expired active trip (F-PRV-01).
+    // on which they hold an active trip OR are assigned as primary driver (F-PRV-01).
     if (auth.role === 'driver') {
       const studentBusId = student.busId || (student as any).bus_id;
       if (!studentBusId) {
@@ -37,6 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       }
       const supabase = getSupabaseServer();
       const busVariations = getBusIdVariations(studentBusId);
+
+      // Tier 1: Check active_trips for on-duty live trip
       const { data: activeTrip } = await supabase
         .from('active_trips')
         .select('trip_id')
@@ -45,7 +47,33 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         .eq('status', 'active')
         .gt('expires_at', new Date().toISOString())
         .maybeSingle();
-      if (!activeTrip) {
+
+      let isAuthorizedDriver = Boolean(activeTrip);
+
+      // Tier 2: Off-duty primary bus fallback (matches /api/driver/students)
+      if (!isAuthorizedDriver) {
+        const { data: driverProfile } = await supabase
+          .from('driver_profiles')
+          .select('bus_id')
+          .eq('uid', auth.uid)
+          .maybeSingle();
+
+        if (driverProfile?.bus_id && busVariations.includes(driverProfile.bus_id)) {
+          isAuthorizedDriver = true;
+        } else {
+          const { data: primaryBus } = await supabase
+            .from('buses')
+            .select('id')
+            .in('id', busVariations)
+            .or(`primary_driver_uid.eq.${auth.uid},driver_uid.eq.${auth.uid}`)
+            .maybeSingle();
+          if (primaryBus) {
+            isAuthorizedDriver = true;
+          }
+        }
+      }
+
+      if (!isAuthorizedDriver) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
 

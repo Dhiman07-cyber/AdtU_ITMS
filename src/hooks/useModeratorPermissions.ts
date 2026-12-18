@@ -18,12 +18,14 @@ interface UseModeratorPermissionsReturn {
     canStudentAdd: boolean;
     canStudentEdit: boolean;
     canStudentDelete: boolean;
+    canStudentRevoke: boolean;
     canStudentReassign: boolean;
 
     canDriverView: boolean;
     canDriverAdd: boolean;
     canDriverEdit: boolean;
     canDriverDelete: boolean;
+    canDriverRevoke: boolean;
     canDriverReassign: boolean;
 
     canBusView: boolean;
@@ -201,6 +203,7 @@ export function useModeratorPermissions(): UseModeratorPermissionsReturn {
         canStudentAdd: permissions.students.canAdd,
         canStudentEdit: permissions.students.canEdit,
         canStudentDelete: permissions.students.canDelete,
+        canStudentRevoke: Boolean(permissions.students.canRevoke),
         canStudentReassign: permissions.students.canReassign,
 
         // Driver
@@ -208,6 +211,7 @@ export function useModeratorPermissions(): UseModeratorPermissionsReturn {
         canDriverAdd: permissions.drivers.canAdd,
         canDriverEdit: permissions.drivers.canEdit,
         canDriverDelete: permissions.drivers.canDelete,
+        canDriverRevoke: Boolean(permissions.drivers.canRevoke),
         canDriverReassign: permissions.drivers.canReassign,
 
         // Bus

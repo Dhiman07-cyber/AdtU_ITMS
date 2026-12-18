@@ -47,8 +47,7 @@ export function FCMTokenManager() {
 
       // 2. Check/request notification permission
       if (Notification.permission === 'denied') {
-        console.error('❌ [FCMTokenManager] Notification permission is DENIED by the browser. '
-          + 'Students must allow notifications in browser settings. FCM tokens cannot be saved.');
+        console.debug('[FCMTokenManager] Notification permission is denied by browser; skipping FCM token registration.');
         return;
       }
       const hasPermission = await requestNotificationPermission();
@@ -236,42 +235,5 @@ export function FCMTokenManager() {
     }
   };
 
-  return (
-    <>
-      {showPromptBanner && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 p-4 bg-gray-900 text-white rounded-2xl shadow-2xl border border-gray-800 flex flex-col gap-3 animate-in slide-in-from-bottom duration-300">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="text-2xl">🚌</span>
-              <div>
-                <h4 className="font-semibold text-sm">Enable Trip Notifications</h4>
-                <p className="text-xs text-gray-300">Get instant alerts on your phone when your bus starts its journey.</p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowPromptBanner(false)}
-              className="text-gray-400 hover:text-white p-1 text-xs"
-              aria-label="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              onClick={() => setShowPromptBanner(false)}
-              className="px-3 py-1.5 text-xs text-gray-400 hover:text-white rounded-lg transition-colors"
-            >
-              Later
-            </button>
-            <button
-              onClick={handleEnableNotifications}
-              className="px-4 py-1.5 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-gray-950 rounded-lg transition-colors shadow-sm"
-            >
-              Enable Notifications
-            </button>
-          </div>
-        </div>
-      )}
-    </>
-  );
+  return null;
 }

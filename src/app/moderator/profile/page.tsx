@@ -20,7 +20,7 @@ import {
 	Calendar,
 	Camera,
 	Clock,
-	Hash,
+	IdCard,
 	Mail,Phone,
 	Shield,
 	User
@@ -58,7 +58,11 @@ export default function ModeratorProfilePage() {
         if (!data) {
           setNotFound(true);
         } else {
-          setProfile(data as ModeratorProfile);
+          const resolvedPhoto =
+            data.profilePhotoUrl ||
+            userData?.profilePhotoUrl ||
+            undefined;
+          setProfile({ ...(data as ModeratorProfile), profilePhotoUrl: resolvedPhoto });
         }
       } catch (err) {
         console.error('Error fetching profile:', err);
@@ -141,6 +145,8 @@ export default function ModeratorProfilePage() {
       <Button
         onClick={() => setShowProfileUpdateModal(true)}
         variant="outline"
+        size="sm"
+        className="bg-white/90 hover:bg-white text-slate-800 border-white/70 shadow-sm dark:bg-white/15 dark:hover:bg-white/25 dark:text-white dark:border-white/25 backdrop-blur-sm"
       >
         <Camera className="h-4 w-4 mr-1" />
         Edit Photo
@@ -148,6 +154,8 @@ export default function ModeratorProfilePage() {
       <Button
         onClick={() => router.push('/moderator')}
         variant="outline"
+        size="sm"
+        className="bg-white/90 hover:bg-white text-slate-800 border-white/70 shadow-sm dark:bg-white/15 dark:hover:bg-white/25 dark:text-white dark:border-white/25 backdrop-blur-sm"
       >
         Back to Dashboard
       </Button>
@@ -168,6 +176,10 @@ export default function ModeratorProfilePage() {
                 email={profile.email}
                 profilePhotoUrl={profile.profilePhotoUrl}
                 roleBadgeColor="bg-orange-600"
+                bannerClassName="bg-gradient-to-r from-sky-600 via-blue-600 to-teal-600 dark:from-blue-600 dark:via-purple-600 dark:to-pink-600"
+                bannerOverlayClassName="bg-gradient-to-r from-sky-700/90 via-blue-700/90 to-teal-700/90 dark:from-blue-700/90 dark:via-purple-700/90 dark:to-pink-700/90"
+                mobileGlowClassName="bg-gradient-to-r from-sky-400/30 via-blue-400/30 to-teal-400/30 dark:from-blue-400/30 dark:via-purple-400/30 dark:to-pink-400/30"
+                mobileRoleBadgeClassName="bg-sky-600 hover:bg-sky-700 dark:bg-purple-600 dark:hover:bg-purple-700"
                 quickStats={quickStats}
                 actions={headerActions}
               />
@@ -177,9 +189,9 @@ export default function ModeratorProfilePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 px-2 sm:px-0">
 
               {/* Personal Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
                 {/* Vibrant Orange-Red Header */}
-                <div className="bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 relative -m-6 mb-0">
+                <div className="bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-orange-600/90 via-red-600/90 to-pink-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
@@ -204,10 +216,10 @@ export default function ModeratorProfilePage() {
               </Card>
 
               {/* Moderator Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
-                {/* Vibrant Purple Header */}
-                <div className="bg-gradient-to-r from-purple-500 via-indigo-500 to-blue-500 relative -m-6 mb-0">
-                  <div className="absolute inset-0 bg-gradient-to-r from-purple-600/90 via-indigo-600/90 to-blue-600/90" />
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
+                {/* Light: Crisp Teal-Cyan Header (No purple); Dark: Preserved */}
+                <div className="bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500 dark:from-purple-500 dark:via-indigo-500 dark:to-blue-500 relative">
+                  <div className="absolute inset-0 bg-gradient-to-r from-teal-600/90 via-emerald-600/90 to-cyan-600/90 dark:from-purple-600/90 dark:via-indigo-600/90 dark:to-blue-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
                       <div className="p-2 sm:p-3 rounded-xl bg-white/20 backdrop-blur-sm shadow-lg">
@@ -230,34 +242,11 @@ export default function ModeratorProfilePage() {
                 </CardContent>
               </Card>
 
-              {/* Account Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
-                {/* Vibrant Green Header */}
-                <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500 relative -m-6 mb-0">
-                  <div className="absolute inset-0 bg-gradient-to-r from-green-600/90 via-emerald-600/90 to-teal-600/90" />
-                  <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
-                    <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
-                      <div className="p-2 sm:p-3 rounded-xl bg-white/20 backdrop-blur-sm shadow-lg">
-                        <Shield className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg sm:text-xl font-bold text-white">Account Information</h3>
-                        <p className="text-xs sm:text-sm text-white/90 mt-1">Account details</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <CardContent className="p-4 sm:p-6 space-y-3 sm:space-y-4">
-                  <InfoRow label="Created At" value={formatDate(profile.createdAt)} icon={Calendar} />
-                  <InfoRow label="Last Updated" value={formatDate(profile.updatedAt)} icon={Calendar} />
-                </CardContent>
-              </Card>
-
-              {/* Quick Stats */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
-                {/* Vibrant Blue Header */}
-                <div className="bg-gradient-to-r from-blue-500 via-cyan-500 to-indigo-500 relative -m-6 mb-0">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-600/90 via-cyan-600/90 to-indigo-600/90" />
+              {/* Service Summary (Swapped before Account Information) */}
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
+                {/* Light: Sky-Blue Header; Dark: Preserved */}
+                <div className="bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-500 dark:from-blue-500 dark:via-cyan-500 dark:to-indigo-500 relative">
+                  <div className="absolute inset-0 bg-gradient-to-r from-sky-600/90 via-blue-600/90 to-cyan-600/90 dark:from-blue-600/90 dark:via-cyan-600/90 dark:to-indigo-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
                       <div className="p-2 sm:p-3 rounded-xl bg-white/20 backdrop-blur-sm shadow-lg">
@@ -298,23 +287,23 @@ export default function ModeratorProfilePage() {
                         </div>
                       </div>
                     </div>
-                    <div className="p-3 sm:p-4 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/30 dark:to-indigo-950/30 rounded-xl border border-purple-200 dark:border-purple-800 hover:shadow-md transition-shadow">
+                    <div className="p-3 sm:p-4 bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-purple-950/30 dark:to-indigo-950/30 rounded-xl border border-amber-200 dark:border-purple-800 hover:shadow-md transition-shadow">
                       <div className="flex items-center gap-2 sm:gap-3">
-                        <div className="p-1.5 sm:p-2 rounded-lg bg-purple-100 dark:bg-purple-900/50">
-                          <Building className="h-3 w-3 sm:h-4 sm:w-4 text-purple-600 dark:text-purple-400" />
+                        <div className="p-1.5 sm:p-2 rounded-lg bg-amber-100 dark:bg-purple-900/50">
+                          <Building className="h-3 w-3 sm:h-4 sm:w-4 text-amber-600 dark:text-purple-400" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs sm:text-sm font-bold text-purple-600 dark:text-purple-400 truncate">
+                          <div className="text-xs sm:text-sm font-bold text-amber-700 dark:text-purple-400 truncate">
                             Transportation
                           </div>
-                          <div className="text-[10px] sm:text-xs text-purple-700 dark:text-purple-300">Managing Team</div>
+                          <div className="text-[10px] sm:text-xs text-amber-800 dark:text-purple-300">Managing Team</div>
                         </div>
                       </div>
                     </div>
                     <div className="p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30 rounded-xl border border-blue-200 dark:border-blue-800 hover:shadow-md transition-shadow">
                       <div className="flex items-center gap-2 sm:gap-3">
                         <div className="p-1.5 sm:p-2 rounded-lg bg-blue-100 dark:bg-blue-900/50">
-                          <Hash className="h-3 w-3 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400" />
+                          <IdCard className="h-3 w-3 sm:h-4 sm:w-4 text-blue-600 dark:text-blue-400" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400 truncate">
@@ -325,6 +314,29 @@ export default function ModeratorProfilePage() {
                       </div>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+
+              {/* Account Information */}
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
+                {/* Vibrant Green Header */}
+                <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500 relative">
+                  <div className="absolute inset-0 bg-gradient-to-r from-green-600/90 via-emerald-600/90 to-teal-600/90" />
+                  <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
+                    <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
+                      <div className="p-2 sm:p-3 rounded-xl bg-white/20 backdrop-blur-sm shadow-lg">
+                        <Shield className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white">Account Information</h3>
+                        <p className="text-xs sm:text-sm text-white/90 mt-1">Account details</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <CardContent className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+                  <InfoRow label="Created At" value={formatDate(profile.createdAt)} icon={Calendar} />
+                  <InfoRow label="Last Updated" value={formatDate(profile.updatedAt)} icon={Calendar} />
                 </CardContent>
               </Card>
             </div>

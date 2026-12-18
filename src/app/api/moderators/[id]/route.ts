@@ -48,8 +48,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
 
     // Format the joining date to ensure it's in YYYY-MM-DD format
+    // Fall back to createdAt if an explicit joiningDate/joinDate wasn't persisted
     let formattedJoiningDate = '';
-    const joiningDateValue = modData.joiningDate || modData.joinDate;
+    const joiningDateValue = modData.joiningDate || modData.joinDate || modData.createdAt;
     if (joiningDateValue) {
       if (typeof joiningDateValue === 'string') {
         formattedJoiningDate = joiningDateValue;
@@ -77,6 +78,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       aadharNumber: isSelfOrAdmin ? (modData.aadharNumber || '') : '',
       employeeId: isSelfOrAdmin ? (modData.employeeId || '') : '',
       createdAt: modData.createdAt || '',
+      updatedAt: modData.updatedAt || modData.createdAt || '',
     };
 
     return NextResponse.json(moderator);

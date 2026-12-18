@@ -52,4 +52,14 @@ describe('Optimization 4: Positive Trip Lock & Device Session Coalescing', () =>
 
     expect(getPositiveTripLock('driver_01', 'bus_04')).toBeNull();
   });
+  it('preserves a replacement trip when earlier cleanup arrives late', () => {
+    setActiveTripCache('bus_04', {
+      tripId: 'replacement', driverId: 'driver_01', expiresAtMs: Date.now() + 600_000,
+    });
+    invalidateActiveTripCache('bus_04', 'driver_01', 'ended-trip');
+    expect(getPositiveTripLock('driver_01', 'bus_04')?.tripId).toBe('replacement');
+    invalidateActiveTripCache('bus_04', 'driver_01', 'replacement');
+    expect(getPositiveTripLock('driver_01', 'bus_04')).toBeNull();
+  });
+
 });

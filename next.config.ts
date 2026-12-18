@@ -89,6 +89,11 @@ const nextConfig: NextConfig = {
     // optimizeCss: true,
     // Optimize font loading
     optimizeServerReact: true,
+    // Client-side Router Cache staleTimes for instant page-to-page back/forth visits
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
 
   // Turbopack configuration (moved from experimental.turbo)

@@ -18,12 +18,12 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     // Determine environment (production deployment on Vercel vs development/testing/preview)
     const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NEXT_PUBLIC_VERCEL_ENV === 'production';
 
-    const displayName = isProduction ? `${appName} - Live Tracking` : `${appName} [DEV]`;
-    const displayShortName = isProduction ? shortName : `${shortName} (DEV)`;
+    const displayName = isProduction ? 'ADTU ITMS' : 'ITMS Dev';
+    const displayShortName = isProduction ? 'ADTU ITMS' : 'ITMS Dev';
 
-    const icon512Png = isProduction ? '/icons/icon-512x512.png' : '/icons/icon-dev-512x512.png';
-    const icon192Png = isProduction ? '/icons/icon-192x192.png' : '/icons/icon-dev-192x192.png';
-    const iconSvg = isProduction ? '/icons/icon-192x192.svg' : '/icons/icon-dev-192x192.svg';
+    const icon512Png = isProduction ? '/icons/adtu-itms-512.png' : '/icons/icon-dev-512x512.png';
+    const icon192Png = isProduction ? '/adtu-itms-logo.png' : '/icons/icon-dev-192x192.png';
+    const iconSvg = isProduction ? '/icons/adtu-itms-512.png' : '/icons/icon-dev-192x192.svg';
 
     return {
         name: displayName,

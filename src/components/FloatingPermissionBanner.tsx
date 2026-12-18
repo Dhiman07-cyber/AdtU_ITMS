@@ -12,17 +12,7 @@ export default function FloatingPermissionBanner() {
 
   const [notificationState, setNotificationState] = useState<NotificationPermission | 'unsupported'>('granted');
   const [geoState, setGeoState] = useState<PermissionState | 'unsupported'>('granted');
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return (
-        localStorage.getItem('itms_perm_banner_dismissed') === 'true' ||
-        localStorage.getItem('itms_perm_banner_handled') === 'true'
-      );
-    } catch {
-      return false;
-    }
-  });
+  const [dismissed, setDismissed] = useState<boolean>(false);
   const [requesting, setRequesting] = useState(false);
   const [showBlockedGuide, setShowBlockedGuide] = useState(false);
 
@@ -57,21 +47,7 @@ export default function FloatingPermissionBanner() {
 
   useEffect(() => {
     checkStatus();
-    if (typeof window !== 'undefined' && currentUser?.uid) {
-      try {
-        const isDismissed =
-          localStorage.getItem('itms_perm_banner_dismissed') === 'true' ||
-          localStorage.getItem('itms_perm_banner_handled') === 'true' ||
-          localStorage.getItem(`itms_perm_banner_dismissed_${currentUser.uid}`) === 'true' ||
-          localStorage.getItem(`itms_perm_banner_handled_${currentUser.uid}`) === 'true';
-        if (isDismissed) {
-          setDismissed(true);
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [checkStatus, currentUser?.uid]);
+  }, [checkStatus]);
 
   // Don't render on public landing / login / legal pages
   const isPublicPage = pathname === '/' || pathname === '/login' || pathname?.startsWith('/(marketing)');
@@ -89,7 +65,7 @@ export default function FloatingPermissionBanner() {
     geoState === 'granted' || geoState === 'unsupported';
 
   // If all permissions are already granted, never show the banner
-  if (isNotificationSatisfied && isGeoSatisfied) return null;
+  if (isGeoSatisfied && (isNotificationSatisfied || notificationState === 'denied')) return null;
 
   // If user has already dismissed or handled this prompt, never show it again (native mobile app behavior)
   if (dismissed) return null;
@@ -98,14 +74,6 @@ export default function FloatingPermissionBanner() {
 
   const handleDismiss = () => {
     setDismissed(true);
-    try {
-      localStorage.setItem('itms_perm_banner_dismissed', 'true');
-      if (currentUser?.uid) {
-        localStorage.setItem(`itms_perm_banner_dismissed_${currentUser.uid}`, 'true');
-      }
-    } catch {
-      /* ignore */
-    }
   };
 
   const handleAllowPermissions = async () => {
@@ -175,80 +143,59 @@ export default function FloatingPermissionBanner() {
   return (
     <div
       id="floating-permission-banner"
-      className="fixed left-3 right-3 sm:left-6 sm:right-6 md:left-auto md:right-6 max-w-lg z-[10000] pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-bottom-5"
-      style={{
-        // On mobile, straddles the bottom navigation bar (half above, half below the top edge of navbar)
-        bottom: 'calc(28px + env(safe-area-inset-bottom, 0px))',
-      }}
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs pointer-events-auto animate-in fade-in duration-200"
       suppressHydrationWarning
     >
-      <div className="relative overflow-hidden rounded-2xl bg-zinc-950/95 dark:bg-zinc-900/95 border border-blue-500/40 shadow-2xl shadow-blue-950/50 backdrop-blur-xl p-3.5 sm:p-4 text-white">
-        {/* Ambient Top Glow */}
-        <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-48 h-10 bg-blue-500/20 rounded-full blur-xl pointer-events-none" />
-
-        <div className="flex items-start gap-3">
-          {/* Icon Badge */}
-          <div className="flex-shrink-0 mt-0.5 p-2 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-md shadow-blue-500/30 text-white">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-slate-900 dark:text-white">
+        <div className="flex flex-col items-center text-center">
+          {/* Icon Badge Above */}
+          <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 mb-4">
             {role === 'driver' ? (
-              <MapPin className="h-4 w-4" />
+              <MapPin className="h-6 w-6" />
             ) : (
-              <Bell className="h-4 w-4" />
+              <Bell className="h-6 w-6" />
             )}
           </div>
 
-          {/* Body Content */}
-          <div className="flex-1 min-w-0 pr-6">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold tracking-tight text-white uppercase">
-                {currentCopy.title}
-              </span>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                Recommended
-              </span>
-            </div>
+          {/* Body Content Below */}
+          <h3 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+            {currentCopy.title}
+          </h3>
 
-            <p className="mt-1 text-[11px] sm:text-xs text-zinc-300 leading-relaxed">
-              {currentCopy.description}
-            </p>
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs">
+            {currentCopy.description}
+          </p>
 
-            {/* Blocked Guide helper if user previously blocked permissions */}
-            {(isBlocked || showBlockedGuide) && (
-              <p className="mt-2 text-[11px] text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-lg p-2 leading-tight">
-                🔒 Permissions are currently blocked in your browser. Tap the lock/tune icon in your address bar to toggle <strong>Location</strong> and <strong>Notifications</strong> to <em>Allow</em>, then refresh.
-              </p>
-            )}
+          {/* Actions */}
+          <div className="mt-5 flex flex-col gap-2 w-full">
+            <Button
+              size="sm"
+              onClick={handleAllowPermissions}
+              disabled={requesting}
+              className="w-full h-9 px-4 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm rounded-xl"
+            >
+              {requesting ? "Requesting..." : "Allow Permissions"}
+            </Button>
 
-            {/* Actions */}
-            <div className="mt-3 flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleAllowPermissions}
-                disabled={requesting}
-                className="h-8 px-3.5 text-xs font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-600/30 rounded-xl"
-              >
-                {requesting ? "Requesting..." : "Allow Permissions"}
-              </Button>
-
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleDismiss}
-                className="h-8 px-2.5 text-xs text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl"
-              >
-                Later
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleDismiss}
+              className="w-full h-9 px-4 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800/50 rounded-xl"
+            >
+              Later
+            </Button>
           </div>
+        </div>
 
           {/* Close / Dismiss Cross */}
           <button
             onClick={handleDismiss}
-            className="absolute top-2.5 right-2.5 p-1 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 transition-colors"
+            className="absolute top-2.5 right-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800/80 transition-colors"
             aria-label="Dismiss permission prompt"
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
       </div>
     </div>
   );

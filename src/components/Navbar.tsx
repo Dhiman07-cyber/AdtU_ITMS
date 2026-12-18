@@ -1,6 +1,5 @@
 "use client";
 
-import { CompactPingIndicator } from '@/components/PingIndicator';
 import { SignOutButton } from "@/components/signout-button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -73,6 +72,21 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
   const isAdminArea = pathname?.startsWith('/admin');
   const isModeratorArea = pathname?.startsWith('/moderator');
   const isMobileCapable = isAdminArea || isModeratorArea;
+
+  // Lock background page scroll when mobile hamburger menu is open
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+    };
+  }, [isMobileMenuOpen]);
 
   // Sync mobile menu state with the parent sidebar toggle if needed
   // However, the user wants to REPLACE the profile dropdown with this menu
@@ -192,9 +206,13 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-2.5">
-            <CompactPingIndicator />
-            <div className="hidden md:flex items-center">
+            <div className="hidden md:block">
               <ThemeToggle />
+            </div>
+            <div className="hidden md:flex items-center">
+              <div className="hidden md:block">
+              <ThemeToggle />
+            </div>
             </div>
 
             {userData?.role && (
@@ -302,7 +320,7 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
       {/* Full Width Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div
-          className="md:hidden fixed top-0 bottom-0 left-0 right-0 w-full h-[100dvh] min-h-[100dvh] max-h-[100dvh] z-[100000] overflow-hidden bg-white dark:bg-[#09090b] text-slate-900 dark:text-white flex flex-col shadow-2xl animate-page-enter"
+          className="md:hidden fixed inset-0 w-full h-[100dvh] z-[100000] overflow-hidden overscroll-contain bg-white dark:bg-[#09090b] text-slate-900 dark:text-white flex flex-col shadow-2xl"
         >
             {/* Profile Section - Prominent, larger header for all roles */}
             <div className="px-6 sm:px-7 py-6 sm:py-7 min-h-[135px] sm:min-h-[145px] border-b border-rose-100/80 dark:border-white/10 bg-rose-50/50 dark:bg-white/[0.04] relative shrink-0 flex items-center transition-colors">
@@ -321,14 +339,16 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                 <div className="relative flex-shrink-0">
                   <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-rose-500 via-rose-600 to-indigo-700 dark:from-blue-600 dark:via-blue-700 dark:to-indigo-800 p-[2.5px] shadow-xl border border-white/60 dark:border-white/15">
                     <div className="w-full h-full rounded-full bg-rose-50 dark:bg-blue-950 flex items-center justify-center overflow-hidden">
-                      {userData?.role !== 'admin' && (userData?.profilePhotoUrl || userData?.photoURL) ? (
+                      {userData?.role !== 'admin' && (userData?.profilePhotoUrl) && safeImageSrc(userData.profilePhotoUrl, '') ? (
                         <img
-                          src={safeImageSrc(userData.profilePhotoUrl || userData.photoURL)}
-                          alt={userData.fullName || userData.name || "Profile"}
+                          src={safeImageSrc(userData.profilePhotoUrl, '')}
+                          alt={userData?.fullName || userData?.name || "Profile"}
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <User className="h-8 w-8 text-rose-500 dark:text-blue-100" />
+                        <span className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-blue-100 select-none">
+                          {(userData?.fullName || userData?.name || googleName || 'U').trim().charAt(0).toUpperCase()}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -364,6 +384,9 @@ const Navbar = React.memo(function Navbar({ onMenuToggle, isSidebarOpen = false 
                   <div key={route.href}>
                     <Link
                       href={route.href}
+                      prefetch={true}
+                      onTouchStart={() => router.prefetch(route.href)}
+                      onPointerDown={() => router.prefetch(route.href)}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={cn(
                         "group flex items-center justify-between py-3.5 sm:py-4.5 px-5 sm:px-6 transition-colors duration-150",

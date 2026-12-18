@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowLoader } from '@/components/LoadingSpinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -470,12 +471,9 @@ export default function ModeratorFeedbackPage() {
                         </div>
                     )}
 
-                    {/* Loading State */}
+                    {/* Loading State - Row-wise skeleton (no spinner) */}
                     {loading && feedback.length === 0 && (
-                        <div className="flex-1 flex flex-col items-center justify-center py-16">
-                            <Loader2 className="h-10 w-10 animate-spin text-purple-600 dark:text-purple-500 mb-4" />
-                            <p className="text-slate-500 dark:text-gray-400 text-sm">Loading feedback...</p>
-                        </div>
+                        <TableRowLoader rows={6} />
                     )}
 
                     {/* Empty State */}

@@ -3,12 +3,40 @@
 import React, { useEffect, useState } from 'react';
 
 /**
- * Premium Page Content Loader
+ * Lightweight AdtU Logo Loader
+ * Core session / initial boot loading UI for ADTU ITMS
+ */
+export function AdtuLogoLoader({
+  size = "md",
+}: {
+  size?: "sm" | "md" | "lg";
+}) {
+  const sizeClass =
+    size === "sm"
+      ? "h-10 w-10"
+      : size === "lg"
+        ? "h-20 w-20 sm:h-24 sm:w-24"
+        : "h-14 w-14 sm:h-16 sm:w-16";
+
+  return (
+    <div className="relative flex items-center justify-center select-none" aria-label="Loading ADTU ITMS" role="status">
+      <img
+        src="/adtu-new-logo.svg"
+        alt="AdtU Logo"
+        width={64}
+        height={64}
+        decoding="async"
+        className={`${sizeClass} object-contain animate-pulse`}
+      />
+    </div>
+  );
+}
+
+/**
+ * Premium Page Content Loader (AdtU Logo Only)
  * Core loading UI for ADTU Bus Services
  */
 export function PremiumPageLoader({
-  message = "Loading experience...",
-  subMessage = "Optimizing your dashboard...",
   noWrapper = false,
   fullScreen = false,
   className = "",
@@ -38,22 +66,7 @@ export function PremiumPageLoader({
 
   if (timedOut && fallback) return <>{fallback}</>;
 
-  const content = (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <div className="relative">
-        <div className="pink-purple-spinner bg-dark-blue"></div>
-      </div>
-
-      <div className="space-y-2 z-10 w-full max-w-xl mt-1 px-4">
-        <h3 className="text-base sm:text-lg md:text-xl font-bold bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent tracking-tight leading-tight sm:whitespace-nowrap">
-          {message}
-        </h3>
-        <p className="text-[9px] sm:text-[10px] text-zinc-500 dark:text-zinc-500 font-black uppercase tracking-[0.2em] opacity-80 leading-relaxed sm:whitespace-nowrap">
-          {subMessage}
-        </p>
-      </div>
-    </div>
-  );
+  const content = <AdtuLogoLoader size="lg" />;
 
   if (noWrapper) return content;
 
@@ -61,11 +74,11 @@ export function PremiumPageLoader({
     <div
       className={`flex flex-col items-center justify-center w-full p-6 text-center relative overflow-hidden ${
         fullScreen
-          ? 'fixed inset-0 min-h-dvh bg-[#FFF6F3]/95 dark:bg-slate-950/80 backdrop-blur-sm z-50 text-slate-800 dark:text-white'
-          : 'min-h-[calc(100dvh-48px)] flex-grow bg-[#FFF6F3] dark:bg-transparent text-slate-800 dark:text-white'
+          ? 'fixed inset-0 min-h-dvh bg-[#FFF6F3] dark:bg-slate-950 z-50'
+          : 'min-h-[calc(100dvh-48px)] flex-grow bg-[#FFF6F3] dark:bg-transparent'
       } ${className}`}
     >
-      <div className="w-full flex flex-col items-center gap-5 mt-0 md:mt-[-10dvh] relative z-10">
+      <div className="w-full flex flex-col items-center justify-center relative z-10">
         {content}
       </div>
     </div>
@@ -148,18 +161,13 @@ export function MobileTypewriterLoader({
 /**
  * Full Screen Loading Overlay
  */
-export function FullScreenLoader({ message = "Please wait..." }: { message?: string }) {
+export function FullScreenLoader({ message: _message }: { message?: string }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs"
       data-nextjs-scroll-focus-boundary
     >
-      <div className="flex flex-col items-center gap-3 bg-white dark:bg-gray-900 p-6 sm:p-8 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700">
-        <div className="relative">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-gray-200 dark:border-gray-700 rounded-full animate-spin border-t-blue-600"></div>
-        </div>
-        <p className="text-base sm:text-lg font-semibold text-gray-800 dark:text-gray-200">{message}</p>
-      </div>
+      <AdtuLogoLoader size="lg" />
     </div>
   );
 }
@@ -228,13 +236,10 @@ export function MiniLoader({ className = "" }: { className?: string }) {
 /**
  * Page Content Loader
  */
-export function PageLoader({ message = "Please wait..." }: { message?: string }) {
+export function PageLoader({ message: _message }: { message?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-48px)] flex-grow gap-3 sm:gap-4 w-full">
-      <div className="relative">
-        <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-gray-200 dark:border-gray-700 rounded-full animate-spin border-t-blue-600"></div>
-      </div>
-      <p className="text-base sm:text-lg font-medium text-gray-700 dark:text-gray-300">{message}</p>
+    <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-48px)] flex-grow w-full">
+      <AdtuLogoLoader size="lg" />
     </div>
   );
 }
@@ -330,14 +335,108 @@ export function ModuleErrorFallback({
 }
 
 /**
+ * Unified Form Page Skeleton (Add / Edit / Update pages)
+ * Renders the exact form container structure immediately with row-wise field skeletons.
+ */
+export function FormPageSkeleton({
+  title,
+  subtitle,
+  rows = 5,
+}: {
+  title?: string;
+  subtitle?: string;
+  rows?: number;
+}) {
+  return (
+    <div className="itms-admin-form-container space-y-4">
+      <div className="itms-page-header-container">
+        <div className="flex justify-between items-center mb-4">
+          <div className="space-y-1.5">
+            {title ? (
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground leading-tight pb-1">
+                {title}
+              </h1>
+            ) : (
+              <div className="h-8 w-48 rounded-lg bg-slate-200 dark:bg-zinc-800 animate-pulse" />
+            )}
+            {subtitle ? (
+              <p className="text-muted-foreground text-xs sm:text-sm">{subtitle}</p>
+            ) : (
+              <div className="h-4 w-64 rounded bg-slate-200/70 dark:bg-zinc-800/60 animate-pulse" />
+            )}
+          </div>
+          <div className="h-8 w-20 rounded-lg bg-slate-200 dark:bg-zinc-800 animate-pulse" />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#0E0F12]/90 p-5 sm:p-8 space-y-5 shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+          {Array.from({ length: rows * 2 }).map((_, i) => (
+            <div key={i} className="space-y-2 animate-pulse">
+              <div className="h-3.5 w-24 rounded bg-slate-200/80 dark:bg-zinc-800/80" />
+              <div className="h-10 w-full rounded-lg bg-slate-200/50 dark:bg-zinc-900/80 border border-slate-200/60 dark:border-zinc-800/60" />
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-end gap-3 pt-4 border-t border-slate-200/60 dark:border-zinc-800/60">
+          <div className="h-9 w-24 rounded-lg bg-slate-200 dark:bg-zinc-800 animate-pulse" />
+          <div className="h-9 w-32 rounded-lg bg-slate-200 dark:bg-zinc-800 animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Unified List Page Skeleton (Feedback, Notifications, Applications, Tables)
+ * Renders header + filter bar + row-wise skeletons.
+ */
+export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="itms-admin-container space-y-5 pb-16">
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-2 animate-pulse">
+          <div className="h-8 w-52 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
+          <div className="h-4 w-72 rounded bg-slate-200/70 dark:bg-zinc-800/50" />
+        </div>
+        <div className="hidden sm:flex gap-2 animate-pulse">
+          <div className="h-9 w-24 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
+          <div className="h-9 w-28 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
+        </div>
+      </div>
+      <div className="h-12 w-full rounded-xl bg-slate-200/50 dark:bg-zinc-900/60 border border-slate-200/60 dark:border-zinc-800/60 animate-pulse" />
+      <TableRowLoader rows={rows} />
+    </div>
+  );
+}
+
+/**
+ * Unified Detail / View Page Skeleton
+ */
+export function DetailPageSkeleton() {
+  return (
+    <div className="itms-admin-container space-y-6 pb-16">
+      <div className="flex items-center justify-between gap-4 animate-pulse">
+        <div className="space-y-2">
+          <div className="h-8 w-48 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
+          <div className="h-4 w-64 rounded bg-slate-200/70 dark:bg-zinc-800/50" />
+        </div>
+        <div className="h-9 w-24 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="h-64 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/60 animate-pulse" />
+        <div className="h-64 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/60 animate-pulse" />
+      </div>
+      <TableRowLoader rows={4} />
+    </div>
+  );
+}
+
+/**
  * Next.js 16 Default Loading Export
  * Automatic Suspense fallback for App Router route navigations.
+ * Uses structural row-wise skeleton instead of a blocking spinner.
  */
 export default function Loading() {
-  return (
-    <PremiumPageLoader
-      message="Loading..."
-      subMessage="Fetching latest transit telemetry..."
-    />
-  );
+  return <ListPageSkeleton rows={6} />;
 }

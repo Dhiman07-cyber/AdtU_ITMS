@@ -22,13 +22,15 @@ async function validateAndBuildTrustedReconciliationNotes(
   source: string
 ): Promise<{ valid: true; notes: Record<string, any> } | { valid: false; reason: string }> {
   const orderInfo = await fetchOrderDetails(orderId);
-  if (captured.currency && String(captured.currency).toUpperCase() !== 'INR') {
+  if (String(captured.currency || '').toUpperCase() !== 'INR') {
     return { valid: false, reason: `Non-INR currency rejected: ${captured.currency}` };
   }
-  if (orderInfo?.currency && String(orderInfo.currency).toUpperCase() !== 'INR') {
+  if (String(orderInfo?.currency || '').toUpperCase() !== 'INR') {
     return { valid: false, reason: `Non-INR order currency rejected: ${orderInfo.currency}` };
   }
-  if (orderInfo?.amount != null && Number(captured.amount) !== Number(orderInfo.amount)) {
+  if (!Number.isSafeInteger(Number(orderInfo?.amount)) || Number(orderInfo?.amount) <= 0 ||
+      !Number.isSafeInteger(Number(captured.amount)) ||
+      Number(captured.amount) !== Number(orderInfo.amount)) {
     return {
       valid: false,
       reason: `Captured amount (${captured.amount}) does not match authoritative order amount (${orderInfo.amount})`,

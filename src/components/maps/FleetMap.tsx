@@ -376,6 +376,9 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
   const [wsConnected, setWsConnected] = useState(false);
   const [mapTheme, setMapTheme] = useState<"dark" | "light">("dark");
 
+  const subscribedBusesRef = useRef(new Set<string>());
+  const wsAuthenticatedRef = useRef(false);
+
   // Fetch authoritative fleet status (buses with active trips only)
   const fetchFleetStatus = useCallback(async (isManual = false) => {
     if (!user) return;
@@ -393,7 +396,14 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
         if (json.success && Array.isArray(json.data?.buses)) {
           // Filter strictly for active trips per user requirement
           const activeOnly = json.data.buses.filter((b: FleetBusLiveStatus) => b.tripStatus === "active");
-          setBuses(activeOnly);
+          setBuses(previous => activeOnly.map((bus: FleetBusLiveStatus) => {
+            const old = previous.find(item => item.busId === bus.busId && item.tripId === bus.tripId);
+            if (old?.location && Date.parse(old.location.timestamp) > (Date.parse(bus.location?.timestamp || "") || 0)) {
+              const ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(old.location.timestamp)) / 1000));
+              return { ...bus, location: { ...old.location, ageSeconds }, locationStatus: ageSeconds <= 30 ? "LIVE" : "STALE" };
+            }
+            return bus;
+          }));
           setLastRefreshed(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
         }
       }
@@ -448,6 +458,8 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
         ws.onclose = () => {
           if (closed) return;
           setWsConnected(false);
+          wsAuthenticatedRef.current = false;
+          subscribedBusesRef.current.clear();
           if (!closed) {
             const delay = Math.min(30000, 3000 * Math.pow(1.5, reconnectAttempts));
             reconnectAttempts++;
@@ -465,8 +477,11 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
             try {
               const data = JSON.parse(evt.data);
               if (data.type === "authenticated" || data.type === "auth_ok") {
+                wsAuthenticatedRef.current = true;
+                subscribedBusesRef.current.clear();
                 // Subscribe to all active buses
                 busesRef.current.forEach((b) => {
+                  subscribedBusesRef.current.add(b.busId);
                   ws?.send(
                     JSON.stringify({
                       type: "subscribe",
@@ -480,21 +495,28 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
                 (data.type === "message" && typeof data.channel === "string" && data.channel.startsWith("bus_location_"))
               ) {
                 const p = data.payload || data.data || data;
+                const timestamp = Date.parse(p.timestamp);
+                const lat = Number(p.lat);
+                const lng = Number(p.lng);
+                if (!Number.isFinite(timestamp) || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+                    Math.abs(lat) > 90 || Math.abs(lng) > 180 || Date.now() - timestamp > 30_000 ||
+                    timestamp > Date.now() + 5_000) return;
                 startTransition(() => {
                   setBuses((prev) =>
                     prev.map((b) => {
-                      if (b.busId === p.busId || b.busNumber === p.busNumber) {
+                      if (b.busId === p.busId && (!p.tripId || p.tripId === b.tripId) &&
+                          (!b.location || timestamp > Date.parse(b.location.timestamp))) {
                         return {
                           ...b,
                           locationStatus: "LIVE",
                           location: {
-                            lat: Number(p.lat),
-                            lng: Number(p.lng),
+                            lat,
+                            lng,
                             accuracy: p.accuracy != null ? Number(p.accuracy) : b.location?.accuracy,
                             speed: p.speed != null ? Number(p.speed) : b.location?.speed,
                             heading: p.heading != null ? Number(p.heading) : b.location?.heading,
-                            timestamp: p.timestamp || new Date().toISOString(),
-                            ageSeconds: 0,
+                            timestamp: p.timestamp,
+                            ageSeconds: Math.max(0, Math.floor((Date.now() - timestamp) / 1000)),
                           },
                         };
                       }
@@ -519,6 +541,8 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
     initWs();
     return () => {
       closed = true;
+      wsAuthenticatedRef.current = false;
+      subscribedBusesRef.current.clear();
       if (retryTimer) clearTimeout(retryTimer);
       if (ws) ws.close();
     };
@@ -527,15 +551,20 @@ export default function FleetMap({ role = "admin" }: { role?: "admin" | "moderat
   // FIX 45: Subscribe to newly active buses over existing WebSocket without reconnecting
   useEffect(() => {
     busesRef.current = buses;
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      buses.forEach((b) => {
-        wsRef.current?.send(
-          JSON.stringify({
-            type: "subscribe",
-            channel: `bus_location_${b.busId}`,
-          })
-        );
-      });
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN || !wsAuthenticatedRef.current) return;
+    const current = new Set(buses.map(bus => bus.busId));
+    for (const busId of subscribedBusesRef.current) {
+      if (!current.has(busId)) {
+        socket.send(JSON.stringify({ type: "unsubscribe", channel: `bus_location_${busId}` }));
+        subscribedBusesRef.current.delete(busId);
+      }
+    }
+    for (const busId of current) {
+      if (!subscribedBusesRef.current.has(busId)) {
+        socket.send(JSON.stringify({ type: "subscribe", channel: `bus_location_${busId}` }));
+        subscribedBusesRef.current.add(busId);
+      }
     }
   }, [buses]);
 

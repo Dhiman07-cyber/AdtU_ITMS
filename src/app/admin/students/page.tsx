@@ -276,7 +276,7 @@ export default function AdminStudentsHub() {
     }).length;
     const suspendedCount = studentStats?.suspended ?? students.filter(s => {
       const st = (s.status || "active").toLowerCase();
-      return st === "suspended" || st === "inactive";
+      return st === "suspended" || st === "inactive" || st === "revoked";
     }).length;
 
     return { total, activeCount, softBlockedOrExpiredCount, suspendedCount };
@@ -294,7 +294,7 @@ export default function AdminStudentsHub() {
       } else if (statusFilter === "expired") {
         matchesStatus = currentStatus === "expired";
       } else if (statusFilter === "suspended") {
-        matchesStatus = currentStatus === "suspended" || currentStatus === "inactive";
+        matchesStatus = currentStatus === "suspended" || currentStatus === "inactive" || currentStatus === "revoked";
       }
 
       const matchesShift =
@@ -627,7 +627,7 @@ export default function AdminStudentsHub() {
                 <Users className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Total Enrolled
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-foreground mt-0.5 leading-tight">
@@ -644,7 +644,7 @@ export default function AdminStudentsHub() {
                 <UserCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Active Access
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-emerald-500 mt-0.5 leading-tight">
@@ -661,7 +661,7 @@ export default function AdminStudentsHub() {
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Soft Block / Expired
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-amber-500 mt-0.5 leading-tight">
@@ -678,7 +678,7 @@ export default function AdminStudentsHub() {
                 <UserX className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Access Suspended
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-rose-500 mt-0.5 leading-tight">
@@ -861,7 +861,7 @@ export default function AdminStudentsHub() {
                       const isActive = currentStatus === "active";
                       const isSoftBlocked = currentStatus === "soft_blocked";
                       const isExpired = currentStatus === "expired";
-                      const isSuspended = currentStatus === "suspended" || currentStatus === "inactive";
+                      const isSuspended = currentStatus === "suspended" || currentStatus === "inactive" || currentStatus === "revoked";
 
                       const assignedBus = busById.get(student.busId);
                       const shift = (student.shift || "N/A").toLowerCase();
@@ -1004,45 +1004,45 @@ export default function AdminStudentsHub() {
                                   align="end"
                                   className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800 shadow-xl rounded-xl w-48 p-1"
                                 >
-                                  <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase px-2 py-1">
+                                  <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground px-2 py-1">
                                     Student Controls
                                   </DropdownMenuLabel>
                                   <DropdownMenuSeparator className="bg-zinc-100 dark:bg-gray-800" />
-                                  <DropdownMenuItem
-                                    onClick={() => handleToggleStatus(student)}
-                                    className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
-                                  >
-                                    {isActive ? (
-                                      <>
-                                        <Lock className="h-3.5 w-3.5 text-rose-500" />
-                                        <span className="text-rose-500">Revoke Access</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                                        <span className="text-emerald-500">Restore Access</span>
-                                      </>
-                                    )}
-                                  </DropdownMenuItem>
                                   <DropdownMenuItem asChild>
                                     <Link
                                       href={`/admin/students/view/${encodeURIComponent(student.uid || student.id)}`}
-                                      className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                      className="text-xs cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                     >
-                                      <Eye className="h-3.5 w-3.5 text-blue-500" />
-                                      View Details
+                                      <Eye className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+                                      <span>View Details</span>
                                     </Link>
                                   </DropdownMenuItem>
                                   <DropdownMenuItem asChild>
                                     <Link
                                       href={`/admin/students/edit/${encodeURIComponent(student.uid || student.id)}`}
-                                      className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                      className="text-xs cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                     >
-                                      <Edit className="h-3.5 w-3.5 text-amber-500" />
-                                      Edit Profile
+                                      <Edit className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                                      <span>Edit Profile</span>
                                     </Link>
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator className="bg-zinc-100 dark:bg-gray-800" />
+                                  <DropdownMenuItem
+                                    onClick={() => handleToggleStatus(student)}
+                                    className="text-xs cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
+                                  >
+                                    {isActive ? (
+                                      <>
+                                        <Lock className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                                        <span className="text-rose-500">Revoke Access</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                                        <span className="text-emerald-500">Restore Access</span>
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() =>
                                       setDeleteItem({
@@ -1050,10 +1050,10 @@ export default function AdminStudentsHub() {
                                         name: student.name || student.fullName || "Student",
                                       })
                                     }
-                                    className="text-xs text-rose-500 hover:!bg-rose-500/10 cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                    className="text-xs text-rose-500 hover:!bg-rose-500/10 cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    Delete Student
+                                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span>Delete Student</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>

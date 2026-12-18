@@ -1,12 +1,13 @@
 import { getById, update } from '@/domains/student';
 import { withSecurity } from '@/lib/security/api-security';
+import { requireModeratorPermission } from '@/lib/security/moderator-permissions';
 import { invalidateCachedRole } from '@/lib/security/role-cache';
 import { UIDSchema, validateInput } from '@/lib/security/validation-schemas';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 const StudentStatusSchema = z.object({
-  status: z.enum(['active', 'suspended', 'inactive', 'soft_blocked', 'expired']),
+  status: z.enum(['active', 'suspended', 'inactive', 'revoked', 'soft_blocked', 'expired']),
 });
 
 /**
@@ -16,6 +17,9 @@ const StudentStatusSchema = z.object({
 export const PATCH = withSecurity(
   async (request, { auth, body, requestId }) => {
     try {
+      const permissionDenied = await requireModeratorPermission(auth, 'students', 'canRevoke', requestId);
+      if (permissionDenied) return permissionDenied;
+
       const url = new URL(request.url);
       const pathParts = url.pathname.split('/');
       // /api/students/[id]/status -> pathParts[length - 2] is [id]
@@ -54,10 +58,13 @@ export const PATCH = withSecurity(
       });
     } catch (error: any) {
       console.error('Error updating student status:', error);
-      return NextResponse.json({ error: 'Failed to update student status' }, { status: 500 });
+      return NextResponse.json(
+        { error: error?.message || 'Failed to update student status' },
+        { status: 500 }
+      );
     }
   },
   {
-    requiredRoles: ['admin'],
+    requiredRoles: ['admin', 'moderator'],
   }
 );

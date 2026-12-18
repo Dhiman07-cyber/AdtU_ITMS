@@ -81,11 +81,12 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE OR REPLACE FUNCTION public.user_has_role(p_uid TEXT, p_role TEXT)
 RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public STABLE AS $$
 BEGIN
+    -- F-DB-10: Prevent authenticated callers from enumerating arbitrary UIDs
     IF auth.role() <> 'service_role' AND (auth.uid() IS NULL OR p_uid <> auth.uid()::text) THEN
         RETURN FALSE;
     END IF;
     RETURN EXISTS (
-        SELECT 1 FROM users WHERE uid = p_uid AND role = p_role
+        SELECT 1 FROM public.users WHERE uid = p_uid AND role = p_role
     );
 END;
 $$;
@@ -915,7 +916,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 DROP TRIGGER IF EXISTS protect_completed_payments_trigger ON public.payments;
 CREATE TRIGGER protect_completed_payments_trigger
@@ -1567,13 +1568,19 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION cleanup_abandoned_application_locks()
+CREATE OR REPLACE FUNCTION public.cleanup_abandoned_application_locks()
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_cleaned INTEGER;
 BEGIN
-    UPDATE applications SET processing_lock = NULL, processing_started_at = NULL,
-        processing_lease_expires_at = NULL, processing_result = to_jsonb('expired'::text), processing_completed_at = NOW()
-    WHERE processing_lock IS NOT NULL AND processing_lease_expires_at < NOW() AND processing_completed_at IS NULL;
+    UPDATE public.applications
+    SET processing_lock = NULL,
+        processing_started_at = NULL,
+        processing_lease_expires_at = NULL,
+        processing_result = to_jsonb('expired'::text),
+        processing_completed_at = NOW()
+    WHERE processing_lock IS NOT NULL
+      AND processing_lease_expires_at < NOW()
+      AND processing_completed_at IS NULL;
     GET DIAGNOSTICS v_cleaned = ROW_COUNT;
     RETURN jsonb_build_object('cleaned', v_cleaned);
 END;
@@ -1883,24 +1890,28 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'released', false, 'error', 'Invalid trip_id UUID');
     END IF;
 
-    -- DELETE (not status='ended'): active_trips has CHECK (status IN ('active')).
-    DELETE FROM active_trips
+    DELETE FROM public.active_trips
     WHERE trip_id = p_trip_id::uuid
-      AND bus_id IN (p_bus_id, REPLACE(p_bus_id, 'bus_', ''), 'bus_' || REPLACE(p_bus_id, 'bus_', ''))
+      AND bus_id IN (
+          p_bus_id,
+          REPLACE(p_bus_id, 'bus_', ''),
+          'bus_' || REPLACE(p_bus_id, 'bus_', '')
+      )
       AND driver_id = p_driver_id
       AND status = 'active';
     GET DIAGNOSTICS v_updated = ROW_COUNT;
 
+    -- F-FLT-01: Only clear driver/bus pointers when this caller actually owned & deleted the active lock
     IF v_updated > 0 THEN
-        UPDATE driver_profiles
+        UPDATE public.driver_profiles
         SET trip_active = false, active_trip_id = NULL, updated_at = NOW()
         WHERE uid = p_driver_id;
 
         UPDATE public.buses
         SET active_driver_id = NULL,
-            active_trip_id = NULL,
-            last_ended_at = NOW(),
-            updated_at = NOW()
+            active_trip_id   = NULL,
+            last_ended_at    = NOW(),
+            updated_at       = NOW()
         WHERE id = p_bus_id
            OR id = REPLACE(p_bus_id, 'bus_', '')
            OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
@@ -2192,102 +2203,83 @@ CREATE OR REPLACE FUNCTION public.end_trip_atomically(
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-  v_trip         RECORD;
-  v_now          TIMESTAMPTZ := NOW();
-  v_dur_sec      INTEGER;
-  v_status       TEXT := 'completed';
-  v_reason       TEXT := COALESCE(NULLIF(p_ended_reason, ''), 'completed');
-  v_is_valid_uuid BOOLEAN;
+    v_trip          RECORD;
+    v_now           TIMESTAMPTZ := NOW();
+    v_dur_sec       INTEGER;
+    v_status        TEXT := 'completed';
+    v_reason        TEXT := COALESCE(NULLIF(p_ended_reason, ''), 'completed');
+    v_is_valid_uuid BOOLEAN;
 BEGIN
-  v_is_valid_uuid := (p_trip_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    v_is_valid_uuid := (p_trip_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
-  -- F-TRP-01: When p_trip_id is provided, match strictly by trip_id (never OR bus_id)
-  IF p_trip_id IS NOT NULL AND p_trip_id <> '' THEN
-    SELECT * INTO v_trip FROM active_trips
-    WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
-    LIMIT 1
-    FOR UPDATE;
-  ELSE
-    SELECT * INTO v_trip FROM active_trips
-    WHERE bus_id IN (
-        p_bus_id,
-        REPLACE(p_bus_id, 'bus_', ''),
-        'bus_' || REPLACE(p_bus_id, 'bus_', '')
-    )
-    LIMIT 1
-    FOR UPDATE;
-  END IF;
+    -- F-TRP-01: When p_trip_id is provided, match STRICTLY by trip_id (never OR bus_id)
+    IF p_trip_id IS NOT NULL AND p_trip_id <> '' THEN
+        SELECT * INTO v_trip FROM public.active_trips
+        WHERE (trip_id::text = p_trip_id OR (v_is_valid_uuid AND trip_id = p_trip_id::uuid))
+        LIMIT 1
+        FOR UPDATE;
+    ELSE
+        SELECT * INTO v_trip FROM public.active_trips
+        WHERE bus_id IN (
+            p_bus_id,
+            REPLACE(p_bus_id, 'bus_', ''),
+            'bus_' || REPLACE(p_bus_id, 'bus_', '')
+        )
+        LIMIT 1
+        FOR UPDATE;
+    END IF;
 
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('success', true, 'alreadyEnded', true);
-  END IF;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', true, 'alreadyEnded', true);
+    END IF;
 
-  IF p_driver_id IS NOT NULL AND p_driver_id <> '' AND v_trip.driver_id <> p_driver_id THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Forbidden: trip is owned by a different driver', 'status', 403);
-  END IF;
+    -- F-TRP-01: Validate driver ownership when p_driver_id is supplied
+    IF p_driver_id IS NOT NULL AND p_driver_id <> '' AND v_trip.driver_id <> p_driver_id THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error', 'Forbidden: trip is owned by a different driver',
+            'status', 403
+        );
+    END IF;
 
-  v_dur_sec := EXTRACT(EPOCH FROM (v_now - v_trip.start_time))::INTEGER;
+    v_dur_sec := GREATEST(0, EXTRACT(EPOCH FROM (v_now - v_trip.start_time))::INTEGER);
+    IF p_min_duration_seconds > 0 AND v_dur_sec < p_min_duration_seconds THEN
+        v_status := 'cancelled';
+    END IF;
 
-  -- Remove the active lock atomically within the single transaction
-  DELETE FROM active_trips WHERE trip_id = v_trip.trip_id;
+    DELETE FROM public.active_trips WHERE trip_id = v_trip.trip_id;
 
-  -- FIX 2: Purge public.waiting_flags inside public.end_trip_atomically
-  DELETE FROM public.waiting_flags
-  WHERE bus_id IN (
-      v_trip.bus_id,
-      p_bus_id,
-      REPLACE(v_trip.bus_id, 'bus_', ''),
-      'bus_' || REPLACE(v_trip.bus_id, 'bus_', ''),
-      REPLACE(p_bus_id, 'bus_', ''),
-      'bus_' || REPLACE(p_bus_id, 'bus_', '')
-  )
-  OR trip_id = v_trip.trip_id::text
-  OR trip_id = p_trip_id;
+    DELETE FROM public.waiting_flags WHERE trip_id = v_trip.trip_id;
 
-  -- Sync driver_profiles active trip pointer
-  UPDATE driver_profiles
-  SET trip_active = false, active_trip_id = NULL, updated_at = v_now
-  WHERE uid = v_trip.driver_id;
+    UPDATE public.driver_profiles
+    SET trip_active = false, active_trip_id = NULL, updated_at = v_now
+    WHERE uid = v_trip.driver_id;
 
-  -- If force_ended, record status as terminated_early (satisfies driver_trip_history_status_check); otherwise check short trip threshold
-  IF v_reason = 'force_ended' THEN
-    v_status := 'terminated_early';
-  ELSIF p_min_duration_seconds > 0 AND v_dur_sec < p_min_duration_seconds THEN
-    v_status := 'terminated_early';
-    v_reason := 'short_trip';
-  END IF;
+    UPDATE public.buses
+    SET active_driver_id = NULL,
+        active_trip_id   = NULL,
+        last_ended_at    = v_now,
+        updated_at       = v_now
+    WHERE id = v_trip.bus_id
+       OR id = REPLACE(v_trip.bus_id, 'bus_', '')
+       OR id = 'bus_' || REPLACE(v_trip.bus_id, 'bus_', '');
 
-  INSERT INTO driver_trip_history (
-    trip_id, bus_id, driver_id, route_id, shift,
-    status, ended_reason, start_time, end_time, duration_seconds
-  ) VALUES (
-    v_trip.trip_id, v_trip.bus_id, v_trip.driver_id, v_trip.route_id, v_trip.shift,
-    v_status, v_reason, v_trip.start_time, v_now, v_dur_sec
-  )
-  ON CONFLICT (trip_id) DO UPDATE SET
-    status = EXCLUDED.status,
-    ended_reason = EXCLUDED.ended_reason,
-    end_time = EXCLUDED.end_time,
-    duration_seconds = EXCLUDED.duration_seconds;
+    INSERT INTO public.driver_trip_history (
+        trip_id, bus_id, driver_id, route_id, shift, status,
+        started_at, ended_at, duration_seconds, ended_reason, created_at
+    ) VALUES (
+        v_trip.trip_id, v_trip.bus_id, v_trip.driver_id, v_trip.route_id, v_trip.shift,
+        v_status, v_trip.start_time, v_now, v_dur_sec, v_reason, v_now
+    ) ON CONFLICT (trip_id) DO NOTHING;
 
-  -- Atomically clear live trip pointers on public.buses
-  UPDATE public.buses
-  SET active_driver_id = NULL,
-      active_trip_id = NULL,
-      last_ended_at = v_now,
-      updated_at = v_now
-  WHERE id = v_trip.bus_id
-     OR id = p_bus_id
-     OR id = REPLACE(p_bus_id, 'bus_', '')
-     OR id = 'bus_' || REPLACE(p_bus_id, 'bus_', '');
-
-  RETURN jsonb_build_object(
-    'success', true,
-    'tripId', p_trip_id,
-    'alreadyEnded', false,
-    'status', v_status,
-    'ended_reason', v_reason
-  );
+    RETURN jsonb_build_object(
+        'success', true,
+        'tripId', v_trip.trip_id,
+        'busId', v_trip.bus_id,
+        'driverId', v_trip.driver_id,
+        'durationSeconds', v_dur_sec,
+        'status', v_status
+    );
 END;
 $$;
 
@@ -2438,15 +2430,15 @@ CREATE OR REPLACE FUNCTION public.soft_block_student_with_seat_release(
 )
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-    v_student         RECORD;
-    v_normalized_shift TEXT;
-    v_capacity_result  JSONB;
-    v_student_updated  INTEGER;
+    v_student          RECORD;
+    v_effective_bus_id TEXT;
+    v_effective_shift  TEXT;
+    v_capacity_result  JSONB := '{}'::jsonb;
+    v_should_release   BOOLEAN;
 BEGIN
-    -- 1. Lock and validate student (FOR UPDATE prevents concurrent soft-blocks)
-    SELECT uid, status, bus_id, shift
+    SELECT uid, status, bus_id, shift, seat_released_at
     INTO v_student
-    FROM student_profiles
+    FROM public.student_profiles
     WHERE uid = p_student_uid
     FOR UPDATE;
 
@@ -2462,55 +2454,37 @@ BEGIN
         );
     END IF;
 
-    -- 2. Normalise shift
-    v_normalized_shift := LOWER(TRIM(COALESCE(p_shift, 'Morning')));
-    IF v_normalized_shift NOT IN ('morning', 'evening') THEN
-        v_normalized_shift := 'morning';
-    END IF;
+    -- F-FLT-02: Always use locked DB bus_id and shift instead of caller-supplied values
+    v_effective_bus_id := v_student.bus_id;
+    v_effective_shift  := LOWER(TRIM(COALESCE(v_student.shift, 'morning')));
+    v_should_release   := p_release_seat AND v_student.seat_released_at IS NULL AND v_effective_bus_id IS NOT NULL;
 
-    -- 3. Atomic capacity decrement (if releasing seat)
-    IF p_release_seat AND p_bus_id IS NOT NULL THEN
-        SELECT * FROM bus_decrement_capacity(p_bus_id, v_normalized_shift) INTO v_capacity_result;
-        IF v_capacity_result->>'error' IS NOT NULL THEN
-            IF v_capacity_result->>'error' LIKE '%not found%' THEN
-                -- Bus was removed or renamed; proceed with soft-block without blocking student lifecycle
-                v_capacity_result := jsonb_build_object('warning', v_capacity_result->>'error');
-            ELSE
-                RETURN jsonb_build_object('success', false, 'error', v_capacity_result->>'error');
-            END IF;
+    IF v_should_release THEN
+        IF v_effective_shift = 'both' THEN
+            PERFORM public.bus_decrement_capacity(v_effective_bus_id, 'morning');
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, 'evening') INTO v_capacity_result;
+        ELSIF v_effective_shift IN ('morning', 'evening') THEN
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, v_effective_shift) INTO v_capacity_result;
+        ELSE
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, 'morning') INTO v_capacity_result;
         END IF;
     END IF;
 
-    -- 4. Update student to soft_blocked
-    UPDATE student_profiles SET
-        status          = 'soft_blocked',
-        seat_released_at = CASE WHEN p_release_seat THEN p_seat_released_at ELSE seat_released_at END,
-        updated_at      = NOW()
+    UPDATE public.student_profiles SET
+        status           = 'soft_blocked',
+        soft_block       = COALESCE(p_soft_blocked_at, soft_block, NOW()),
+        seat_released_at = CASE WHEN v_should_release THEN COALESCE(p_seat_released_at, NOW()) ELSE seat_released_at END,
+        updated_at       = NOW()
     WHERE uid = p_student_uid;
-    GET DIAGNOSTICS v_student_updated = ROW_COUNT;
-
-    IF v_student_updated <> 1 THEN
-        -- Compensating rollback of capacity if student update failed
-        IF p_release_seat AND p_bus_id IS NOT NULL AND v_capacity_result->>'warning' IS NULL THEN
-            PERFORM bus_increment_capacity(p_bus_id, v_normalized_shift);
-        END IF;
-        RAISE EXCEPTION 'Expected 1 row updated for student uid=%, got %', p_student_uid, v_student_updated;
-    END IF;
 
     RETURN jsonb_build_object(
         'success',       true,
         'student_uid',   p_student_uid,
         'status',        'soft_blocked',
-        'seat_released', p_release_seat,
-        'bus_id',        p_bus_id,
+        'seat_released', v_should_release,
+        'bus_id',        v_effective_bus_id,
         'capacity',      v_capacity_result
     );
-EXCEPTION WHEN OTHERS THEN
-    -- Compensating rollback on any exception
-    IF p_release_seat AND p_bus_id IS NOT NULL AND v_capacity_result->>'warning' IS NULL THEN
-        PERFORM bus_increment_capacity(p_bus_id, v_normalized_shift);
-    END IF;
-    RAISE;
 END;
 $$;
 
@@ -3087,6 +3061,11 @@ RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
     v_updated INTEGER;
 BEGIN
+    -- F-DB-07: Enforce caller identity unless invoked by service_role
+    IF auth.role() <> 'service_role' AND (auth.uid() IS NULL OR p_user_id <> auth.uid()::text) THEN
+        RAISE EXCEPTION 'Forbidden: cannot mark notification read for another user' USING ERRCODE = '42501';
+    END IF;
+
     UPDATE public.notifications
     SET read_by_user_ids = CASE
             WHEN COALESCE(read_by_user_ids, '{}') @> ARRAY[p_user_id] THEN read_by_user_ids
@@ -3118,29 +3097,63 @@ DECLARE
     v_buses_cleaned    INTEGER := 0;
     v_students_cleaned INTEGER := 0;
     v_route_deleted    INTEGER := 0;
+    v_affected_buses   TEXT[];
+    v_bus_id           TEXT;
 BEGIN
     IF p_route_id IS NULL OR p_route_id = '' THEN
         RETURN jsonb_build_object('success', false, 'error', 'p_route_id is required');
     END IF;
 
-    -- 1. Clear route assignment from buses
+    -- F-FLT-03: Block route deletion while any active trip is running on this route or its buses
+    IF EXISTS (
+        SELECT 1 FROM public.active_trips t
+        WHERE t.status = 'active'
+          AND t.expires_at > NOW()
+          AND (
+              t.route_id = p_route_id
+              OR t.bus_id IN (SELECT b.id FROM public.buses b WHERE b.route_id = p_route_id)
+          )
+    ) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'status', 409,
+            'error', 'Cannot delete route while an active trip is in progress on this route.'
+        );
+    END IF;
+
+    SELECT ARRAY_AGG(id) INTO v_affected_buses FROM public.buses WHERE route_id = p_route_id;
+
     UPDATE public.buses
-    SET route_id   = NULL,
-        route_name = NULL,
-        updated_at = NOW()
+    SET route_id = NULL, route_name = NULL, updated_at = NOW()
     WHERE route_id = p_route_id;
     GET DIAGNOSTICS v_buses_cleaned = ROW_COUNT;
 
-    -- 2. Clear route/bus/stop from students assigned to this route
     UPDATE public.student_profiles
-    SET route_id          = NULL,
-        bus_id            = NULL,
-        stop_name         = NULL,
-        updated_at        = NOW()
+    SET route_id = NULL, bus_id = NULL, stop_name = NULL, updated_at = NOW()
     WHERE route_id = p_route_id;
     GET DIAGNOSTICS v_students_cleaned = ROW_COUNT;
 
-    -- 3. Delete route
+    -- Recalculate loads on affected buses so capacity counters do not stay inflated
+    IF v_affected_buses IS NOT NULL THEN
+        FOREACH v_bus_id IN ARRAY v_affected_buses LOOP
+            UPDATE public.buses b
+            SET morning_load = COALESCE((
+                    SELECT COUNT(*) FROM public.student_profiles sp
+                    WHERE sp.bus_id = b.id AND sp.status = 'active' AND sp.seat_released_at IS NULL
+                      AND LOWER(COALESCE(sp.shift, 'morning')) IN ('morning', 'both')
+                ), 0),
+                evening_load = COALESCE((
+                    SELECT COUNT(*) FROM public.student_profiles sp
+                    WHERE sp.bus_id = b.id AND sp.status = 'active' AND sp.seat_released_at IS NULL
+                      AND LOWER(COALESCE(sp.shift, 'morning')) IN ('evening', 'both')
+                ), 0),
+                updated_at = NOW()
+            WHERE b.id = v_bus_id;
+
+            UPDATE public.buses SET current_members = morning_load + evening_load WHERE id = v_bus_id;
+        END LOOP;
+    END IF;
+
     DELETE FROM public.routes WHERE id = p_route_id;
     GET DIAGNOSTICS v_route_deleted = ROW_COUNT;
 
@@ -3149,13 +3162,11 @@ BEGIN
     END IF;
 
     RETURN jsonb_build_object(
-        'success',          true,
-        'routeId',          p_route_id,
-        'busesCleaned',     v_buses_cleaned,
-        'studentsCleaned',  v_students_cleaned
+        'success', true,
+        'routeId', p_route_id,
+        'busesCleaned', v_buses_cleaned,
+        'studentsCleaned', v_students_cleaned
     );
-EXCEPTION WHEN OTHERS THEN
-    RAISE;
 END;
 $$;
 
@@ -4353,3 +4364,204 @@ $$;
 DROP TRIGGER IF EXISTS count_trip_waiting_flag ON public.waiting_flags;
 CREATE TRIGGER count_trip_waiting_flag AFTER INSERT ON public.waiting_flags
 FOR EACH ROW EXECUTE FUNCTION public.count_trip_waiting_flag();
+
+-- Apply the same policy and function grants as the hardened migration.
+DROP POLICY IF EXISTS "notifications_select_own" ON public.notifications;
+CREATE POLICY "notifications_select_own" ON public.notifications
+FOR SELECT TO authenticated
+USING (
+    COALESCE(is_deleted_globally, false) = false
+    AND COALESCE(is_deleted, false) = false
+    AND NOT (COALESCE(hidden_for_user_ids, '{}') @> ARRAY[auth.uid()::text])
+    AND (
+        sender_user_id = auth.uid()::text
+        OR recipient_ids @> ARRAY[auth.uid()::text]
+        OR auto_injected_recipient_ids @> ARRAY[auth.uid()::text]
+        OR target->>'type' = 'all_users'
+        OR public.user_has_role(auth.uid()::text, 'admin')
+        OR public.user_has_role(auth.uid()::text, 'moderator')
+        OR public.is_faculty()
+    )
+);
+
+-- F-DB-07: Remove anon access from active_trips (deploy F-CLN-01 UI migration first)
+DROP POLICY IF EXISTS "active_trips_select_anon" ON public.active_trips;
+DROP POLICY IF EXISTS "active_trips_select_authenticated" ON public.active_trips;
+CREATE POLICY "active_trips_select_authenticated" ON public.active_trips
+FOR SELECT TO authenticated
+USING (status = 'active');
+
+-- F-DB-07: Scope driver_trip_history and stop_dwell_logs to admin/moderator/owning driver
+DROP POLICY IF EXISTS "driver_trip_history_select_authenticated" ON public.driver_trip_history;
+DROP POLICY IF EXISTS "driver_trip_history_select_scoped" ON public.driver_trip_history;
+CREATE POLICY "driver_trip_history_select_scoped" ON public.driver_trip_history
+FOR SELECT TO authenticated
+USING (
+    driver_id = auth.uid()::text
+    OR public.user_has_role(auth.uid()::text, 'admin')
+    OR public.user_has_role(auth.uid()::text, 'moderator')
+);
+
+DROP POLICY IF EXISTS "stop_dwell_logs_select" ON public.stop_dwell_logs;
+DROP POLICY IF EXISTS "stop_dwell_logs_select_scoped" ON public.stop_dwell_logs;
+CREATE POLICY "stop_dwell_logs_select_scoped" ON public.stop_dwell_logs
+FOR SELECT TO authenticated
+USING (
+    driver_id = auth.uid()::text
+    OR public.user_has_role(auth.uid()::text, 'admin')
+    OR public.user_has_role(auth.uid()::text, 'moderator')
+);
+
+
+CREATE OR REPLACE FUNCTION public.soft_block_student_with_seat_release(
+    p_student_uid      TEXT,
+    p_bus_id           TEXT,
+    p_shift            TEXT,
+    p_release_seat     BOOLEAN,
+    p_soft_blocked_at  TIMESTAMPTZ,
+    p_seat_released_at TIMESTAMPTZ,
+    p_expected_soft_block TIMESTAMPTZ,
+    p_expected_valid_until TIMESTAMPTZ
+)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+    v_student          RECORD;
+    v_effective_bus_id TEXT;
+    v_effective_shift  TEXT;
+    v_capacity_result  JSONB := '{}'::jsonb;
+    v_should_release   BOOLEAN;
+BEGIN
+    SELECT uid, status, bus_id, shift, seat_released_at, soft_block, valid_until
+    INTO v_student
+    FROM public.student_profiles
+    WHERE uid = p_student_uid
+    FOR UPDATE;
+
+    IF v_student IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'status', 404, 'error', 'Student not found');
+    END IF;
+
+    IF v_student.status <> 'active' THEN
+        RETURN jsonb_build_object(
+            'success', false, 'status', 409,
+            'error', 'Student not active, already blocked or deleted',
+            'current_status', v_student.status
+        );
+    END IF;
+
+    IF v_student.soft_block IS DISTINCT FROM p_expected_soft_block
+       OR v_student.valid_until IS DISTINCT FROM p_expected_valid_until THEN
+        RETURN jsonb_build_object('success', false, 'status', 409, 'error', 'Student entitlement changed');
+    END IF;
+
+    -- F-FLT-02: Always use locked DB bus_id and shift instead of caller-supplied values
+    v_effective_bus_id := v_student.bus_id;
+    v_effective_shift  := LOWER(TRIM(COALESCE(v_student.shift, 'morning')));
+    v_should_release   := p_release_seat AND v_student.seat_released_at IS NULL AND v_effective_bus_id IS NOT NULL;
+
+    IF v_should_release THEN
+        IF v_effective_shift = 'both' THEN
+            PERFORM public.bus_decrement_capacity(v_effective_bus_id, 'morning');
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, 'evening') INTO v_capacity_result;
+        ELSIF v_effective_shift IN ('morning', 'evening') THEN
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, v_effective_shift) INTO v_capacity_result;
+        ELSE
+            SELECT * FROM public.bus_decrement_capacity(v_effective_bus_id, 'morning') INTO v_capacity_result;
+        END IF;
+    END IF;
+
+    UPDATE public.student_profiles SET
+        status           = 'soft_blocked',
+        soft_block       = COALESCE(p_soft_blocked_at, soft_block, NOW()),
+        seat_released_at = CASE WHEN v_should_release THEN COALESCE(p_seat_released_at, NOW()) ELSE seat_released_at END,
+        updated_at       = NOW()
+    WHERE uid = p_student_uid;
+
+    RETURN jsonb_build_object(
+        'success',       true,
+        'student_uid',   p_student_uid,
+        'status',        'soft_blocked',
+        'seat_released', v_should_release,
+        'bus_id',        v_effective_bus_id,
+        'capacity',      v_capacity_result
+    );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.soft_block_student_with_seat_release(TEXT,TEXT,TEXT,BOOLEAN,TIMESTAMPTZ,TIMESTAMPTZ,TIMESTAMPTZ,TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.soft_block_student_with_seat_release(TEXT,TEXT,TEXT,BOOLEAN,TIMESTAMPTZ,TIMESTAMPTZ,TIMESTAMPTZ,TIMESTAMPTZ) TO service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN (
+        SELECT p.oid::regprocedure AS proc_name
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.prosecdef = true
+          AND p.proname NOT IN ('user_has_role', 'is_faculty')
+    ) LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', r.proc_name);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', r.proc_name);
+    END LOOP;
+END $$;
+
+
+CREATE OR REPLACE FUNCTION public.update_student_profile_atomic(p_uid TEXT, p_patch JSONB)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+    v_old public.student_profiles%ROWTYPE;
+    v_new public.student_profiles%ROWTYPE;
+    v_bus TEXT;
+    v_columns TEXT;
+    v_capacity_changed BOOLEAN;
+BEGIN
+    IF jsonb_typeof(p_patch) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid profile patch'; END IF;
+    SELECT * INTO v_old FROM public.student_profiles WHERE uid = p_uid FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Student not found'; END IF;
+    p_patch := p_patch - 'uid' - 'created_at';
+    SELECT * INTO v_new FROM jsonb_populate_record(v_old, p_patch);
+    IF v_old.seat_released_at IS NOT NULL AND v_new.status = 'active' THEN
+        RAISE EXCEPTION 'Seat reclaim requires the renewal allocation workflow';
+    END IF;
+    IF v_new.shift IS DISTINCT FROM v_old.shift AND lower(v_new.shift) NOT IN ('morning','evening') THEN
+        RAISE EXCEPTION 'Invalid student shift';
+    END IF;
+    v_capacity_changed := (v_old.bus_id, v_old.shift, v_old.status, v_old.seat_released_at)
+        IS DISTINCT FROM (v_new.bus_id, v_new.shift, v_new.status, v_new.seat_released_at);
+    IF v_capacity_changed THEN
+        PERFORM id FROM public.buses WHERE id IN (v_old.bus_id, v_new.bus_id) ORDER BY id FOR UPDATE;
+    END IF;
+    IF v_new.bus_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.buses WHERE id=v_new.bus_id) THEN
+        RAISE EXCEPTION 'Assigned bus not found';
+    END IF;
+    IF v_new.bus_id IS DISTINCT FROM v_old.bus_id THEN
+        SELECT route_id INTO v_new.route_id FROM public.buses WHERE id=v_new.bus_id;
+        p_patch := p_patch || jsonb_build_object('route_id',v_new.route_id);
+    END IF;
+    SELECT string_agg(format('%I = candidate.%I', key, key), ', ' ORDER BY key)
+    INTO v_columns FROM jsonb_object_keys(p_patch) key
+    WHERE key IN (SELECT attname FROM pg_attribute WHERE attrelid='public.student_profiles'::regclass AND attnum>0 AND NOT attisdropped);
+    IF v_columns IS NOT NULL THEN
+        EXECUTE format('UPDATE public.student_profiles s SET %s FROM jsonb_populate_record(NULL::public.student_profiles, $1) candidate WHERE s.uid=$2',v_columns)
+        USING to_jsonb(v_new),p_uid;
+    END IF;
+    IF NOT v_capacity_changed THEN RETURN jsonb_build_object('success',true); END IF;
+    FOR v_bus IN SELECT DISTINCT id FROM public.buses WHERE id IN (v_old.bus_id,v_new.bus_id) ORDER BY id LOOP
+        UPDATE public.buses b SET
+            morning_load=(SELECT count(*) FROM public.student_profiles s WHERE s.bus_id=b.id AND s.status IN ('active','soft_blocked','pending_deletion') AND s.seat_released_at IS NULL AND lower(s.shift) IN ('morning','both')),
+            evening_load=(SELECT count(*) FROM public.student_profiles s WHERE s.bus_id=b.id AND s.status IN ('active','soft_blocked','pending_deletion') AND s.seat_released_at IS NULL AND lower(s.shift) IN ('evening','both'))
+        WHERE b.id=v_bus;
+        IF EXISTS (SELECT 1 FROM public.buses WHERE id=v_bus AND (morning_load>capacity OR evening_load>capacity)) THEN
+            RAISE EXCEPTION 'CAPACITY_EXCEEDED: bus %',v_bus;
+        END IF;
+        UPDATE public.buses SET current_members=morning_load+evening_load,updated_at=now() WHERE id=v_bus;
+    END LOOP;
+    RETURN jsonb_build_object('success',true);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.update_student_profile_atomic(TEXT,JSONB) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.update_student_profile_atomic(TEXT,JSONB) TO service_role;

@@ -487,6 +487,7 @@ describe('Payment Reconciliation Sweep & Entitlement Durability Forensic Suite',
 
     beforeEach(() => {
       process.env.CRON_SECRET = validCronSecret;
+      vi.mocked(fetchOrderDetails).mockResolvedValue({ amount: 1500000, currency: 'INR', notes: { userId: 'student_123' } } as any);
     });
 
     it('Enforces fail-closed authentication when Authorization header is invalid or missing', async () => {
@@ -548,7 +549,7 @@ describe('Payment Reconciliation Sweep & Entitlement Durability Forensic Suite',
       // Mock Razorpay provider responses
       vi.mocked(fetchOrderPayments).mockImplementation(async (orderId) => {
         if (orderId === 'order_rec_1') {
-          return [{ id: 'pay_captured_rec', status: 'captured', amount: 1500000, notes: {} }];
+          return [{ id: 'pay_captured_rec', status: 'captured', amount: 1500000, currency: 'INR', notes: {} }];
         }
         if (orderId === 'order_stale_1') {
           // Abandoned checkout - no capture
@@ -578,6 +579,20 @@ describe('Payment Reconciliation Sweep & Entitlement Durability Forensic Suite',
       expect(data.entitlementsRecoveredCount).toBe(1);
     });
 
+    it.each([undefined, 'USD'])('does not reconcile capture with currency %s', async currency => {
+      vi.mocked(paymentsSupabaseService.getRecentPendingOrders).mockResolvedValue({
+        data: [{ payment_id: 'pending_invalid', razorpay_order_id: 'order_invalid', student_uid: 'student_123', status: 'Pending' } as any], error: null,
+      });
+      vi.mocked(paymentsSupabaseService.getStalePendingOrders).mockResolvedValue({ data: [], error: null });
+      vi.mocked(paymentsSupabaseService.getCompletedPaymentsWithPendingEntitlements).mockResolvedValue({ data: [], error: null });
+      vi.mocked(fetchOrderPayments).mockResolvedValue([{ id: 'pay_invalid', status: 'captured', amount: 1500000, currency }] as any);
+      const res = await reconciliationCronGet(new NextRequest('http://localhost/api/cron/payment-reconciliation', {
+        headers: { Authorization: `Bearer ${validCronSecret}` },
+      }));
+      expect((await res.json()).recoveredCount).toBe(0);
+      expect(paymentsSupabaseService.createPayment).not.toHaveBeenCalled();
+    });
+
     it('Avoids duplicate audit events and skips already_processed payments during sweep', async () => {
       vi.mocked(paymentsSupabaseService.getRecentPendingOrders).mockResolvedValue({
         data: [
@@ -594,7 +609,7 @@ describe('Payment Reconciliation Sweep & Entitlement Durability Forensic Suite',
       vi.mocked(paymentsSupabaseService.getCompletedPaymentsWithPendingEntitlements).mockResolvedValue({ data: [], error: null });
 
       vi.mocked(fetchOrderPayments).mockResolvedValue([
-        { id: 'pay_dup_done', status: 'captured', amount: 1500000, notes: {} },
+        { id: 'pay_dup_done', status: 'captured', amount: 1500000, currency: 'INR', notes: {} },
       ]);
 
       // Mock payment as already completed in ledger

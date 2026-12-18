@@ -131,7 +131,7 @@ export async function startTrip(params: StartTripParams): Promise<StartTripOutpu
     invalidateActiveTripCache(params.busId, previousDriverId);
   }
   invalidateScannerBusCache(params.driverId);
-  clearInMemoryLastLocation(params.busId);
+  await clearInMemoryLastLocation(params.busId);
 
   const activeTripId = lockResult.tripId || tripId;
   const busNumber = preflight.busData?.bus_number || params.busId;

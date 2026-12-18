@@ -135,10 +135,14 @@ function calculateYearsOfService(joiningDate: Date | null): string {
   if (!joiningDate) return 'Not available';
   
   const now = new Date();
-  const diff = now.getTime() - joiningDate.getTime();
+  const diff = Math.max(0, now.getTime() - joiningDate.getTime());
   const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365));
   const months = Math.floor((diff % (1000 * 60 * 60 * 24 * 365)) / (1000 * 60 * 60 * 24 * 30));
   
+  if (years === 0 && months === 0) {
+    const days = Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)));
+    return days < 30 ? '< 1 month' : '1 month';
+  }
   if (years === 0) {
     return `${months} month${months !== 1 ? 's' : ''}`;
   }
@@ -577,7 +581,9 @@ async function fetchModeratorProfile(uid: string, token?: string): Promise<Moder
     }
 
     if (!data) return null;
-    const joiningDate = toDate(data.joiningDate || data.joining_date || data.joinDate);
+    const createdAt = toDate(data.createdAt || data.created_at);
+    const updatedAt = toDate(data.updatedAt || data.updated_at) || createdAt;
+    const joiningDate = toDate(data.joiningDate || data.joining_date || data.joinDate) || createdAt;
     const yearsOfService = calculateYearsOfService(joiningDate);
     const recentActions = await getRecentActions(uid);
 
@@ -588,8 +594,8 @@ async function fetchModeratorProfile(uid: string, token?: string): Promise<Moder
       email: data.email || '',
       phone: data.phoneNumber || data.phone || '',
       profilePhotoUrl: data.profilePhotoUrl || data.profilePicture,
-      createdAt: toDate(data.createdAt || data.created_at),
-      updatedAt: toDate(data.updatedAt || data.updated_at),
+      createdAt,
+      updatedAt,
       employeeId: data.employeeId || data.employee_id,
       joiningDate,
       assignedFaculty: data.assignedFaculty || data.faculty,

@@ -304,10 +304,10 @@ export default function StudentProfilePage() {
 
                   {/* Profile photo ring */}
                   <div className="relative w-full h-full rounded-full bg-white dark:bg-slate-800 border-[3px] border-rose-200/80 dark:border-white/30 p-1 flex items-center justify-center overflow-hidden z-10 shadow-lg">
-                    {studentData.profilePhotoUrl && !imageError ? (
+                    {studentData.profilePhotoUrl && !imageError && safeImageSrc(studentData.profilePhotoUrl, '') ? (
                       <div className="w-full h-full rounded-full overflow-hidden ring-2 ring-rose-200/40 dark:ring-white/20">
                         <img
-                          src={safeImageSrc(studentData.profilePhotoUrl)}
+                          src={safeImageSrc(studentData.profilePhotoUrl, '')}
                           alt={studentData.fullName || "Student"}
                           loading="eager"
                           fetchPriority="high"

@@ -17,7 +17,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.text();
     const signature = request.headers.get('x-razorpay-signature') || request.headers.get('X-Razorpay-Signature');
-    console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Webhook received. signature:`, signature);
 
     if (!signature) {
       console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Webhook: No signature provided`);

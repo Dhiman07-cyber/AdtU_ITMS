@@ -504,7 +504,7 @@ export default function DriverScanPassPage() {
   };
 
   return (
-    <div className="w-full h-full flex-1 flex flex-col items-center justify-center p-2 sm:p-4 overflow-hidden bg-[#0A0D16] relative select-none">
+    <div className="w-full h-full flex-1 flex flex-col items-center justify-center p-2 sm:p-4 overflow-hidden bg-slate-50 dark:bg-[#0A0D16] relative select-none">
       {/* Background Decorations */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px]" />
@@ -522,7 +522,7 @@ export default function DriverScanPassPage() {
               transition={{ duration: 0.3 }}
               className="w-full h-full flex flex-col"
             >
-              <div className="relative w-full h-full rounded-[28px] bg-[#0c101d] border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between">
+              <div className="relative w-full h-full rounded-[28px] bg-white dark:bg-[#0c101d] border border-slate-200 dark:border-white/10 shadow-xl dark:shadow-2xl overflow-hidden flex flex-col justify-between">
                 {/* Card Header */}
                 <div className="px-5 pt-5 pb-2 shrink-0 flex items-center justify-between">
                   <div className="flex items-center gap-3 min-w-0">
@@ -537,7 +537,7 @@ export default function DriverScanPassPage() {
                     />
                     <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5">
                       <span className="text-[8.5px] text-slate-400 font-bold uppercase tracking-wider">Bus Pass Scanner</span>
-                      <h2 className="text-base sm:text-lg font-black text-white tracking-tight truncate">Driver Verification</h2>
+                      <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">Driver Verification</h2>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
@@ -608,7 +608,7 @@ export default function DriverScanPassPage() {
                           Tap to Scan
                         </span>
                       </motion.button>
-                      <h3 className="text-base sm:text-lg font-black text-white mb-1">Ready to Scan</h3>
+                      <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-1">Ready to Scan</h3>
                       <p className="text-xs text-slate-400 max-w-[240px] mb-4">
                         Position student QR code within view to verify boarding validity
                       </p>
@@ -646,7 +646,7 @@ export default function DriverScanPassPage() {
                 const isSuccess = scanResult?.status === 'success' && scanResult?.sessionActive;
 
                 return (
-                  <div className="relative w-full h-full rounded-[28px] bg-[#0c101d] border border-white/10 shadow-2xl overflow-hidden flex flex-col justify-between">
+                  <div className="relative w-full h-full rounded-[28px] bg-white dark:bg-[#0c101d] border border-slate-200 dark:border-white/10 shadow-xl dark:shadow-2xl overflow-hidden flex flex-col justify-between">
                     {/* Result Header */}
                     <div className="px-5 pt-5 pb-2 shrink-0 flex items-center justify-between">
                       <div className="flex items-center gap-3 min-w-0">
@@ -661,7 +661,7 @@ export default function DriverScanPassPage() {
                         />
                         <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5">
                           <span className="text-[8.5px] text-slate-400 font-bold uppercase tracking-wider">Passenger Identity</span>
-                          <h2 className="text-base sm:text-lg font-black text-white tracking-tight truncate">Verification Result</h2>
+                          <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">Verification Result</h2>
                         </div>
                       </div>
                       <div className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
@@ -728,7 +728,7 @@ export default function DriverScanPassPage() {
                       ) : (
                         <div className="text-center p-4">
                           <XCircle className="h-12 w-12 text-red-400 mx-auto mb-2" />
-                          <h3 className="text-base font-bold text-white mb-1">Access Denied</h3>
+                          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Access Denied</h3>
                           <p className="text-xs text-slate-400 max-w-[240px]">
                             {scanResult?.message || 'Unable to verify this student pass.'}
                           </p>

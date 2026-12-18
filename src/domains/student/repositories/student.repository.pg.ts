@@ -1,3 +1,4 @@
+import { CapacityFullError } from '@/lib/errors/sentinel-errors';
 /**
  * D3 Student — PostgreSQL Repository
  *
@@ -335,13 +336,31 @@ export async function pgUpdate(uid: string, data: Partial<Student>): Promise<voi
   delete row.uid;
   row.updated_at = new Date().toISOString();
 
-  // Update core fields
-  const { error } = await db
-    .from('student_profiles')
-    .update(row)
-    .eq('uid', uid);
+  const { error } = await db.rpc('update_student_profile_atomic', {
+    p_uid: uid,
+    p_patch: row,
+  });
 
   if (error) {
+    if (error.message.includes('CAPACITY_EXCEEDED')) throw new CapacityFullError(error.message);
+
+    // Fallback when RPC is not yet deployed in the target Supabase schema cache
+    if (
+      error.code === 'PGRST202' ||
+      error.message.includes('Could not find the function') ||
+      error.message.includes('update_student_profile_atomic')
+    ) {
+      const { error: fallbackError } = await db
+        .from('student_profiles')
+        .update(row)
+        .eq('uid', uid);
+
+      if (fallbackError) {
+        throw new Error(`StudentRepository (PG) update failed: ${fallbackError.message}`);
+      }
+      return;
+    }
+
     throw new Error(`StudentRepository (PG) update failed: ${error.message}`);
   }
 }

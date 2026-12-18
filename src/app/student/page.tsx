@@ -300,8 +300,8 @@ export default function StudentDashboard() {
           {/* Header Section */}
           <div className="w-full min-w-0 relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-r from-rose-400 via-amber-300 to-rose-500 dark:from-purple-600 dark:via-blue-600 dark:to-cyan-600 p-[1px] md:p-[2px] shadow-xl md:shadow-2xl">
             <div className="relative bg-white dark:bg-gray-900 rounded-2xl md:rounded-3xl p-3.5 sm:p-6 md:p-8 min-w-0 border border-rose-100/60 dark:border-transparent overflow-hidden">
-              {/* Subtle Campus Theme Background for Light Mode */}
-              <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:hidden overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
+              {/* Subtle Campus Theme Background */}
+              <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:opacity-20 overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
                 <Image
                   src="/bg/theme-bg.png"
                   alt="Campus Theme"
@@ -507,7 +507,7 @@ export default function StudentDashboard() {
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
                   <div className="flex items-start justify-between mb-2 md:mb-3 min-w-0">
                     <div className="space-y-0.5 md:space-y-1 flex-1 min-w-0">
-                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">
+                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide truncate">
                         Current Status
                       </p>
                       <p className={`text-lg md:text-2xl lg:text-3xl font-black bg-clip-text text-transparent leading-tight transition-all duration-500 truncate ${tripActive
@@ -555,7 +555,7 @@ export default function StudentDashboard() {
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
                   <div className="flex items-start justify-between mb-2 md:mb-3 min-w-0">
                     <div className="space-y-0.5 md:space-y-1 flex-1 min-w-0">
-                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">
+                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide truncate">
                         Shift Timing
                       </p>
                       <p className="text-lg md:text-2xl lg:text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 md:group-hover:from-purple-600 md:group-hover:to-pink-600 bg-clip-text text-transparent leading-tight transition-all duration-500 truncate">
@@ -590,7 +590,7 @@ export default function StudentDashboard() {
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
                   <div className="flex items-start justify-between mb-2 md:mb-3 min-w-0">
                     <div className="space-y-0.5 md:space-y-1 flex-1 min-w-0">
-                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">
+                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide truncate">
                         Bus Operator
                       </p>
                       <p className="text-lg md:text-2xl lg:text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 md:group-hover:from-cyan-600 md:group-hover:to-teal-600 bg-clip-text text-transparent leading-tight transition-all duration-500 truncate">
@@ -643,7 +643,7 @@ export default function StudentDashboard() {
                 <CardContent className="p-3 md:p-4 lg:p-6 relative z-10 h-full flex flex-col justify-between min-w-0">
                   <div className="flex items-start justify-between mb-2 md:mb-3 min-w-0">
                     <div className="space-y-0.5 md:space-y-1 flex-1 min-w-0">
-                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">
+                      <p className="text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wide truncate">
                         Route Stops
                       </p>
                       <p className="text-lg md:text-2xl lg:text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 md:group-hover:from-pink-600 md:group-hover:to-rose-600 bg-clip-text text-transparent leading-tight transition-all duration-500 truncate">
@@ -705,7 +705,7 @@ export default function StudentDashboard() {
 
                     {/* 1. ROUTE */}
                     <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Navigation className="h-3 w-3 text-blue-500 dark:text-blue-400 shrink-0" />
                         Route
                       </p>
@@ -716,7 +716,7 @@ export default function StudentDashboard() {
 
                     {/* 2. BUS IDENTIFIER */}
                     <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Bus className="h-3 w-3 text-cyan-500 dark:text-cyan-400 shrink-0" />
                         Bus Vehicle
                       </p>
@@ -727,7 +727,7 @@ export default function StudentDashboard() {
 
                     {/* 3. CAPACITY */}
                     <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Users className="h-3 w-3 text-teal-500 dark:text-teal-400 shrink-0" />
                         Capacity
                       </p>
@@ -738,7 +738,7 @@ export default function StudentDashboard() {
 
                     {/* 4. SHIFT & STATUS */}
                     <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Activity className="h-3 w-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
                         Shift
                       </p>
@@ -754,7 +754,7 @@ export default function StudentDashboard() {
                       <div className="w-full border-t border-rose-100/80 dark:border-white/10"></div>
                     </div>
                     <div className="relative flex justify-start">
-                      <span className="bg-transparent pr-3 text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      <span className="bg-transparent pr-3 text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">
                         Route Details
                       </span>
                     </div>
@@ -808,7 +808,7 @@ export default function StudentDashboard() {
                                   {stopName}
                                 </p>
                                 {isStudentStop ? (
-                                  <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">
+                                  <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400 block">
                                     Your Stop
                                   </span>
                                 ) : isFirst ? (
@@ -896,7 +896,7 @@ export default function StudentDashboard() {
                   {/* Graphical Milestone Labels */}
                   <div className="flex justify-between items-center text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-1.5 px-0.5">
                     <span>{sessionStartYear ? `Jul ${sessionStartYear}` : 'Start'}</span>
-                    <span className="text-[9px] uppercase tracking-wider text-slate-400/80">Term Progress</span>
+                    <span className="text-[9px] text-slate-400/80">Term Progress</span>
                     <span>{sessionEndYear ? `Jun ${sessionEndYear}` : 'End'}</span>
                   </div>
                 </div>
@@ -906,7 +906,7 @@ export default function StudentDashboard() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 w-full min-w-0">
                 {/* 1. Session Start */}
                 <div className="p-3 sm:p-3.5 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <Calendar className="h-3 w-3 text-blue-500 dark:text-blue-400 shrink-0" />
                     Session Start
                   </span>
@@ -917,7 +917,7 @@ export default function StudentDashboard() {
 
                 {/* 2. Duration */}
                 <div className="p-3 sm:p-3.5 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <Clock className="h-3 w-3 text-cyan-500 dark:text-cyan-400 shrink-0" />
                     Duration
                   </span>
@@ -928,7 +928,7 @@ export default function StudentDashboard() {
 
                 {/* 3. Valid Until */}
                 <div className="p-3 sm:p-3.5 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <ShieldCheck className="h-3 w-3 text-indigo-500 dark:text-indigo-400 shrink-0" />
                     Valid Until
                   </span>
@@ -939,7 +939,7 @@ export default function StudentDashboard() {
 
                 {/* 4. Days Remaining */}
                 <div className="p-3 sm:p-3.5 rounded-xl bg-rose-50/60 dark:bg-white/[0.04] border border-rose-200/70 dark:border-white/10 space-y-1 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                     <Activity className="h-3 w-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
                     Remaining
                   </span>

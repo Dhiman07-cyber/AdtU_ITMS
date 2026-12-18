@@ -74,13 +74,16 @@ export async function deleteUserAndData(
     // Active trip protection for drivers
     if (userType === 'driver') {
       const db = getSupabaseServer();
-      const { data: activeTrip } = await db
+      const { data: activeTrip, error: activeTripError } = await db
         .from('active_trips')
         .select('id')
         .eq('driver_id', userId)
         .eq('status', 'active')
         .maybeSingle();
 
+      if (activeTripError) {
+        return { success: false, error: 'Cannot verify active trips. Retry deletion after service recovery.' };
+      }
       if (activeTrip) {
         return { success: false, error: 'Cannot delete driver while an active trip is in progress. End the trip first.' };
       }

@@ -51,20 +51,9 @@ export default function Home() {
     }
   }, [loading, currentUser, userData, needsApplication, router]);
 
-  // Show loading spinner only while checking auth
-  if (loading) {
-    return <PremiumPageLoader message="Loading..." subMessage="Authenticating session..." fullScreen />;
-  }
-
-  // Show redirecting state only when we're actually redirecting
-  if (isRedirecting && !redirectFailed) {
-    return (
-      <PremiumPageLoader
-        message={needsApplication ? 'Redirecting to application...' : 'Welcome back'}
-        subMessage={needsApplication ? 'Setting up your profile...' : `Redirecting to your ${userData?.role || ''} dashboard...`}
-        fullScreen
-      />
-    );
+  // Show lightweight AdtU logo only while checking auth or redirecting
+  if (loading || (isRedirecting && !redirectFailed)) {
+    return <PremiumPageLoader fullScreen />;
   }
 
   // Show landing page for:

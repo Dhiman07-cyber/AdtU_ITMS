@@ -31,7 +31,7 @@ function AvatarImage({
     <AvatarPrimitive.Image
       data-slot="avatar-image"
       className={cn("aspect-square size-full", className)}
-      src={src ? safeImageSrc(src) : undefined}
+      src={typeof src === 'string' && src ? (safeImageSrc(src, '') || undefined) : undefined}
       {...props}
     />
   )

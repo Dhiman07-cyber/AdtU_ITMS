@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowLoader } from '@/components/LoadingSpinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card,CardContent,CardDescription,CardHeader,CardTitle } from '@/components/ui/card';
@@ -965,8 +966,13 @@ export default function AdminRenewalServicePage() {
           {isAdmin && (
             <TabsContent value="dashboard" className="mt-0 px-0 py-4">
               {loadingDashboard ? (
-                <div className="flex justify-center py-16">
-                  <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="h-24 rounded-xl bg-slate-200/60 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 animate-pulse" />
+                    ))}
+                  </div>
+                  <TableRowLoader rows={5} />
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1284,13 +1290,7 @@ export default function AdminRenewalServicePage() {
               </CardHeader>
               <CardContent className="pt-4 px-4 pb-4">
                 {loadingRequests ? (
-                  <div className="flex flex-col items-center justify-center gap-3 text-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Loading Renewal Requests...</p>
-                      <p className="text-[10px] text-slate-500 dark:text-zinc-500">Fetching pending approvals...</p>
-                    </div>
-                  </div>
+                  <TableRowLoader rows={6} />
                 ) : searchedRenewalRequests.length === 0 ? (
                   <div className="text-center py-10 bg-slate-50/80 dark:bg-gray-800/40 rounded-xl border border-dashed border-slate-200 dark:border-gray-700 text-sm text-slate-500 dark:text-gray-400">
                     {renewalSearchQuery ? 'No matching renewal requests found' : 'No pending renewal requests'}
@@ -1512,13 +1512,7 @@ export default function AdminRenewalServicePage() {
                 </div>
 
                 {loadingTransactions ? (
-                  <div className="flex flex-col items-center justify-center gap-3 text-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Loading Transactions...</p>
-                      <p className="text-[10px] text-slate-500 dark:text-zinc-500">Fetching payment records...</p>
-                    </div>
-                  </div>
+                  <TableRowLoader rows={6} />
                 ) : enrichedTransactions.length === 0 ? (
                   <div className="text-center py-12 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 mx-4">
                     <Receipt className="h-10 w-10 text-gray-400 mx-auto mb-2" />

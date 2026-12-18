@@ -71,6 +71,7 @@ export interface PipelineResult {
 }
 
 export interface LastLocation {
+  tripId?: string;
   lat: number;
   lng: number;
   timestamp: string;

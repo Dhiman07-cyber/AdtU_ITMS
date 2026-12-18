@@ -299,7 +299,10 @@ export async function GET(request: NextRequest) {
                         // Read fresh student data from PG via Domain
                         const freshStudent = await getStudentById(uid);
 
-                        const currentStatus = freshStudent?.status || studentData.status;
+                        if (!freshStudent) {
+                            throw new Error('Student could not be reloaded for soft block');
+                        }
+                        const currentStatus = freshStudent.status;
                         const freshValidUntil = freshStudent?.validUntil ? (typeof freshStudent.validUntil === 'string' ? freshStudent.validUntil : new Date(freshStudent.validUntil).toISOString()) : validUntilStr;
                         const freshCheckData = {
                             softBlock: freshStudent?.softBlock || softBlockStr,
@@ -326,7 +329,9 @@ export async function GET(request: NextRequest) {
                                 p_shift: sbShift,
                                 p_release_seat: releaseSeat,
                                 p_soft_blocked_at: nowIso,
-                                p_seat_released_at: nowIso
+                                p_seat_released_at: nowIso,
+                                p_expected_soft_block: freshStudent.softBlock || null,
+                                p_expected_valid_until: freshStudent.validUntil || null
                             });
 
                             if (rpcError) {

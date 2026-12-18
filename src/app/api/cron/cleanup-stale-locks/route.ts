@@ -92,6 +92,7 @@ export async function GET(request: Request) {
                             .from('waiting_flags')
                             .update({ status: 'expired' })
                             .eq('bus_id', lock.cleaned_bus_id)
+                            .eq('trip_id', lock.cleaned_trip_id)
                             .in('status', ['raised', 'acknowledged', 'waiting'])
                             .select('id, student_uid, bus_id');
 
@@ -112,7 +113,6 @@ export async function GET(request: Request) {
                             }
                         }
 
-                        await supabase.from('device_sessions').delete().eq('user_id', lock.cleaned_driver_id);
 
                         return lock.cleaned_bus_id;
                     })

@@ -1,5 +1,5 @@
 import { clearHistory, invalidateActiveTripCache } from '@/domains/gps';
-import { clearRedisActiveFlags, clearRedisTripLock, clearGpsState } from '@/domains/gps/services/gps-redis-guard';
+import { clearRedisActiveFlags, clearRedisTripLock } from '@/domains/gps/services/gps-redis-guard';
 import { clearInMemoryLastLocation } from '@/domains/gps/services/gps-pipeline.service';
 import { emitEvent } from '@/domains/realtime/event-emitter';
 import { clearTripBreadcrumbCache } from '@/lib/services/location-write-throttle';
@@ -21,19 +21,18 @@ export async function evictAllBusRuntimeState(
   if (!busId) return;
 
   // 1. Invalidate active trip lock cache & DB state
-  invalidateActiveTripCache(busId, driverId);
+  invalidateActiveTripCache(busId, driverId, tripId);
 
   // 2. Clear GPS pipeline location anchors, process-local raw timestamps, and driver history
-  clearInMemoryLastLocation(busId);
-  await clearGpsState(busId).catch(() => {});
+  await clearInMemoryLastLocation(busId, tripId);
   if (driverId) {
     clearHistory(driverId);
   }
 
   // 4. Clear Redis waiting flags & active trip locks
   await Promise.allSettled([
-    clearRedisActiveFlags(busId),
-    clearRedisTripLock(busId),
+    clearRedisActiveFlags(busId, tripId),
+    clearRedisTripLock(busId, tripId),
   ]);
 
   // 5. Invalidate shared bus trip snapshot
@@ -75,7 +74,7 @@ export async function cleanupTrip(
     .select('id, student_uid, bus_id');
   if (error) console.warn('[cleanupTrip] Flag cleanup failed:', error.code);
 
-  // 2. Atomically evict all bus runtime state across all memory and Redis layers (Fix 6, Fix 56, Fix 99)
+  // Remove only state owned by this trip so delayed cleanup preserves its successor.
   await evictAllBusRuntimeState(busId, driverId, tripId);
 
   // 3. Broadcast only the flags that were actually deleted.

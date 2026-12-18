@@ -1658,7 +1658,7 @@ export default function DriverLiveTrackingPage() {
 
   if (loading && !busData) {
     return (
-      <div className="flex-1 w-full h-full overflow-hidden bg-[#0A0D16] p-4 text-white flex items-center justify-center">
+      <div className="flex-1 w-full h-full overflow-hidden bg-slate-50 dark:bg-[#0A0D16] p-4 text-slate-900 dark:text-white flex items-center justify-center">
         <div className="w-full max-w-sm rounded-3xl bg-white/5 p-6 animate-pulse space-y-4">
           <div className="h-16 bg-white/5 rounded-2xl" />
           <div className="h-48 bg-white/5 rounded-2xl" />
@@ -1673,7 +1673,7 @@ export default function DriverLiveTrackingPage() {
   return (
     <LocationPermissionGate role="driver">
       <ErrorBoundary>
-        <div className="flex-1 w-full h-full max-h-full overflow-hidden bg-[#0A0D16] text-white font-sans flex flex-col">
+        <div className="flex-1 w-full h-full max-h-full overflow-hidden bg-slate-50 dark:bg-[#0A0D16] text-slate-900 dark:text-white font-sans flex flex-col">
         {/* WAIT REQUEST OVERLAY */}
         {activeWaitRequest && (
           <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in zoom-in duration-200">
@@ -1750,7 +1750,7 @@ export default function DriverLiveTrackingPage() {
         )}
         {/* Active Trip Mode: Display Driver Cockpit HUD or Interactive Live Map */}
         {tripActive ? (
-          <div className="flex-1 w-full h-full flex flex-col min-h-0 relative overflow-hidden bg-[#0a0f1f]">
+          <div className="flex-1 w-full h-full flex flex-col min-h-0 relative overflow-hidden bg-slate-50 dark:bg-[#0a0f1f]">
             {/* Static ambient gradient — zero blur filter */}
             <div
               className="absolute inset-0 pointer-events-none"
@@ -1761,7 +1761,7 @@ export default function DriverLiveTrackingPage() {
             />
 
             {/* Standardized Active Trip Header Bar */}
-            <div className="relative z-20 px-3 sm:px-6 pt-3 pb-2.5 flex items-center justify-between gap-3 border-b border-white/10 bg-[#0a0f1f]/90 backdrop-blur-md shrink-0">
+            <div className="relative z-20 px-3 sm:px-6 pt-3 pb-2.5 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-50 dark:bg-[#0a0f1f]/90 backdrop-blur-md shrink-0">
               {/* Left: Live Broadcast Pulse */}
               <div className="flex items-center gap-2.5">
                 <span className="relative flex h-3 w-3">

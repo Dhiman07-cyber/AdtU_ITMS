@@ -70,7 +70,7 @@ export async function getCurrentBusFee(): Promise<BusFeeData> {
     console.log('🔍 Fetching bus fee from system config...');
     const amount = config.busFee?.amount;
 
-    if (typeof amount !== 'number' || amount <= 0) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
       throw new Error('Bus fee configuration is missing in settings database. Please configure settings and try again later.');
     }
 

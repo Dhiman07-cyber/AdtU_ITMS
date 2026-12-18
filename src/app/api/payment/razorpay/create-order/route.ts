@@ -21,13 +21,16 @@ export const POST = withSecurity<CreateOrderBody>(
         const { amount, notes, userName, enrollmentId, durationYears } = body;
         const trustedUserId = auth.uid;
         const trustedDurationYears = durationYears || Number(notes?.duration || 1);
+        if (!Number.isInteger(trustedDurationYears) || trustedDurationYears < 1 || trustedDurationYears > 5) {
+            return NextResponse.json({ success: false, error: 'Duration must be between 1 and 5 years.' }, { status: 400 });
+        }
         const [busFeeResult, systemConfigResult, student] = await Promise.all([
             getCurrentBusFee().catch((err) => {
                 console.error('[create-order] getCurrentBusFee failed:', err);
                 return null;
             }),
             getSystemConfig(),
-            getStudentByUid(trustedUserId).catch(() => null),
+            getStudentByUid(trustedUserId),
         ]);
 
         let busFeeAmount = Number(busFeeResult?.amount ?? systemConfigResult.data.busFee?.amount ?? 0);

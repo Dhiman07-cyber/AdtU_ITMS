@@ -1,4 +1,4 @@
-import { getLastLocationForBus, getLastLocationForBusAsync } from '@/domains/gps/services/gps-pipeline.service';
+import { getLastLocationForBusAsync } from '@/domains/gps/services/gps-pipeline.service';
 import { verifyApiAuth } from '@/lib/security/api-auth';
 import { applyRateLimit, createRateLimitId, RateLimits } from '@/lib/security/rate-limiter';
 import { handleApiError } from '@/lib/security/safe-error';
@@ -95,8 +95,8 @@ async function getCoalescedFleetStatus(showAll: boolean): Promise<FleetStatusRes
           .neq('status', 'inactive'),
       ]);
 
-      if (busesRes.error) {
-        throw busesRes.error;
+      for (const result of [busesRes, routesRes, activeTripsRes, activeDriversRes]) {
+        if (result.error) throw result.error;
       }
 
       const buses = busesRes.data || [];
@@ -162,9 +162,13 @@ async function getCoalescedFleetStatus(showAll: boolean): Promise<FleetStatusRes
         for (const v of busVariations) {
           if (v) {
             const loc = await getLastLocationForBusAsync(v);
-            if (loc && loc.lat && loc.lng) {
+            const fixTime = loc ? Date.parse(loc.timestamp) : NaN;
+            const tripStart = activeTrip?.start_time ? Date.parse(activeTrip.start_time) : NaN;
+            if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) &&
+                Number.isFinite(fixTime) && fixTime <= now + 5000 &&
+                (!isTripActive || (Number.isFinite(tripStart) && fixTime >= tripStart)) &&
+                (!chosenLoc || fixTime > Date.parse(chosenLoc.timestamp))) {
               chosenLoc = loc;
-              break;
             }
           }
         }

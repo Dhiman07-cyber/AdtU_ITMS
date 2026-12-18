@@ -79,7 +79,7 @@ export async function createRazorpayOrder(
 ): Promise<RazorpayOrder> {
   const razorpay = await initializeRazorpay();
   
-  if (!amount || amount <= 0) {
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100))) {
     throw new Error('Invalid amount. Amount must be greater than 0');
   }
 

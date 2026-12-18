@@ -54,10 +54,11 @@ export function getPositiveTripLock(driverId: string, busId: string): PositiveTr
   return null;
 }
 
-export function invalidateActiveTripCache(busId?: string, driverId?: string): void {
+export function invalidateActiveTripCache(busId?: string, driverId?: string, tripId?: string): void {
   const purgeKeys = (map: Map<string, any>) => {
     if (busId && driverId) {
-      map.delete(`${driverId}:${busId}`);
+      const key = `${driverId}:${busId}`;
+      if (!tripId || map === negativeLockCache || map.get(key)?.tripId === tripId) map.delete(key);
       map.delete(`${busId}:${driverId}`);
     } else if (busId || driverId) {
       const target = busId || driverId;
@@ -75,7 +76,7 @@ export function invalidateActiveTripCache(busId?: string, driverId?: string): vo
   purgeKeys(positiveLockCache);
 
   if (busId) {
-    clearRedisTripLock(busId).catch(() => {});
+    clearRedisTripLock(busId, tripId).catch(() => {});
   }
   invalidateBusTripSnapshot(busId);
 }

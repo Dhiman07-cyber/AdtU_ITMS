@@ -17,6 +17,7 @@ export interface ModeratorPermissions {
     canAdd: boolean;
     canEdit: boolean;
     canDelete: boolean;
+    canRevoke?: boolean;   // Revoke / restore student access
     canReassign: boolean;  // Student reassignment (smart-allocation)
   };
 
@@ -28,6 +29,7 @@ export interface ModeratorPermissions {
     canAdd: boolean;
     canEdit: boolean;
     canDelete: boolean;
+    canRevoke?: boolean;   // Revoke / restore driver access
     canReassign: boolean;  // Driver reassignment (driver-assignment)
   };
 
@@ -83,6 +85,7 @@ export const DEFAULT_MODERATOR_PERMISSIONS: ModeratorPermissions = {
     canAdd: false,
     canEdit: false,
     canDelete: false,
+    canRevoke: false,
     canReassign: false,
   },
   drivers: {
@@ -90,6 +93,7 @@ export const DEFAULT_MODERATOR_PERMISSIONS: ModeratorPermissions = {
     canAdd: false,
     canEdit: false,
     canDelete: false,
+    canRevoke: false,
     canReassign: false,
   },
   buses: {
@@ -235,6 +239,7 @@ export const PERMISSION_CATEGORIES = {
       canAdd: 'Add Students',
       canEdit: 'Edit Students',
       canDelete: 'Delete Students',
+      canRevoke: 'Revoke / Restore Access',
       canReassign: 'Student Reassignment',
     },
   },
@@ -247,6 +252,7 @@ export const PERMISSION_CATEGORIES = {
       canAdd: 'Add Drivers',
       canEdit: 'Edit Drivers',
       canDelete: 'Delete Drivers',
+      canRevoke: 'Revoke / Restore Access',
       canReassign: 'Driver Reassignment',
     },
   },

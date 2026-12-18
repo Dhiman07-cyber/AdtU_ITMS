@@ -417,6 +417,7 @@ redis.call('HSET', key, 'lat', newLat, 'lng', newLng, 'ts', newTs, 'rawTs', clam
 if ARGV[9] and ARGV[9] ~= '' then redis.call('HSET', key, 'speed', ARGV[9]) end
 if ARGV[10] and ARGV[10] ~= '' then redis.call('HSET', key, 'heading', ARGV[10]) end
 if ARGV[11] and ARGV[11] ~= '' then redis.call('HSET', key, 'accuracy', ARGV[11]) end
+if ARGV[12] and ARGV[12] ~= '' then redis.call('HSET', key, 'tripId', ARGV[12]) end
 redis.call('EXPIRE', key, tonumber(ARGV[8]))
 return 'ok'
 `;
@@ -426,6 +427,7 @@ return 'ok'
 // ──────────────────────────────────────────────────────────────────────────────
 
 interface LastLoc {
+  tripId?: string;
   lat: number;
   lng: number;
   ts: number;
@@ -574,6 +576,7 @@ export async function atomicGpsGuardAndUpdate(
   speed?: number | null,
   heading?: number | null,
   accuracy?: number | null,
+  tripId?: string,
 ): Promise<GpsGuardResult> {
   ensureInit();
   const state = getState();
@@ -607,6 +610,7 @@ export async function atomicGpsGuardAndUpdate(
         speedArg,
         headingArg,
         accuracyArg,
+        tripId || '',
       ]);
 
       if (result === 'ok' || result === 'stale_raw' || result === 'jump'
@@ -628,7 +632,10 @@ export async function atomicGpsGuardAndUpdate(
   }
 
   console.warn('[gps-redis] Redis coordination unavailable in non-production. Falling back to memoryGuard.');
-  return memoryGuard(busId, newLat, newLng, newTs, newRawTs, speed, heading, accuracy);
+  const result = memoryGuard(busId, newLat, newLng, newTs, newRawTs, speed, heading, accuracy);
+  const anchor = memLast.get(busId);
+  if (result === 'ok' && anchor && tripId) anchor.tripId = tripId;
+  return result;
 }
 
 /**
@@ -652,7 +659,7 @@ export async function getGpsStateFromRedis(busId: string): Promise<LastLocation 
   if (state.ready && state.socket && !state.socket.destroyed) {
     try {
       const key = `${KEY_PREFIX}${busId}`;
-      const result = await sendCommand(state, ['HMGET', key, 'lat', 'lng', 'ts', 'speed', 'heading', 'accuracy']);
+      const result = await sendCommand(state, ['HMGET', key, 'lat', 'lng', 'ts', 'speed', 'heading', 'accuracy', 'tripId']);
       if (result) {
         let parsed: any = null;
         try {
@@ -662,15 +669,14 @@ export async function getGpsStateFromRedis(busId: string): Promise<LastLocation 
         }
 
         if (Array.isArray(parsed) && parsed.length >= 3) {
-          const [latStr, lngStr, tsStr, speedStr, headingStr, accuracyStr] = parsed;
+          const [latStr, lngStr, tsStr, speedStr, headingStr, accuracyStr, tripId] = parsed;
           if (latStr !== null && latStr !== undefined && lngStr !== null && lngStr !== undefined) {
             const lat = Number(latStr);
             const lng = Number(lngStr);
             if (Number.isFinite(lat) && Number.isFinite(lng)) {
               const tsNum = Number(tsStr);
-              const timestamp = Number.isFinite(tsNum) && tsNum > 0
-                ? new Date(tsNum).toISOString()
-                : new Date().toISOString();
+              if (!Number.isFinite(tsNum) || tsNum <= 0) return null;
+              const timestamp = new Date(tsNum).toISOString();
               const speed = speedStr != null && speedStr !== '' && Number.isFinite(Number(speedStr))
                 ? Number(speedStr)
                 : null;
@@ -682,6 +688,7 @@ export async function getGpsStateFromRedis(busId: string): Promise<LastLocation 
                 : null;
 
               return {
+                tripId: tripId || undefined,
                 lat,
                 lng,
                 timestamp,
@@ -702,6 +709,7 @@ export async function getGpsStateFromRedis(busId: string): Promise<LastLocation 
   const mem = memLast.get(busId);
   if (mem) {
     return {
+      tripId: mem.tripId,
       lat: mem.lat,
       lng: mem.lng,
       timestamp: new Date(mem.ts).toISOString(),
@@ -720,9 +728,13 @@ export const getRedisLastLocation = getGpsStateFromRedis;
  * Clear GPS state for a bus (called when a trip ends).
  * Best-effort: clears both Redis and the in-memory fallback.
  */
-export async function clearGpsState(busId: string): Promise<void> {
+export async function clearGpsState(busId: string, tripId?: string): Promise<void> {
   const variations = getBusIdVariations(busId);
   for (const v of variations) {
+    if (tripId) {
+      if (memLast.get(v)?.tripId === tripId) memLast.delete(v);
+      continue;
+    }
     memLast.delete(v);
     memActiveFlags.delete(v);
     memFlagsHydrated.delete(v);
@@ -736,7 +748,14 @@ export async function clearGpsState(busId: string): Promise<void> {
         `${DWELL_ACTIVE_PREFIX}${v}`,
         `${FLAGS_HYDRATED_PREFIX}${v}`,
       ]);
-      await sendCommand(state, ['DEL', ...keysToDelete]);
+      if (tripId) {
+        await Promise.all(variations.map(v => sendCommand(state, [
+          'EVAL', "if redis.call('HGET', KEYS[1], 'tripId') == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
+          '1', `${KEY_PREFIX}${v}`, tripId,
+        ])));
+      } else {
+        await sendCommand(state, ['DEL', ...keysToDelete]);
+      }
     } catch { /* best-effort */ }
   }
 }
@@ -819,12 +838,18 @@ export async function setRedisTripLock(busId: string, data: RedisTripLockData): 
   } catch { /* best-effort */ }
 }
 
-export async function clearRedisTripLock(busId: string): Promise<void> {
-  memTripLocks.delete(busId);
+export async function clearRedisTripLock(busId: string, tripId?: string): Promise<void> {
+  if (!tripId || memTripLocks.get(busId)?.tripId === tripId) memTripLocks.delete(busId);
   const state = getState();
   if (!state.ready || !state.socket || state.socket.destroyed) return;
   try {
-    await sendCommand(state, ['DEL', `${TRIP_LOCK_PREFIX}${busId}`]);
+    if (tripId) {
+      await sendCommand(state, ['EVAL',
+        "local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end; local ok,v=pcall(cjson.decode,raw); if ok and v.tripId==ARGV[1] then return redis.call('DEL',KEYS[1]) end; return 0",
+        '1', `${TRIP_LOCK_PREFIX}${busId}`, tripId]);
+    } else {
+      await sendCommand(state, ['DEL', `${TRIP_LOCK_PREFIX}${busId}`]);
+    }
   } catch { /* best-effort */ }
 }
 
@@ -1080,7 +1105,16 @@ export async function clearRedisFlagsHydrated(busId: string): Promise<void> {
   }
 }
 
-export async function clearRedisActiveFlags(busId: string): Promise<void> {
+export async function clearRedisActiveFlags(busId: string, tripId?: string): Promise<void> {
+  if (tripId) {
+    for (const [id, flag] of memActiveFlags.get(busId) || []) {
+      if (flag.tripId === tripId) memActiveFlags.get(busId)?.delete(id);
+    }
+    await executeGpsRedisCommand(['EVAL',
+      "local all=redis.call('HGETALL',KEYS[1]); local n=0; for i=1,#all,2 do local ok,v=pcall(cjson.decode,all[i+1]); if ok and v.tripId==ARGV[1] then n=n+redis.call('HDEL',KEYS[1],all[i]) end end; return n",
+      '1', `${FLAGS_ACTIVE_PREFIX}${busId}`, tripId]);
+    return;
+  }
   if (!busId) return;
 
   memActiveFlags.delete(busId);

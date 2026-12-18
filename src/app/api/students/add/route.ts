@@ -75,11 +75,10 @@ export async function POST(request: NextRequest) {
 
     // Session is always computed server-side from the deadline config.
     // Client-supplied sessionInfo/session years are ignored (allowlisted out).
-    const currentYear = new Date().getFullYear();
-    sessionStartYear = currentYear;
-    sessionEndYear = currentYear;
     const renewalResult = calculateRenewalDate(null, 1, config);
     validUntil = renewalResult.newValidUntil;
+    sessionEndYear = new Date(validUntil).getUTCFullYear();
+    sessionStartYear = sessionEndYear - 1;
 
     const blockDates = computeBlockDatesFromValidUntil(validUntil, config);
     

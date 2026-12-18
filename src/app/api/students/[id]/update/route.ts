@@ -1,3 +1,4 @@
+import { CapacityFullError } from '@/lib/errors/sentinel-errors';
 import { getById,update } from '@/domains/student';
 import { verifyApiAuth } from '@/lib/security/api-auth';
 import { requireModeratorPermission } from '@/lib/security/moderator-permissions';
@@ -70,8 +71,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const unifiedUpdateData: Record<string, any> = {
       ...updatedStudentData,
-      busId: updatedStudentData.busId || student.busId,
-      routeId: updatedStudentData.routeId || student.routeId,
       updatedAt: new Date().toISOString(),
     };
 
@@ -100,6 +99,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     return NextResponse.json(responseStudent);
   } catch (error: any) {
+    if (error instanceof CapacityFullError) return NextResponse.json({ error: 'The selected bus shift is full.' }, { status: 409 });
     console.error('Error updating student:', error);
     return NextResponse.json({ error: 'Failed to update student' }, { status: 500 });
   }

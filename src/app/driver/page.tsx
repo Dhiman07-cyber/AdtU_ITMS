@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent,CardHeader } from "@/components/ui/card";
@@ -326,16 +328,27 @@ export default function DriverDashboard() {
 
         {/* Clean Modern Header */}
         <div className="relative overflow-hidden rounded-3xl animate-fade-in">
-          <div className="relative bg-[#0c101d]/90 backdrop-blur-xl rounded-3xl p-5 md:p-8 border border-white/10 shadow-2xl">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="relative bg-white dark:bg-[#0c101d]/90 backdrop-blur-xl rounded-3xl p-5 md:p-8 border border-slate-200 dark:border-white/10 shadow-xl dark:shadow-2xl overflow-hidden">
+            {/* Subtle Campus Theme Background */}
+            <div className="absolute right-0 top-0 w-72 sm:w-96 md:w-[480px] h-full pointer-events-none opacity-30 dark:opacity-20 overflow-hidden [mask-image:linear-gradient(to_left,rgba(0,0,0,1)_0%,rgba(0,0,0,0.6)_45%,transparent_100%)]">
+              <Image
+                src="/bg/theme-bg.png"
+                alt="Campus Theme"
+                fill
+                sizes="(max-width: 640px) 288px, (max-width: 768px) 384px, 480px"
+                className="object-cover object-right"
+                loading="lazy"
+              />
+            </div>
+            <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 sm:p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 shadow-xl">
+                  <div className="p-3 sm:p-4 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 shadow-sm">
                     <Bus className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
 
                   <div>
-                    <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-0.5">
+                    <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-slate-900 dark:text-white mb-0.5">
                       {(() => {
                         const rawDriverName = driverData?.fullName || driverData?.name || userData?.name || 'Driver';
                         const driverFirstName = rawDriverName.trim().split(/\s+/)[0];
@@ -365,7 +378,7 @@ export default function DriverDashboard() {
                     </Badge>
                   </div>
                   {driverShift && (
-                    <Badge className="flex-shrink-0 px-2.5 py-1 sm:px-4 sm:py-2 text-[10px] sm:text-xs bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/30 dark:to-purple-900/30 text-blue-700 dark:text-blue-300 border-2 border-blue-200 dark:border-blue-700/50 font-black shadow-md whitespace-nowrap uppercase tracking-wider">
+                    <Badge className="flex-shrink-0 px-2.5 py-1 sm:px-4 sm:py-2 text-[10px] sm:text-xs bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/30 dark:to-purple-900/30 text-blue-700 dark:text-blue-300 border-2 border-blue-200 dark:border-blue-700/50 font-black shadow-md whitespace-nowrap">
                       <Clock className="h-3 w-3 mr-1" />
                       {driverShift} Shift
                     </Badge>
@@ -462,7 +475,7 @@ export default function DriverDashboard() {
             <CardContent className="relative p-2.5 sm:p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1 sm:mb-2">Total Students</p>
+                  <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 mb-1 sm:mb-2">Total Students</p>
                   <div className="flex items-baseline gap-1 sm:gap-2">
                     <p className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
                       {studentCount}
@@ -509,7 +522,7 @@ export default function DriverDashboard() {
             <CardContent className="relative p-2.5 sm:p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <p className="text-[10px] sm:text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-1 sm:mb-2">Route Stops</p>
+                  <p className="text-[10px] sm:text-xs font-bold text-purple-600 dark:text-purple-400 mb-1 sm:mb-2">Route Stops</p>
                   <div className="flex items-baseline gap-1 sm:gap-2">
                     <p className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors duration-300">
                       {routeStopCount}
@@ -552,7 +565,7 @@ export default function DriverDashboard() {
             <CardContent className="relative p-2.5 sm:p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <p className="text-[10px] sm:text-xs font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wider mb-1 sm:mb-2">Shift Timing</p>
+                  <p className="text-[10px] sm:text-xs font-bold text-orange-600 dark:text-orange-400 mb-1 sm:mb-2">Shift Timing</p>
                   <div className="flex items-baseline gap-1 sm:gap-2">
                     <p className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors duration-300">
                       {driverShift === 'Both' ? 'M+E' : driverShift?.split(' ')[0] || 'N/A'}
@@ -584,7 +597,7 @@ export default function DriverDashboard() {
             <CardContent className="relative p-2.5 sm:p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <p className="text-[10px] sm:text-xs font-bold text-green-600 dark:text-green-400 uppercase tracking-wider mb-1 sm:mb-2">Trip Status</p>
+                  <p className="text-[10px] sm:text-xs font-bold text-green-600 dark:text-green-400 mb-1 sm:mb-2">Trip Status</p>
                   <div className="flex items-baseline gap-1 sm:gap-2">
                     <p className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors duration-300">
                       {hasActiveTrip ? 'EnRoute' : 'Idle'}
@@ -612,24 +625,24 @@ export default function DriverDashboard() {
 
         {/* Modern Bus & Route Information Section */}
         <div className="animate-slide-in-up">
-          <Card className="group relative overflow-hidden bg-[#0c101d]/90 border border-white/10 rounded-2xl shadow-xl transition-all duration-300">
+          <Card className="group relative overflow-hidden bg-white dark:bg-[#0c101d]/90 border border-slate-200 dark:border-white/10 rounded-2xl shadow-lg dark:shadow-xl transition-all duration-300">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-500" />
 
             <CardHeader className="pb-3 sm:pb-4 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
+                  <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-600 dark:text-blue-400">
                     <Bus className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-base sm:text-lg font-bold text-white">Bus & Route Details</h3>
-                    <p className="text-[11px] text-slate-400 font-medium">Assigned vehicle & transit route</p>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Bus & Route Details</h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Assigned vehicle & transit route</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-xs font-semibold text-emerald-400">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     {busData?.status
                       ? busData.status.charAt(0).toUpperCase() + busData.status.slice(1).toLowerCase()
                       : 'Active'}
@@ -642,43 +655,43 @@ export default function DriverDashboard() {
                 <div className="space-y-4">
                   {/* Clean Details Grid */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-3">
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Navigation className="h-3 w-3 text-blue-400" />
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Navigation className="h-3 w-3 text-blue-500 dark:text-blue-400" />
                         Route
                       </p>
-                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {routeData?.routeName || (busData ? `Route-${busData?.id?.replace('bus_', '') || busData?.busId?.replace('bus_', '') || '1'}` : 'N/A')}
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Bus className="h-3 w-3 text-cyan-400" />
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Bus className="h-3 w-3 text-cyan-600 dark:text-cyan-400" />
                         Bus Vehicle
                       </p>
-                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {busData?.busNumber || (busData ? `Bus-${busData?.busId?.replace('bus_', '') || '1'}` : 'Assigned')}
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Users className="h-3 w-3 text-teal-400" />
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Users className="h-3 w-3 text-teal-600 dark:text-teal-400" />
                         Capacity
                       </p>
-                      <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {busData?.totalCapacity ? `${busData.currentMembers || 0}/${busData.totalCapacity} Seats` : `${busData?.capacity || 50} Seats`}
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Clock className="h-3 w-3 text-indigo-400" />
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Clock className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
                         Shift
                       </p>
-                      <p className="text-xs sm:text-sm font-semibold text-white truncate capitalize">
-                        {driverShift}
+                      <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate capitalize">
+                        {driverShift === 'M+E' || driverShift === 'Both' ? 'Morning & Evening' : driverShift}
                       </p>
                     </div>
                   </div>
@@ -781,7 +794,7 @@ export default function DriverDashboard() {
                       <div className="p-1 rounded-md bg-emerald-100 dark:bg-emerald-500/20">
                         <Hash className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">Employee ID</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-emerald-900 dark:text-emerald-300">Employee ID</p>
                     </div>
                     <p className="text-base sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 break-all mt-1">
                       {driverData?.driverId || driverData?.employeeId || 'N/A'}
@@ -800,7 +813,7 @@ export default function DriverDashboard() {
                       <div className="p-1 rounded-md bg-blue-100 dark:bg-blue-500/20">
                         <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider">Experience</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-blue-900 dark:text-blue-300">Experience</p>
                     </div>
                     <p className="text-base sm:text-xl font-bold text-blue-700 dark:text-blue-400 leading-tight mt-1">
                       {(() => {
@@ -832,7 +845,7 @@ export default function DriverDashboard() {
                       <div className="p-1 rounded-md bg-slate-200 dark:bg-slate-700">
                         <CreditCard className="h-3.5 w-3.5 text-slate-700 dark:text-slate-300" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">License ID</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-slate-200">License ID</p>
                     </div>
                     <p className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 mt-1 break-all" title={licenseNumber}>
                       {licenseNumber}
@@ -851,14 +864,14 @@ export default function DriverDashboard() {
                       <div className="p-1 rounded-md bg-amber-100 dark:bg-amber-500/20">
                         <Users className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">Seats Left</p>
+                      <p className="text-[10px] sm:text-xs font-bold text-amber-900 dark:text-amber-300">Seats Left</p>
                     </div>
 
                     <div className="space-y-1">
                       {!busData ? (
                         <div className="flex justify-between items-center text-xs">
                           <span className="text-amber-700 dark:text-amber-300/80 font-medium">Status</span>
-                          <span className="font-bold text-amber-700 dark:text-amber-400 text-xs uppercase">Reserved</span>
+                          <span className="font-bold text-amber-700 dark:text-amber-400 text-xs">Reserved</span>
                         </div>
                       ) : (
                         <div className="flex flex-col gap-1 w-full pt-0.5">
@@ -882,7 +895,7 @@ export default function DriverDashboard() {
                             (busData?.shift === 'Morning') && (
                               <div className="flex items-center justify-between text-xs">
                                 <span className="text-amber-700 dark:text-amber-300/80 font-medium">Evening:</span>
-                                <span className="font-medium text-amber-600/50 dark:text-amber-400/50 text-[10px] uppercase">None</span>
+                                <span className="font-medium text-amber-600/50 dark:text-amber-400/50 text-[10px]">None</span>
                               </div>
                             )
                           )}

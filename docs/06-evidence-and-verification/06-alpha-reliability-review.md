@@ -46,3 +46,32 @@ For a driver with a keypad phone, a flat battery or no consent to use a personal
 Before involving paying students, complete a Razorpay test-mode checkout with an interrupted return and a delayed webhook. Match the gateway order, payment, ledger entry, application and receipt. During a pilot shift change, verify that a student from the first shift loses access to its tracking feed and the next shift receives its own updates. Record the result on the actual devices.
 
 The alert receiver delivers through the application. An outage that takes down the whole VPS can also take down Prometheus, Alertmanager and the admin inbox. For the pilot, designate an off-host contact path, then have dispatch and a teammate practice using it with the application unavailable. Field GPS accuracy, peak-hour capacity, VPS cost and recovery time require measurements on the intended deployment.
+
+## Follow-up trace on 16 December
+
+This pass inventoried 194 API source files and 88 pages across student, driver, admin and moderator routes. The inventory guided targeted source tracing. It does not establish that all routes or pages were exercised in a browser.
+
+| Issue | Real journey example | Correction and evidence |
+| --- | --- | --- |
+| Trip-end cleanup deleted bus-wide runtime state even after a replacement trip started. | The morning trip's delayed cleanup arrives while the evening driver is sharing a new position. The evening marker and lock disappear. | GPS anchors now carry trip identity. Redis compares identity and deletes matching state atomically. Waiting flags are removed by their trip identity. Positive lock invalidation preserves a replacement trip. The actual Lua scripts were exercised against isolated Redis with old and replacement state. |
+| Redis GPS decoding invented the current timestamp when the stored timestamp was invalid. | An invalid cached record appears to students as a freshly captured fix. | Invalid capture timestamps return no fix. Valid Redis reads retain the captured timestamp and trip ID. |
+| Driver deletion ignored errors from the active-trip protection query. | A database failure during deletion could bypass the check for a driver currently transporting students. | The deletion flow returns a retryable failure when trip ownership cannot be checked. |
+| Fleet queries checked only the buses query for failure. | An active-trip query failure makes an administrator see an empty active fleet. | Every required query must succeed before a fleet snapshot is cached or returned. Positions predating the current trip are excluded. |
+| Boarding scan rules checked validUntil independently of canonical grace-period entitlement. | A student is allowed to use transport during the grace period but a QR scan denies boarding. | Both verification paths use canonical entitlement for access. |
+| The soft-block job re-read student state but could race with renewal before its database update. | A student renews successfully while a cleanup job uses its earlier read to block access. | A new RPC overload compares entitlement dates while holding the student row lock. Isolated PostgreSQL confirmed changed entitlement leaves the student active. Deployment requires migration 20261216_guard_soft_block.sql. |
+
+The full suite passed 729 tests in 85 files after scoped cleanup changes. TypeScript and targeted lint passed. Eight concurrent waiting-flag insert attempts against isolated PostgreSQL yielded exactly two persisted flags. These checks use local disposable services.
+
+Remaining verification includes authenticated browser journeys for every role, deployed migration ordering, gateway test-mode transactions, sustained device tracking, restart recovery, realistic fleet load and off-host outage notification. Source inventory and passing unit tests do not certify these outcomes. Cached trip authority on other workers and packets already in flight during handover also require dedicated distributed concurrency coverage.
+
+## Database installation and payment review
+
+Loading the complete schema in a fresh PostgreSQL 15 instance exposed duplicate LANGUAGE declarations in the completed-payment protection trigger. The duplicate declaration was removed. After synchronizing applicable functions and policies with the December remediation migration, the complete schema loaded, the production sync loaded, and the complete schema loaded again. Catalog checks found zero remaining broad anonymous active-trip or unrestricted history/dwell policies and zero privileged application functions executable by anon, excluding the explicitly permitted role helpers.
+
+The synchronization preserves the one-argument student reassignment RPC used by the application. The remediation migration's five-argument overload is a separate API and cannot replace the existing caller contract.
+
+Payment creation now validates the legacy notes-based duration as an integer between one and five years. A student lookup failure propagates instead of classifying the customer as a new registration. Fee and gateway amount checks reject non-finite values. Reconciliation requires explicit INR currency and a positive safe-integer amount in paise matching the provider order. Regression coverage includes missing and foreign currency responses.
+
+Stale-trip cron cleanup now scopes waiting-flag expiration to the cleaned trip and preserves the driver's device sessions. This prevents a late sweep from expiring flags or removing device sessions belonging to a subsequent journey.
+
+All database installation checks used disposable local PostgreSQL containers with fixture auth functions and roles. Production migrations, hosted authentication, payment-provider test-mode integration, and full role-by-role browser coverage remain separate verification tasks.

@@ -16,7 +16,7 @@ export * from './clients/route.client';
 // ============================================================================
 // SHARED IN-MEMORY CACHE & IN-FLIGHT PROMISE DEDUPLICATION (Fix 142)
 // ============================================================================
-const CACHE_TTL = 60 * 1000; // 1 minute default TTL
+const CACHE_TTL = 24 * 60 * 60 * 1000; // 24-hour in-memory TTL (clears on full page refresh)
 const inFlightDataServiceFetches = new Map<string, Promise<any>>();
 
 const getCachedData = <T = any>(key: string): T | null => {
@@ -54,6 +54,40 @@ async function dedupedFetch<T>(cacheKey: string, fetchFn: () => Promise<T>): Pro
       const data = await fetchFn();
       if (data !== null && data !== undefined) {
         setCachedData(cacheKey, data);
+      }
+      return data;
+    } finally {
+      inFlightDataServiceFetches.delete(cacheKey);
+    }
+  })();
+
+  inFlightDataServiceFetches.set(cacheKey, promise);
+  return promise;
+}
+
+/**
+ * Stale-while-revalidate / TTL in-memory fetch helper for page-level API calls.
+ * Survives client-side navigation (0ms instant load on revisit) and resets on full page refresh.
+ */
+export async function cachedFetch<T>(
+  cacheKey: string,
+  fetchFn: () => Promise<T>,
+  ttlMs: number = CACHE_TTL
+): Promise<T> {
+  const entry = sharedDataCache.get(cacheKey);
+  if (entry && Date.now() - entry.timestamp < ttlMs) {
+    return entry.data as T;
+  }
+
+  if (inFlightDataServiceFetches.has(cacheKey)) {
+    return inFlightDataServiceFetches.get(cacheKey) as Promise<T>;
+  }
+
+  const promise = (async () => {
+    try {
+      const data = await fetchFn();
+      if (data !== null && data !== undefined) {
+        sharedDataCache.set(cacheKey, { data: data as any, timestamp: Date.now() });
       }
       return data;
     } finally {

@@ -62,7 +62,11 @@ export default function DriverProfilePage() {
           if (!data) {
             setNotFound(true);
           } else {
-            setProfile(data as DriverProfile);
+            const resolvedPhoto =
+              data.profilePhotoUrl ||
+              userData?.profilePhotoUrl ||
+              undefined;
+            setProfile({ ...(data as DriverProfile), profilePhotoUrl: resolvedPhoto });
           }
         });
       } catch (err) {
@@ -188,9 +192,9 @@ export default function DriverProfilePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 px-2 sm:px-0">
 
               {/* Personal Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
                 {/* Vibrant Orange-Red Header - Full Top Space */}
-                <div className="bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 relative -m-6 mb-0">
+                <div className="bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-orange-600/90 via-red-600/90 to-pink-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
@@ -215,9 +219,9 @@ export default function DriverProfilePage() {
               </Card>
 
               {/* Driver Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
                 {/* Vibrant Purple Header - Full Top Space */}
-                <div className="bg-gradient-to-r from-purple-500 via-indigo-500 to-blue-500 relative -m-6 mb-0">
+                <div className="bg-gradient-to-r from-purple-500 via-indigo-500 to-blue-500 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-purple-600/90 via-indigo-600/90 to-blue-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
@@ -242,9 +246,9 @@ export default function DriverProfilePage() {
               </Card>
 
               {/* Account Information */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
                 {/* Vibrant Green Header - Full Top Space */}
-                <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500 relative -m-6 mb-0">
+                <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-green-600/90 via-emerald-600/90 to-teal-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
@@ -267,9 +271,9 @@ export default function DriverProfilePage() {
               </Card>
 
               {/* Quick Stats */}
-              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 -mt-2 mb-4 sm:mb-6">
+              <Card className="group relative overflow-hidden border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01] bg-white dark:bg-gray-900 pt-0 gap-0 mb-4 sm:mb-6">
                 {/* Vibrant Blue Header - Full Top Space */}
-                <div className="bg-gradient-to-r from-blue-500 via-cyan-500 to-indigo-500 relative -m-6 mb-0 h-24 sm:h-auto">
+                <div className="bg-gradient-to-r from-blue-500 via-cyan-500 to-indigo-500 relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-600/90 via-cyan-600/90 to-indigo-600/90" />
                   <div className="relative p-4 sm:p-6 pt-6 sm:pt-8">
                     <div className="flex items-center gap-3 sm:gap-4 ml-4 sm:ml-6 lg:ml-8">
@@ -283,7 +287,7 @@ export default function DriverProfilePage() {
                     </div>
                   </div>
                 </div>
-                <CardContent className="p-4 sm:p-6 space-y-3 sm:space-y-4 pt-12 sm:pt-6">
+                <CardContent className="p-4 sm:p-6 space-y-3 sm:space-y-4">
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     <div className="p-3 sm:p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950/30 dark:to-red-950/30 rounded-xl border border-orange-200 dark:border-orange-800 hover:shadow-md transition-shadow">
                       <div className="flex items-center gap-2 sm:gap-3">

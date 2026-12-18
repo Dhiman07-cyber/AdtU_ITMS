@@ -477,7 +477,7 @@ export default function ModeratorDriversHub() {
                 <Users className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Total Drivers
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-foreground mt-0.5 leading-tight">
@@ -493,7 +493,7 @@ export default function ModeratorDriversHub() {
                 <UserCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Active Access
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-emerald-500 mt-0.5 leading-tight">
@@ -509,7 +509,7 @@ export default function ModeratorDriversHub() {
                 <UserX className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Access Suspended
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-rose-500 mt-0.5 leading-tight">
@@ -525,7 +525,7 @@ export default function ModeratorDriversHub() {
                 <Bus className="w-4 h-4" />
               </div>
               <div className="min-w-0 w-full">
-                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                   Fleet Assigned
                 </p>
                 <p className="text-base sm:text-lg md:text-xl font-black text-purple-500 mt-0.5 leading-tight">
@@ -823,27 +823,27 @@ export default function ModeratorDriversHub() {
                                   align="end"
                                   className="bg-white dark:bg-gray-900 border-zinc-200 dark:border-gray-800 shadow-xl rounded-xl w-48 p-1"
                                 >
-                                  <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase px-2 py-1">
+                                  <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground px-2 py-1">
                                     Driver Controls
                                   </DropdownMenuLabel>
                                   <DropdownMenuSeparator className="bg-zinc-100 dark:bg-gray-800" />
                                   <DropdownMenuItem asChild>
                                     <Link
                                       href={`/moderator/drivers/view/${driver.id}`}
-                                      className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                      className="text-xs cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                     >
-                                      <Eye className="h-3.5 w-3.5 text-slate-400" />
-                                      View Details
+                                      <Eye className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                      <span>View Details</span>
                                     </Link>
                                   </DropdownMenuItem>
                                   {canDriverEdit && (
                                     <DropdownMenuItem asChild>
                                       <Link
                                         href={`/moderator/drivers/edit/${driver.id}`}
-                                        className="text-xs cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                        className="text-xs cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                       >
-                                        <Edit className="h-3.5 w-3.5 text-amber-400" />
-                                        Edit Profile
+                                        <Edit className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                        <span>Edit Profile</span>
                                       </Link>
                                     </DropdownMenuItem>
                                   )}
@@ -857,10 +857,10 @@ export default function ModeratorDriversHub() {
                                             name: driver.name || driver.fullName || "Driver",
                                           })
                                         }
-                                        className="text-xs text-rose-500 hover:!bg-rose-500/10 cursor-pointer flex items-center gap-2 px-2 py-1.5"
+                                        className="text-xs text-rose-500 hover:!bg-rose-500/10 cursor-pointer flex items-center gap-2.5 px-2.5 py-1.5"
                                       >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                        Delete Driver
+                                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                        <span>Delete Driver</span>
                                       </DropdownMenuItem>
                                     </>
                                   )}

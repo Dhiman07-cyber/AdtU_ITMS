@@ -253,7 +253,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               // Standard layout without sidebar
               <>
-                <main suppressHydrationWarning className={`flex-grow flex flex-col w-full max-w-full min-w-0 overflow-x-hidden ${showNavAndFooter ? 'min-h-[calc(100dvh-48px)]' : 'min-h-dvh'}`}>
+                <main suppressHydrationWarning className={`flex-grow flex flex-col w-full max-w-full min-w-0 overflow-x-clip ${showNavAndFooter ? 'min-h-[calc(100dvh-48px)]' : 'min-h-dvh'}`}>
                   {children}
                 </main>
                 {showGlobalFooter && (

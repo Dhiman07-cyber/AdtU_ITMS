@@ -62,7 +62,6 @@ function normalizePurpose(value: string): 'new_registration' | 'renewal' {
 
 export const POST = withSecurity<VerifyPaymentBody>(
     async (_request, { auth, body }) => {
-        console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] verify-payment API POST handler ENTER. body:`, JSON.stringify(body), `auth:`, JSON.stringify(auth));
         const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = body;
 
         const verification = verifyRazorpaySignature({
@@ -90,7 +89,6 @@ export const POST = withSecurity<VerifyPaymentBody>(
             ]);
             orderDetails = orderRes as RazorpayOrderDetails;
             paymentDetails = paymentRes as RazorpayPaymentDetails;
-            console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Parallel fetch complete. orderDetails:`, JSON.stringify(orderDetails), `paymentDetails:`, JSON.stringify(paymentDetails));
         } catch (fetchErr: any) {
             console.log(`[PAYMENT_TRACE] [${new Date().toISOString()}] Razorpay fetch failed:`, fetchErr?.message || fetchErr);
             return NextResponse.json(

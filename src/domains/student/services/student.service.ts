@@ -150,45 +150,6 @@ export async function update(id: string, data: Partial<Student>): Promise<void> 
       throw new SeatReclaimRequiredError(existing.uid || id, String((existing as any).seatReleasedAt));
     }
 
-    // Capacity management on bus or shift changes for active seated students
-    const isActiveSeated = existing.status === 'active' && !(existing as any).seatReleasedAt;
-    if (isActiveSeated) {
-      const oldBusId = existing.busId;
-      const newBusId = data.busId;
-      const oldShift = existing.shift;
-      const newShift = data.shift;
-
-      if (newBusId && oldBusId && newBusId !== oldBusId) {
-        // F-FLT-06: Claim target bus capacity FIRST (fail closed if full) before releasing old bus
-        await incrementBusCapacity(newBusId, newShift || oldShift || undefined);
-        try {
-          await decrementBusCapacity(oldBusId, oldShift || undefined);
-          await studentRepository.update(id, data);
-        } catch (err) {
-          await decrementBusCapacity(newBusId, newShift || oldShift || undefined).catch(() => {});
-          throw err;
-        }
-        const { invalidateBusTripSnapshot } = await import('@/lib/services/trip-snapshot-cache');
-        invalidateBusTripSnapshot(oldBusId);
-        invalidateBusTripSnapshot(newBusId);
-        invalidateStudentAssignment(id).catch(() => {});
-        return;
-      } else if (newShift && oldShift && newShift !== oldShift && oldBusId) {
-        // F-FLT-06: Claim target shift capacity FIRST (fail closed if full) before releasing old shift
-        await incrementBusCapacity(oldBusId, newShift);
-        try {
-          await decrementBusCapacity(oldBusId, oldShift);
-          await studentRepository.update(id, data);
-        } catch (err) {
-          await decrementBusCapacity(oldBusId, newShift).catch(() => {});
-          throw err;
-        }
-        const { invalidateBusTripSnapshot } = await import('@/lib/services/trip-snapshot-cache');
-        invalidateBusTripSnapshot(oldBusId);
-        invalidateStudentAssignment(id).catch(() => {});
-        return;
-      }
-    }
   }
 
   await studentRepository.update(id, data);

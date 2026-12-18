@@ -1,7 +1,5 @@
 import { createAuditEvent } from '@/domains/audit';
-import { decrementBusCapacity,incrementBusCapacity } from '@/domains/fleet';
 import { getStudentById,updateStudent } from '@/domains/identity';
-import { wasSeatReleased } from '@/lib/config/capacity-flags';
 import { getDeadlineConfig } from '@/lib/deadline-config-service';
 import { CapacityFullError } from '@/lib/errors/sentinel-errors';
 import { withSecurity } from '@/lib/security/api-security';
@@ -11,7 +9,6 @@ import { invalidateCachedRole } from '@/lib/security/role-cache';
 import { safeErrorMessage } from '@/lib/security/safe-error';
 import { UpdateStudentSchema } from '@/lib/security/validation-schemas';
 import { computeBlockDatesFromValidUntil } from '@/lib/utils/deadline-computation';
-import { normalizeShift } from '@/lib/utils/shift-utils';
 import { NextResponse } from 'next/server';
 
 /**
@@ -58,38 +55,6 @@ export const POST = withSecurity(
                 return NextResponse.json({ success: false, error: 'Student not found' }, { status: 404 });
             }
 
-            const oldBusId = currentData.busId || currentData.busId;
-            const oldShift = currentData.shift ? normalizeShift(currentData.shift) : null;
-
-            const newBusId = updateData.busId !== undefined ? updateData.busId : oldBusId;
-            const newShift = updateData.shift !== undefined ? (normalizeShift(updateData.shift) || updateData.shift) : oldShift;
-
-            const busChanged = oldBusId !== newBusId;
-            const shiftChanged = oldShift !== newShift;
-
-            // ── PG capacity mutations (source of truth) with compensation tracking ──
-            const pgCompensations: Array<() => Promise<any>> = [];
-
-            if (busChanged || shiftChanged) {
-                const seatAlreadyReleased = wasSeatReleased(currentData);
-                if (oldBusId && !seatAlreadyReleased) {
-                    if (busChanged) {
-                        await decrementBusCapacity(oldBusId, oldShift);
-                        pgCompensations.push(() => incrementBusCapacity(oldBusId, oldShift));
-                    } else {
-                        await decrementBusCapacity(oldBusId, oldShift);
-                        pgCompensations.push(() => incrementBusCapacity(oldBusId, oldShift));
-                        await incrementBusCapacity(oldBusId, newShift);
-                        pgCompensations.push(() => decrementBusCapacity(oldBusId, newShift));
-                    }
-                }
-
-                if (busChanged && newBusId) {
-                    await incrementBusCapacity(newBusId, newShift);
-                    pgCompensations.push(() => decrementBusCapacity(newBusId, newShift));
-                }
-            }
-
             // ── Clean and Map update data ──
             const cleanedUpdateData = Object.entries(updateData).reduce((acc, [key, value]) => {
                 if (value !== undefined && key !== '__proto__' && key !== 'constructor' && key !== 'prototype') {
@@ -118,14 +83,7 @@ export const POST = withSecurity(
             }
 
             // ── PostgreSQL Update ──
-            try {
-                await updateStudent(uid, cleanedUpdateData);
-            } catch (pgUpdErr) {
-                for (const comp of pgCompensations.reverse()) {
-                    await comp().catch(() => {});
-                }
-                throw pgUpdErr;
-            }
+            await updateStudent(uid, cleanedUpdateData);
 
             invalidateCachedRole(uid);
 

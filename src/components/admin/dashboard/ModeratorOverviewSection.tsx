@@ -116,10 +116,10 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[#1E293B] dark:text-[#E4E6EB]">
-                    Students &amp; Payments
+                    Payments Overview
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#B0B3B8]">
-                    Student passes &amp; payment split
+                    Online vs offline payment split
                   </p>
                 </div>
               </div>
@@ -135,18 +135,18 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
               </Button>
             </div>
 
-            {/* Active Student Ratio */}
+            {/* Online Payment Share */}
             <div className="p-3.5 rounded-xl bg-[#EEF2F6] dark:bg-[#172136] border border-[#D5DCE4] dark:border-slate-700/60 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#475569] dark:text-slate-400">Active Students</span>
+                <span className="font-semibold text-[#475569] dark:text-slate-400">Online Payment Share</span>
                 <span className="font-bold text-[#1E293B] dark:text-white">
-                  {activeStudents} / {totalStudents} ({studentActivePct}%)
+                  {onlinePayments} / {totalPayments} ({onlinePct}%)
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-[#DCE3EC] dark:bg-white/5 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all duration-700"
-                  style={{ width: `${studentActivePct}%` }}
+                  style={{ width: `${onlinePct}%` }}
                 />
               </div>
             </div>
@@ -230,7 +230,7 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
                 onClick={() => router.push('/moderator/fleet-map')}
                 className="flex flex-col items-center justify-center text-center p-3 rounded-xl bg-[#EEF2F6] hover:bg-[#E5EBF1] dark:bg-[#172136] dark:hover:bg-[#1D2A44] border border-[#D5DCE4] dark:border-slate-700/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 mb-1">
                   <Zap className="w-3 h-3" />
                   <span>On Road</span>
                 </div>
@@ -243,7 +243,7 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
                 onClick={() => router.push('/moderator/buses')}
                 className="flex flex-col items-center justify-center text-center p-3 rounded-xl bg-[#EEF2F6] hover:bg-[#E5EBF1] dark:bg-[#172136] dark:hover:bg-[#1D2A44] border border-[#D5DCE4] dark:border-slate-700/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mb-1">
                   <Bus className="w-3 h-3" />
                   <span>Idle</span>
                 </div>
@@ -256,7 +256,7 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
                 onClick={() => router.push('/moderator/drivers')}
                 className="flex flex-col items-center justify-center text-center p-3 rounded-xl bg-[#EEF2F6] hover:bg-[#E5EBF1] dark:bg-[#172136] dark:hover:bg-[#1D2A44] border border-[#D5DCE4] dark:border-slate-700/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
                   <IdCard className="w-3 h-3" />
                   <span>Drivers</span>
                 </div>
@@ -269,7 +269,7 @@ export default function ModeratorOverviewSection({ stats }: { stats: DashboardSt
                 onClick={() => router.push('/moderator/feedback')}
                 className="flex flex-col items-center justify-center text-center p-3 rounded-xl bg-[#EEF2F6] hover:bg-[#E5EBF1] dark:bg-[#172136] dark:hover:bg-[#1D2A44] border border-[#D5DCE4] dark:border-slate-700/60 transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-cyan-600 dark:text-cyan-400 mb-1">
                   <MessageSquare className="w-3 h-3" />
                   <span>Feedback</span>
                 </div>

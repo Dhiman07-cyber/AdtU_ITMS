@@ -394,7 +394,7 @@ html {
 body {
   width: 100% !important;
   max-width: 100vw !important;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Highly specific overrides so Radix UI / react-remove-scroll NEVER modifies body width or shifts layout */
@@ -1644,7 +1644,7 @@ html.lenis body {
     overflow-x: auto !important;
     overflow-y: visible !important;
     -webkit-overflow-scrolling: touch !important;
-    scroll-behavior: smooth !important;
+    scroll-behavior: auto !important;
     width: 100% !important;
     max-width: 100% !important;
   }
@@ -1817,12 +1817,12 @@ html.lenis body {
 
 @media (max-width: 768px) {
   html, body {
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     max-width: 100vw !important;
   }
 
   .app-shell {
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     max-width: 100vw !important;
     width: 100% !important;
   }

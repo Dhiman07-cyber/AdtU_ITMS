@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
             rejectionCode = 'NO_ACTIVE_TRIP';
         } else if (studentData.status === 'soft_blocked' || entitlementReason === 'past_soft_block') {
             rejectionCode = 'SOFT_BLOCKED';
-        } else if (studentData.status !== 'active' || (validUntilDate && validUntilDate.getTime() < Date.now()) || !accountValid) {
+        } else if (!accountValid) {
             rejectionCode = 'EXPIRED_PASS';
         } else if (!busMatchesScanner) {
             rejectionCode = 'WRONG_BUS';

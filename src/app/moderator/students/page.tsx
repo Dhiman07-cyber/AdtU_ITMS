@@ -199,7 +199,7 @@ export default function AdminStudents() {
         }).length;
         const suspendedCount = searchedStudents.filter(s => {
             const st = (s.status || "active").toLowerCase();
-            return st === "suspended" || st === "inactive";
+            return st === "suspended" || st === "inactive" || st === "revoked";
         }).length;
 
         return { total, activeCount, softBlockedOrExpiredCount, suspendedCount };
@@ -420,7 +420,7 @@ export default function AdminStudents() {
                                 <Users className="w-4 h-4" />
                             </div>
                             <div className="min-w-0 w-full">
-                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                                     Total Enrolled
                                 </p>
                                 <p className="text-base sm:text-lg md:text-xl font-black text-foreground mt-0.5 leading-tight">
@@ -437,7 +437,7 @@ export default function AdminStudents() {
                                 <UserCheck className="w-4 h-4" />
                             </div>
                             <div className="min-w-0 w-full">
-                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                                     Active Access
                                 </p>
                                 <p className="text-base sm:text-lg md:text-xl font-black text-emerald-500 mt-0.5 leading-tight">
@@ -454,7 +454,7 @@ export default function AdminStudents() {
                                 <Clock className="w-4 h-4" />
                             </div>
                             <div className="min-w-0 w-full">
-                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                                     Service Expired / Restricted
                                 </p>
                                 <p className="text-base sm:text-lg md:text-xl font-black text-amber-500 mt-0.5 leading-tight">
@@ -471,7 +471,7 @@ export default function AdminStudents() {
                                 <UserX className="w-4 h-4" />
                             </div>
                             <div className="min-w-0 w-full">
-                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+                                <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">
                                     Access Suspended
                                 </p>
                                 <p className="text-base sm:text-lg md:text-xl font-black text-rose-500 mt-0.5 leading-tight">
@@ -674,16 +674,16 @@ export default function AdminStudents() {
                                                             <DropdownMenuLabel className="text-slate-900 dark:text-white text-[11px] font-semibold px-2 py-1.5">Actions</DropdownMenuLabel>
                                                             <DropdownMenuSeparator className="bg-slate-200 dark:bg-gray-700" />
                                                             <DropdownMenuItem asChild>
-                                                                <Link href={`/moderator/students/view/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 px-2 py-1.5 text-[11px] cursor-pointer">
-                                                                    <Eye className="mr-1.5 h-3 w-3 text-blue-600 dark:text-blue-400" />
-                                                                    View Details
+                                                                <Link href={`/moderator/students/view/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer">
+                                                                    <Eye className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                                                                    <span>View Details</span>
                                                                 </Link>
                                                             </DropdownMenuItem>
                                                             {canStudentEdit && (
                                                                 <DropdownMenuItem asChild>
-                                                                    <Link href={`/moderator/students/edit/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 px-2 py-1.5 text-[11px] cursor-pointer">
-                                                                        <Edit className="mr-1.5 h-3 w-3 text-amber-600 dark:text-yellow-400" />
-                                                                        Edit
+                                                                    <Link href={`/moderator/students/edit/${encodeURIComponent(student.uid || student.id)}`} className="text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-gray-800 focus:bg-slate-100 dark:focus:bg-gray-800 flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer">
+                                                                        <Edit className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-yellow-400" />
+                                                                        <span>Edit</span>
                                                                     </Link>
                                                                 </DropdownMenuItem>
                                                             )}
@@ -691,14 +691,14 @@ export default function AdminStudents() {
                                                                 <>
                                                                     <DropdownMenuSeparator className="bg-slate-200 dark:bg-gray-700" />
                                                                     <DropdownMenuItem
-                                                                        className="text-red-600 dark:text-red-400 hover:!bg-red-500/10 focus:!bg-red-500/10 px-2 py-1.5 text-[11px] cursor-pointer transition-colors"
+                                                                        className="text-red-600 dark:text-red-400 hover:!bg-red-500/10 focus:!bg-red-500/10 flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer transition-colors"
                                                                         onClick={() => {
                                                                             setDeleteItem({ id: student.id, name: student.name });
                                                                             setIsDialogOpen(true);
                                                                         }}
                                                                     >
-                                                                        <Trash2 className="mr-1.5 h-3 w-3" />
-                                                                        Delete
+                                                                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                                                        <span>Delete</span>
                                                                     </DropdownMenuItem>
                                                                 </>
                                                             )}

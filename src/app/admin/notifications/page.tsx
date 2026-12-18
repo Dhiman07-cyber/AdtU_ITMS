@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowLoader } from "@/components/LoadingSpinner";
 import NotificationCardV2 from "@/components/NotificationCardV2";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -342,10 +343,7 @@ export default function AdminNotificationsPage() {
 
             {/* Content Area */}
             {loading && notifications.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-16">
-                <Loader2 className="h-10 w-10 animate-spin text-blue-600 dark:text-blue-500 mb-4" />
-                <p className="text-slate-500 dark:text-gray-400 text-sm">Loading notifications...</p>
-              </div>
+              <TableRowLoader rows={6} />
             ) : filteredNotifications.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-16 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-[#161b22] dark:to-[#1c2128] border border-slate-300/80 dark:border-gray-700/60">
                 <div className="h-14 w-14 bg-white/90 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 border border-slate-200 dark:border-gray-700 shadow-xs">

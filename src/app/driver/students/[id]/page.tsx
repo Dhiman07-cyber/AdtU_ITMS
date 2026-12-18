@@ -147,8 +147,8 @@ export default function DriverStudentDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex-1 min-h-[calc(100dvh-120px)] pb-12 bg-gradient-to-br from-background via-background to-muted/20">
-      {/* Premium Header */}
-      <div className="bg-gradient-to-r from-card via-card to-card/95 border-b border-border shadow-sm backdrop-blur-sm">
+      {/* Premium Header (Desktop Only) */}
+      <div className="hidden md:block bg-gradient-to-r from-card via-card to-card/95 border-b border-border shadow-sm backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -177,9 +177,9 @@ export default function DriverStudentDetailPage({ params }: { params: Promise<{ 
           <div className="relative flex justify-center md:block">
             <div className="md:sticky md:top-6 w-full max-w-[240px]">
               <div className="relative group">
-                <div className="absolute -inset-4 bg-gradient-to-br from-primary/30 via-primary/20 to-primary/10 rounded-3xl blur-2xl opacity-40 group-hover:opacity-60 transition-opacity"></div>
+                <div className="absolute -inset-4 bg-gradient-to-br from-primary/30 via-primary/20 to-primary/10 rounded-full blur-2xl opacity-40 group-hover:opacity-60 transition-opacity"></div>
                 {student.profilePhotoUrl || student.profilePicture ? (
-                  <div className="relative w-full aspect-square rounded-2xl overflow-hidden shadow-2xl border-4 border-border bg-gradient-to-br from-card to-card/80">
+                  <div className="relative w-full aspect-square rounded-full overflow-hidden shadow-2xl border-4 border-border bg-gradient-to-br from-card to-card/80">
                     <img
                       src={safeImageSrc(student.profilePhotoUrl || student.profilePicture)}
                       alt={student.fullName || student.name}
@@ -187,8 +187,8 @@ export default function DriverStudentDetailPage({ params }: { params: Promise<{ 
                     />
                   </div>
                 ) : (
-                  <Avatar className="relative w-full aspect-square shadow-2xl border-4 border-primary/20 rounded-2xl">
-                    <AvatarFallback className="text-8xl font-bold bg-gradient-to-br from-primary via-primary to-primary/80 text-primary-foreground rounded-2xl">
+                  <Avatar className="relative w-full aspect-square shadow-2xl border-4 border-primary/20 rounded-full">
+                    <AvatarFallback className="text-8xl font-bold bg-gradient-to-br from-primary via-primary to-primary/80 text-primary-foreground rounded-full">
                       {(student.fullName || student.name || 'S').charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>

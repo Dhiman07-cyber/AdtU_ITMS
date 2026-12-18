@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@/contexts/auth-context";
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -23,10 +22,13 @@ export default function ProfileRedirect() {
   }, [currentUser, userData, loading, router]);
 
   return (
-    <div className="flex-1 min-h-[calc(100dvh-120px)] flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-      <div className="text-center">
-        <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
-        <p className="text-gray-600 dark:text-gray-400">Redirecting to your profile...</p>
+    <div className="flex-1 bg-gray-50 dark:bg-gray-950 py-4 sm:py-8 px-2 sm:px-4 pb-24 animate-pulse">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <div className="h-56 sm:h-64 rounded-3xl bg-white/60 dark:bg-gray-900/60 border border-gray-200/50 dark:border-gray-800/50" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="h-72 rounded-2xl bg-white/60 dark:bg-gray-900/60 border border-gray-200/50 dark:border-gray-800/50" />
+          <div className="h-72 rounded-2xl bg-white/60 dark:bg-gray-900/60 border border-gray-200/50 dark:border-gray-800/50" />
+        </div>
       </div>
     </div>
   );
